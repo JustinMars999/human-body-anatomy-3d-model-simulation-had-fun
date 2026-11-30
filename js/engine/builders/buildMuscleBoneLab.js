@@ -177,7 +177,7 @@ export function buildMuscleBoneLab(onLabelSelect = null) {
   addPin(footPivot, 'Calcaneus & Metatarsals (Class 2 Lever)', [0.35, -0.22, 0.14], '#94a3b8', 'Standing on tiptoes is a Class 2 Lever: Fulcrum = Toes, Load = Body Weight at Ankle, Effort = Achilles pulling Heel!');
 
   // =========================================================================
-  // REGION 4: CHEST & BREATHING (Ribcage + Diaphragm + Lungs)
+  // REGION 4: CHEST & BREATHING (Anatomical Ribcage, Trachea + Airflow, Conical Lungs, Diaphragm!)
   // =========================================================================
   const breathGroup = new THREE.Group();
   breathGroup.visible = false;
@@ -185,42 +185,154 @@ export function buildMuscleBoneLab(onLabelSelect = null) {
 
   const ribContainer = new THREE.Group();
   const lungContainer = new THREE.Group();
+  const airflowDots = [];
   breathGroup.add(ribContainer, lungContainer);
 
-  // 8 pairs of curved ribs + sternum
-  const sternumB = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.95, 0.08), boneMat);
-  sternumB.position.set(0, 0.25, 0.48);
-  ribContainer.add(sternumB);
-  for (let r = 0; r < 8; r++) {
-    const y = 0.72 - r * 0.14;
+  const costalCartMat = new THREE.MeshStandardMaterial({ color: 0xb6cadb, roughness: 0.42 });
+  const intercostalMat = new THREE.MeshStandardMaterial({
+    color: 0xc23f3f,
+    map: textures.muscle,
+    roughness: 0.46,
+    transparent: true,
+    opacity: 0.52,
+    side: THREE.DoubleSide,
+  });
+
+  // 1. Trachea (with C-shaped hyaline cartilage rings) & Left/Right Main Bronchi
+  const trachMat = new THREE.MeshStandardMaterial({ color: 0xe2eaf2, roughness: 0.42 });
+  const tracheaPipe = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.088, 0.62, 18), trachMat);
+  tracheaPipe.position.set(0, 1.02, -0.02);
+  breathGroup.add(tracheaPipe);
+  for (let i = 0; i < 8; i++) {
+    const cRing = new THREE.Mesh(new THREE.TorusGeometry(0.09, 0.015, 8, 18), costalCartMat);
+    cRing.rotation.x = Math.PI / 2;
+    cRing.position.set(0, 1.26 - i * 0.072, -0.02);
+    breathGroup.add(cRing);
+  }
+  const rBronchCurve = new THREE.CatmullRomCurve3([new THREE.Vector3(0, 0.72, -0.02), new THREE.Vector3(-0.28, 0.55, -0.02)]);
+  const lBronchCurve = new THREE.CatmullRomCurve3([new THREE.Vector3(0, 0.72, -0.02), new THREE.Vector3(0.30, 0.52, -0.02)]);
+  breathGroup.add(
+    new THREE.Mesh(new THREE.TubeGeometry(rBronchCurve, 12, 0.056, 10, false), trachMat),
+    new THREE.Mesh(new THREE.TubeGeometry(lBronchCurve, 12, 0.052, 10, false), trachMat)
+  );
+
+  // Animated Cyan Air Particles moving IN during inhalation & OUT during exhalation!
+  const airMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8 });
+  const airGeo = new THREE.SphereGeometry(0.032, 10, 8);
+  const airPathR = new THREE.CatmullRomCurve3([new THREE.Vector3(0, 1.38, -0.02), new THREE.Vector3(0, 0.72, -0.02), new THREE.Vector3(-0.34, 0.42, 0.02)]);
+  const airPathL = new THREE.CatmullRomCurve3([new THREE.Vector3(0, 1.38, -0.02), new THREE.Vector3(0, 0.72, -0.02), new THREE.Vector3(0.36, 0.40, 0.02)]);
+  for (let i = 0; i < 12; i++) {
+    const dot = new THREE.Mesh(airGeo, airMat);
+    breathGroup.add(dot);
+    airflowDots.push({ mesh: dot, curve: i % 2 === 0 ? airPathR : airPathL, phase: (i % 6) / 6 });
+  }
+
+  // 2. Sculpted Sternum (Manubrium + Tapered Body + Xiphoid Process) & Thoracic Spine
+  const manubrium = new THREE.Mesh(new THREE.CylinderGeometry(0.145, 0.095, 0.19, 6), boneMat);
+  manubrium.scale.set(1.0, 1.0, 0.36);
+  manubrium.position.set(0, 0.74, 0.44);
+  const sternBody = new THREE.Mesh(new THREE.CylinderGeometry(0.088, 0.072, 0.56, 6), boneMat);
+  sternBody.scale.set(1.0, 1.0, 0.32);
+  sternBody.position.set(0, 0.36, 0.48);
+  const xiphoid = new THREE.Mesh(new THREE.ConeGeometry(0.045, 0.14, 6), costalCartMat);
+  xiphoid.rotation.x = Math.PI;
+  xiphoid.scale.set(1.0, 1.0, 0.35);
+  xiphoid.position.set(0, 0.02, 0.46);
+  ribContainer.add(manubrium, sternBody, xiphoid);
+
+  // Posterior Thoracic Spine Vertebrae
+  for (let v = 0; v < 10; v++) {
+    const vert = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.09, 0.09, 12), boneMat);
+    vert.position.set(0, 0.86 - v * 0.12, -0.44);
+    ribContainer.add(vert);
+  }
+
+  // 3. 10 Pairs of Anatomically Tapered Curved Ribs + Costal Cartilage + Intercostal Muscles!
+  for (let r = 0; r < 10; r++) {
+    const t = r / 9; // 0 = Rib 1 (narrow apex), 1 = Rib 10 (sweeping upward costal arch)
+    const yBack = 0.86 - t * 1.05;
+    const width = 0.44 + Math.sin(t * Math.PI * 0.82 + 0.18) * 0.34;
+    const depthFront = 0.36 + Math.sin(t * Math.PI * 0.8 + 0.2) * 0.14;
+    const yFront = r < 7 ? 0.76 - r * 0.105 : 0.12 - (r - 6) * 0.04;
+
     [-1, 1].forEach((s) => {
-      const c = new THREE.CatmullRomCurve3([
-        new THREE.Vector3(s * 0.08, y, -0.4),
-        new THREE.Vector3(s * 0.68, y - 0.05, 0.05),
-        new THREE.Vector3(s * 0.1, y - 0.12, 0.46),
+      // Bony posterior-to-lateral rib arc
+      const boneCurve = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(s * 0.08, yBack, -0.42),
+        new THREE.Vector3(s * width * 0.86, yBack - 0.04, -0.22),
+        new THREE.Vector3(s * width, (yBack + yFront) * 0.5, 0.08),
+        new THREE.Vector3(s * width * 0.62, yFront - 0.04, depthFront * 0.88),
       ]);
-      ribContainer.add(new THREE.Mesh(new THREE.TubeGeometry(c, 22, 0.028, 8, false), boneMat));
+      ribContainer.add(new THREE.Mesh(new THREE.TubeGeometry(boneCurve, 24, 0.024, 10, false), boneMat));
+
+      // Pale-blue Costal Cartilage sweeping smoothly into the Sternum / Costal Arch!
+      const endX = r < 7 ? s * 0.075 : s * (0.14 + (r - 6) * 0.08);
+      const endY = r < 7 ? yFront : 0.08 - (r - 7) * 0.05;
+      const cartCurve = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(s * width * 0.62, yFront - 0.04, depthFront * 0.88),
+        new THREE.Vector3(s * width * 0.34, (yFront + endY) * 0.5, depthFront),
+        new THREE.Vector3(endX, endY, 0.46),
+      ]);
+      ribContainer.add(new THREE.Mesh(new THREE.TubeGeometry(cartCurve, 12, 0.022, 8, false), costalCartMat));
+
+      // Subtle External Intercostal Muscle sheet between upper ribs 2–6
+      if (r >= 1 && r <= 5) {
+        const ic = new THREE.Mesh(new THREE.CylinderGeometry(width * 0.96, width * 0.99, 0.08, 16, 1, true, s > 0 ? 0.4 : Math.PI + 0.4, 1.3), intercostalMat);
+        ic.scale.set(1, 1, 0.62);
+        ic.position.set(0, (yBack + yFront) * 0.5 - 0.05, 0.02);
+        ribContainer.add(ic);
+      }
     });
   }
 
-  const lungM = new THREE.MeshStandardMaterial({ color: 0xf48ea3, roughness: 0.5, transparent: true, opacity: 0.78 });
-  [-0.32, 0.32].forEach((x) => {
-    const lg = new THREE.Mesh(new THREE.SphereGeometry(0.32, 22, 18), lungM);
-    lg.scale.set(0.85, 1.55, 0.92);
-    lg.position.set(x, 0.28, 0);
-    lungContainer.add(lg);
+  // 4. Sculpted Conical Lobular Lungs (Narrow Apex, Concave Base hugging Diaphragm!)
+  const lungMat = new THREE.MeshStandardMaterial({
+    color: 0xe692a2,
+    map: textures.lung,
+    roughness: 0.48,
+    transparent: true,
+    opacity: 0.88,
   });
+  const makeConicalLung = (isLeft) => {
+    const pts = [
+      new THREE.Vector2(0.01, 0.52), // rounded apex
+      new THREE.Vector2(0.18, 0.42),
+      new THREE.Vector2(0.28, 0.15),
+      new THREE.Vector2(0.32, -0.22),
+      new THREE.Vector2(0.30, -0.44), // broad lower lobe rim
+      new THREE.Vector2(0.12, -0.36), // concave diaphragmatic base!
+      new THREE.Vector2(0.01, -0.33),
+    ];
+    const m = new THREE.Mesh(new THREE.LatheGeometry(pts, 24), lungMat);
+    m.scale.set(isLeft ? 0.86 : 0.96, 1.0, 0.82);
+    return m;
+  };
+  const rLung = makeConicalLung(false);
+  rLung.position.set(-0.34, 0.34, 0.0);
+  const lLung = makeConicalLung(true);
+  lLung.position.set(0.35, 0.35, 0.0);
+  lungContainer.add(rLung, lLung);
 
-  const diaphMat = makeMMat(0xd94646);
+  // 5. Smooth Domed Thoracic Diaphragm (Crimson muscular rim + Pearly Central Tendon!)
+  const diaphGroup = new THREE.Group();
+  diaphGroup.position.set(0, -0.22, -0.02);
+  const diaphMat = makeMMat(0xc93b3b);
   diaphMat.side = THREE.DoubleSide;
-  const diaphragm = new THREE.Mesh(new THREE.SphereGeometry(0.62, 26, 16, 0, Math.PI * 2, 0, Math.PI * 0.44), diaphMat);
-  diaphragm.scale.set(1.12, 0.52, 0.8);
-  diaphragm.position.set(0, -0.34, 0);
-  breathGroup.add(diaphragm);
+  const diaphragm = new THREE.Mesh(new THREE.SphereGeometry(0.66, 28, 16, 0, Math.PI * 2, 0, Math.PI * 0.42), diaphMat);
+  diaphragm.scale.set(1.06, 0.48, 0.72);
+  const centralTendon = new THREE.Mesh(
+    new THREE.SphereGeometry(0.34, 20, 12, 0, Math.PI * 2, 0, Math.PI * 0.34),
+    tendonMat
+  );
+  centralTendon.scale.set(1.1, 0.34, 0.75);
+  centralTendon.position.y = 0.14;
+  diaphGroup.add(diaphragm, centralTendon);
+  breathGroup.add(diaphGroup);
 
-  addPin(breathGroup, 'External Intercostals & Ribs', [0.72, 0.45, 0.15], '#94a3b8', 'External intercostal muscles lift the ribcage up & outward ("bucket-handle motion") during inhalation.');
-  addPin(breathGroup, 'Lungs (Alveolar Expansion)', [-0.42, 0.35, 0.32], '#ec4899', 'Passive elastic organs that expand when thoracic volume increases and intrathoracic pressure drops (Boyle\'s Law!).');
-  addPin(breathGroup, 'Thoracic Diaphragm (Phrenic C3–C5)', [0, -0.32, 0.45], '#dc2626', 'Primary breathing muscle (~75% of quiet inspiration): contracts and flattens downward to suck air into the lungs!');
+  addPin(breathGroup, 'Trachea & Airflow (Inhale / Exhale)', [0.08, 1.24, 0.12], '#0284c7', 'Cartilaginous windpipe delivering air down main bronchi as intrathoracic pressure drops during inspiration.');
+  addPin(breathGroup, 'External Intercostals & Ribs', [0.78, 0.48, 0.15], '#94a3b8', 'External intercostal muscles lift the tapered ribcage up & outward ("bucket-handle motion") during inhalation.');
+  addPin(breathGroup, 'Lungs (Right 3 Lobes · Left 2 Lobes)', [-0.48, 0.38, 0.34], '#ec4899', 'Elastic spongy lungs expand passively as chest volume grows (Boyle\'s Law: ↑Volume → ↓Pressure → Air rushes in!).');
+  addPin(breathGroup, 'Thoracic Diaphragm (Phrenic C3–C5)', [0, -0.18, 0.46], '#dc2626', 'Primary breathing muscle (~75% of quiet inspiration): dome contracts & flattens downward during inhalation.');
 
   // === APPLY ANIMATION ===
   const bOrigin = new THREE.Vector3(0.11, 1.0, 0.02);
@@ -269,11 +381,11 @@ export function buildMuscleBoneLab(onLabelSelect = null) {
       tibAnt.position.set(0.16, 0.25, 0);
       tibAnt.scale.set(1.15 - ratio * 0.3, 2.1 + ratio * 0.2, 0.95);
     } else if (state.region === 'breathing') {
-      // Inhalation: Diaphragm flattens downward, Ribs lift outward, Lungs inflate!
-      diaphragm.position.y = -0.26 - ratio * 0.24;
-      diaphragm.scale.y = 0.56 - ratio * 0.28;
-      ribContainer.scale.set(1 + ratio * 0.09, 1 + ratio * 0.04, 1 + ratio * 0.12);
-      lungContainer.scale.set(1 + ratio * 0.14, 1 + ratio * 0.12, 1 + ratio * 0.15);
+      // Inhalation: Diaphragm flattens downward, Ribs lift outward, Lungs inflate, Air rushes IN!
+      diaphGroup.position.y = -0.18 - ratio * 0.22;
+      diaphGroup.scale.y = 1.0 - ratio * 0.42;
+      ribContainer.scale.set(1 + ratio * 0.08, 1 + ratio * 0.04, 1 + ratio * 0.1);
+      lungContainer.scale.set(1 + ratio * 0.12, 1 + ratio * 0.1, 1 + ratio * 0.13);
     }
   };
 
@@ -295,11 +407,21 @@ export function buildMuscleBoneLab(onLabelSelect = null) {
   };
 
   const update = (_time, dt) => {
+    let dirAir = 1;
     if (state.autoAnimate) {
+      const prevDeg = state.flexionDeg;
       state.animTime += dt * 1.4;
       const wave = (Math.sin(state.animTime) + 1) * 0.5;
       state.flexionDeg = Math.round(10 + wave * 118);
+      dirAir = state.flexionDeg >= prevDeg ? 1 : -1;
       applyMotion(state.flexionDeg);
+    }
+    if (state.region === 'breathing') {
+      for (let i = 0; i < airflowDots.length; i++) {
+        const d = airflowDots[i];
+        d.phase = (d.phase + dirAir * dt * 0.55 + 1) % 1;
+        d.curve.getPointAt(d.phase, d.mesh.position);
+      }
     }
   };
 
