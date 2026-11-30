@@ -1,8 +1,8 @@
 # AnatoLab 3D Pro — Human Body Anatomy 3D Model Simulation (Had Fun)
 
-> **⚠️ Educational Notice:**
+> **⚠️ Honest Disclaimer & Educational Notice:**
 > **This is a project for education and had fun. Please don't use it for other things.**
-> Built for university medical & Foundation in Medicine (*Asasi Perubatan*) students preparing for anatomy labs, OSCEs, and clinical surgical rotations. For educational study only — not a substitute for clinical supervision or medical advice.
+> **This project is NOT made by a doctor or someone who knows biology** — it is a fun, student-support hobby project built to help visualize anatomy & physiology in 3D. Always double-check medical details with official university textbooks, lecturers, and licensed clinical guidelines (such as NHS / BAUS). Not medical advice.
 
 ## 🌐 Live Cloud Website (Zero Laptop Storage!)
 
