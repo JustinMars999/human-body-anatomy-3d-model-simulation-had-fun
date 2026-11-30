@@ -194,35 +194,110 @@ export function buildSkinHandLab(onLabelSelect = null) {
   addPin(handGroup, 'Flexor Carpi Ulnaris', [-0.46, -1.02, 0.16], '#b91c1c', 'Medial forearm muscle flexing & adducting the wrist (Ulnar nerve); inserts onto Pisiform bone.');
 
   // =========================================================================
-  // SUB-MODE 3: SURGICAL LEG, KNEE & FOOT ANATOMY (NEW — User Requested!)
+  // SUB-MODE 3: SURGICAL LEG, KNEE & ARTICULATED FOOT ANATOMY (Upgraded!)
   // =========================================================================
   const legGroup = new THREE.Group();
   legGroup.visible = false;
   root.add(legGroup);
 
-  const fem = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.12, 1.25, 18), boneMat);
+  const makeFlaredBone = (len, rMid, rEnd) => {
+    const pts = [];
+    for (let i = 0; i <= 14; i++) {
+      const t = i / 14;
+      const y = (t - 0.5) * len;
+      const flare = Math.pow(Math.abs(t - 0.5) * 2, 2.5);
+      pts.push(new THREE.Vector2(rMid + (rEnd - rMid) * flare, y));
+    }
+    return new THREE.Mesh(new THREE.LatheGeometry(pts, 18), boneMat);
+  };
+
+  // Sculpted Femur + Femoral Condyles + Patella
+  const fem = makeFlaredBone(1.25, 0.088, 0.145);
   fem.position.set(0, 0.72, 0);
-  const pat = new THREE.Mesh(new THREE.SphereGeometry(0.11, 16, 14), boneMat);
+  const pat = new THREE.Mesh(new THREE.SphereGeometry(0.11, 18, 14), boneMat);
   pat.scale.set(0.95, 1.05, 0.55);
-  pat.position.set(0, 0.04, 0.17);
-  const tib = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.08, 1.28, 18), boneMat);
-  tib.position.set(-0.04, -0.68, 0);
-  const fib = new THREE.Mesh(new THREE.CylinderGeometry(0.042, 0.036, 1.2, 12), boneMat);
-  fib.position.set(0.15, -0.7, -0.04);
-  const foot = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.14, 0.58), boneMat);
-  foot.position.set(0.02, -1.38, 0.16);
-  legGroup.add(fem, pat, tib, fib, foot);
+  pat.position.set(0, 0.04, 0.175);
 
-  // Quadriceps (front thigh) + Calf/Gastrocnemius (back leg) + Achilles Tendon
-  const qM = new THREE.Mesh(new THREE.CapsuleGeometry(0.14, 0.72, 8, 16), muscleMat);
-  qM.position.set(0, 0.74, 0.14);
+  // Sculpted Tibia (with Medial Malleolus!) & Fibula (with Lateral Malleolus!)
+  const tib = makeFlaredBone(1.24, 0.072, 0.118);
+  tib.position.set(-0.045, -0.66, 0);
+  const medMall = new THREE.Mesh(new THREE.SphereGeometry(0.068, 12, 10), boneMat);
+  medMall.position.set(-0.135, -1.26, 0.01);
+
+  const fib = makeFlaredBone(1.2, 0.032, 0.056);
+  fib.position.set(0.145, -0.68, -0.035);
+  const latMall = new THREE.Mesh(new THREE.SphereGeometry(0.06, 12, 10), boneMat);
+  latMall.position.set(0.165, -1.29, -0.02);
+
+  legGroup.add(fem, pat, tib, medMall, fib, latMall);
+
+  // Articulated Foot Skeleton: Talus, Calcaneus (Heel), Tarsal Arch, 5 Metatarsals & 5 Toes!
+  const talus = new THREE.Mesh(new THREE.SphereGeometry(0.11, 16, 12), boneMat);
+  talus.scale.set(1.05, 0.78, 1.2);
+  talus.position.set(0.01, -1.32, 0.04);
+
+  const calcaneus = new THREE.Mesh(new THREE.CapsuleGeometry(0.088, 0.16, 8, 14), boneMat);
+  calcaneus.rotation.x = Math.PI / 2;
+  calcaneus.position.set(0.01, -1.42, -0.09);
+
+  const midfoot = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.1, 0.18), boneMat);
+  midfoot.position.set(0.02, -1.4, 0.15);
+  legGroup.add(talus, calcaneus, midfoot);
+
+  // 5 Metatarsals + 5 Toes (Big Toe / Hallux medial on -X -> Little Toe lateral on +X)
+  const toeSpecs = [
+    { x: -0.095, len: 0.24, r: 0.034, toeLen: 0.11 }, // Hallux (Big Toe)
+    { x: -0.04, len: 0.25, r: 0.024, toeLen: 0.115 },
+    { x: 0.012, len: 0.24, r: 0.023, toeLen: 0.105 },
+    { x: 0.062, len: 0.22, r: 0.022, toeLen: 0.095 },
+    { x: 0.108, len: 0.20, r: 0.022, toeLen: 0.08 }, // 5th Toe
+  ];
+  toeSpecs.forEach((t) => {
+    const meta = new THREE.Mesh(new THREE.CylinderGeometry(t.r * 0.85, t.r, t.len, 10), boneMat);
+    meta.rotation.x = Math.PI / 2 + 0.12;
+    meta.position.set(t.x, -1.43, 0.30);
+
+    const toe = new THREE.Mesh(new THREE.CapsuleGeometry(t.r * 0.92, t.toeLen, 6, 10), boneMat);
+    toe.rotation.x = Math.PI / 2;
+    toe.position.set(t.x, -1.455, 0.45 + t.toeLen * 0.35);
+
+    // Extensor Digitorum Tendon gliding across dorsum of foot!
+    const extT = new THREE.Mesh(
+      new THREE.TubeGeometry(
+        new THREE.CatmullRomCurve3([
+          new THREE.Vector3(0.02, -1.16, 0.11),
+          new THREE.Vector3(t.x * 0.7, -1.32, 0.22),
+          new THREE.Vector3(t.x, -1.40, 0.42),
+        ]),
+        14,
+        0.011,
+        6,
+        false
+      ),
+      tendonMat
+    );
+    legGroup.add(meta, toe, extT);
+  });
+
+  // Extensor Retinaculum strap across ankle front
+  const extRet = new THREE.Mesh(new THREE.TorusGeometry(0.145, 0.022, 8, 20, Math.PI), ligMat);
+  extRet.rotation.x = Math.PI / 2;
+  extRet.rotation.z = Math.PI;
+  extRet.position.set(0.02, -1.24, 0.03);
+  legGroup.add(extRet);
+
+  // Muscles: Quadriceps (front thigh), Tibialis Anterior (front shin!), Gastrocnemius & Achilles Tendon (back!)
+  const qM = new THREE.Mesh(new THREE.CapsuleGeometry(0.135, 0.72, 8, 16), muscleMat);
+  qM.position.set(0, 0.74, 0.135);
+  const tibAntM = new THREE.Mesh(new THREE.CapsuleGeometry(0.068, 0.56, 8, 14), muscleMat);
+  tibAntM.position.set(0.055, -0.58, 0.095);
   const calfM = new THREE.Mesh(new THREE.CapsuleGeometry(0.13, 0.52, 8, 16), muscleMat);
-  calfM.position.set(0.02, -0.45, -0.15);
-  const achT = new THREE.Mesh(new THREE.CylinderGeometry(0.038, 0.03, 0.56, 10), tendonMat);
-  achT.position.set(0.02, -1.06, -0.13);
-  legGroup.add(qM, calfM, achT);
+  calfM.position.set(0.02, -0.45, -0.155);
+  const achT = new THREE.Mesh(new THREE.CylinderGeometry(0.038, 0.03, 0.62, 10), tendonMat);
+  achT.position.set(0.015, -1.06, -0.145);
+  legGroup.add(qM, tibAntM, calfM, achT);
 
-  // ACL & MCL Ligaments at Knee
+  // ACL & MCL Knee Ligaments
   const acl = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.026, 0.24, 8), tendonMat);
   acl.position.set(0, 0.02, 0.02);
   acl.rotation.z = 0.45;
@@ -230,19 +305,37 @@ export function buildSkinHandLab(onLabelSelect = null) {
   mcl.position.set(-0.14, 0.02, 0.02);
   legGroup.add(acl, mcl);
 
-  // Femoral -> Popliteal -> Tibial Artery + Sciatic -> Common Fibular Nerve (wraps fibular neck!)
+  // Anatomically Accurate Arteries (NEVER clipping through bone!):
+  // Femoral -> Popliteal (behind knee) -> Anterior Tibial (between tibia & fibula) -> Dorsalis Pedis (top of foot!)
+  const legArtCurve = new THREE.CatmullRomCurve3([
+    new THREE.Vector3(-0.14, 1.32, 0.08),
+    new THREE.Vector3(-0.14, 0.55, 0.02),
+    new THREE.Vector3(0.0, 0.0, -0.15),
+    new THREE.Vector3(0.05, -0.35, -0.02),
+    new THREE.Vector3(0.04, -0.82, 0.13),
+    new THREE.Vector3(0.0, -1.24, 0.16),
+    new THREE.Vector3(-0.04, -1.35, 0.34),
+  ]);
+  const legNerveCurve = new THREE.CatmullRomCurve3([
+    new THREE.Vector3(0.04, 1.32, -0.16),
+    new THREE.Vector3(0.06, 0.15, -0.17),
+    new THREE.Vector3(0.21, -0.16, -0.02),
+    new THREE.Vector3(0.2, -0.72, 0.05),
+    new THREE.Vector3(0.12, -1.22, 0.13),
+  ]);
   legGroup.add(
-    new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([new THREE.Vector3(-0.14, 1.32, 0.08), new THREE.Vector3(-0.12, 0.6, 0.04), new THREE.Vector3(-0.02, 0.0, -0.14), new THREE.Vector3(-0.04, -1.28, 0.12)]), 28, 0.024, 8, false), artMat),
-    new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([new THREE.Vector3(0.04, 1.32, -0.15), new THREE.Vector3(0.06, 0.15, -0.16), new THREE.Vector3(0.2, -0.15, -0.02), new THREE.Vector3(0.18, -1.25, 0.06)]), 28, 0.022, 8, false), nerveMat)
+    new THREE.Mesh(new THREE.TubeGeometry(legArtCurve, 36, 0.022, 8, false), artMat),
+    new THREE.Mesh(new THREE.TubeGeometry(legNerveCurve, 32, 0.02, 8, false), nerveMat)
   );
 
-  // Clickable 3D Labels for EVERY Leg & Knee Structure!
-  addPin(legGroup, 'Femur & Quadriceps', [-0.22, 0.82, 0.2], '#dc2626', 'Femur is the strongest bone; Quadriceps extends the knee via the Patellar Tendon (Femoral nerve).');
-  addPin(legGroup, 'Patella & ACL / MCL Ligaments', [-0.24, 0.05, 0.22], '#0284c7', 'ACL prevents forward tibial slide; MCL resists lateral impact ("Unhappy Triad" = ACL + MCL + Medial Meniscus!).');
+  // Clickable 3D Labels for EVERY Leg, Knee & Foot Structure!
+  addPin(legGroup, 'Femur & Quadriceps', [-0.24, 0.82, 0.2], '#dc2626', 'Femur is the strongest bone; Quadriceps extends the knee via the Patellar Tendon (Femoral nerve).');
+  addPin(legGroup, 'Patella & ACL / MCL Ligaments', [-0.26, 0.05, 0.22], '#0284c7', 'ACL prevents forward tibial slide; MCL resists lateral impact ("Unhappy Triad" = ACL + MCL + Medial Meniscus!).');
   addPin(legGroup, 'Common Fibular Nerve (Danger Zone!)', [0.34, -0.16, 0.06], '#eab308', 'Wraps superficially around the lateral neck of the Fibula — injury from leg casts or trauma causes "Foot Drop"!');
-  addPin(legGroup, 'Femoral → Popliteal Artery', [-0.26, 0.42, 0.14], '#e11d48', 'Main lower-limb arterial highway; always check Dorsalis Pedis foot pulse after any knee dislocation.');
-  addPin(legGroup, 'Tibia & Fibula', [-0.22, -0.68, 0.14], '#94a3b8', 'Tibia (medial shinbone) bears ~88% of body weight; Fibula (lateral) stabilizes the ankle joint.');
-  addPin(legGroup, 'Gastrocnemius & Achilles Tendon', [0.24, -0.82, -0.18], '#b91c1c', 'Powerful calf plantarflexor inserting on Calcaneus; tested clinically by Thompson squeeze test for Achilles rupture.');
+  addPin(legGroup, 'Tibialis Anterior & Tibia/Fibula', [-0.26, -0.62, 0.16], '#b91c1c', 'Tibialis Anterior dorsiflexes the ankle; Tibia bears ~88% of lower-leg weight while Fibula stabilizes the lateral ankle.');
+  addPin(legGroup, 'Gastrocnemius & Achilles Tendon', [0.26, -0.82, -0.2], '#dc2626', 'Powerful calf plantarflexor inserting on the Calcaneus heel bone; tested by Thompson squeeze test for Achilles rupture.');
+  addPin(legGroup, 'Ankle Malleoli & Calcaneus Heel', [-0.26, -1.32, 0.02], '#94a3b8', 'Medial (Tibia) & Lateral (Fibula) malleoli grip the Talus like a mortise joint; Calcaneus forms the heel lever.');
+  addPin(legGroup, 'Dorsalis Pedis Artery & 5 Toes', [0.22, -1.4, 0.36], '#e11d48', 'Dorsalis Pedis pulse is palpated on top of the foot lateral to the big toe tendon — essential vascular check after leg/knee trauma!');
 
   const setParams = (params) => {
     if (params.subMode) {
