@@ -189,11 +189,24 @@ export class SurgicalVideoPlayer {
 
   _drawCallout(ctx, x1, y1, x2, y2, label, color = '#0284c7') {
     ctx.save();
+    ctx.font = '600 10.5px Inter, sans-serif';
+    const tw = ctx.measureText(label).width;
+    const boxW = tw + 12;
+    const boxH = 20;
+
+    // Clamp box strictly inside canvas bounds so NO label EVER clips off the edges!
+    let bx = x2 < x1 ? x2 - boxW - 2 : x2 + 4;
+    bx = Math.max(8, Math.min(ctx.canvas.width - boxW - 8, bx));
+    const by = Math.max(32, Math.min(ctx.canvas.height - boxH - 8, y2 - boxH / 2));
+
+    const anchorX = bx + boxW / 2 < x1 ? bx + boxW : bx;
+    const anchorY = by + boxH / 2;
+
     ctx.strokeStyle = color;
     ctx.lineWidth = 1.6;
     ctx.beginPath();
     ctx.moveTo(x1, y1);
-    ctx.lineTo(x2, y2);
+    ctx.lineTo(anchorX, anchorY);
     ctx.stroke();
 
     ctx.fillStyle = color;
@@ -201,16 +214,16 @@ export class SurgicalVideoPlayer {
     ctx.arc(x1, y1, 3.5, 0, Math.PI * 2);
     ctx.fill();
 
-    ctx.font = '600 11px Inter, sans-serif';
-    const tw = ctx.measureText(label).width;
-    const bx = x2 < x1 ? x2 - tw - 12 : x2 + 4;
-    const by = y2 - 10;
-    ctx.fillStyle = 'rgba(15, 23, 42, 0.9)';
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.92)';
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 1;
     ctx.beginPath();
-    ctx.roundRect(bx, by, tw + 10, 20, 6);
+    ctx.roundRect(bx, by, boxW, boxH, 6);
     ctx.fill();
+    ctx.stroke();
+
     ctx.fillStyle = '#f8fafc';
-    ctx.fillText(label, bx + 5, by + 13.5);
+    ctx.fillText(label, bx + 6, by + 13.5);
     ctx.restore();
   }
 
@@ -312,7 +325,7 @@ export class SurgicalVideoPlayer {
     ctx.font = '700 13px Space Grotesk, Inter, sans-serif';
     ctx.fillText(step.title, 16, 24);
 
-    const cx = 235;
+    const cx = 195;
     const cy = 136;
 
     if (this.method === 'stapler_zsr') {
@@ -352,98 +365,128 @@ export class SurgicalVideoPlayer {
       this._drawCallout(ctx, ringX, cy - 38, ringX + 25, 62, 'Glans Sizing Ring', '#38bdf8');
       this._drawCallout(ctx, cx + 40, cy + 32, cx + 60, 215, 'Intact Foreskin', '#f59e0b');
     } else if (idx === 1) {
-      // Step 2: Metallic Inner Bell slides smoothly over Glans!
+      // Step 2: Metallic Inner Bell cups cleanly OVER the entire Glans!
       this._drawAnatomyBase(ctx, cx, cy, 'retracted');
-      const bellX = cx + 145 - ease * 112;
+      const bellX = cx + 135 - ease * 114; // settles at cx + 21 cupping entire glans!
       this._drawInnerBell(ctx, bellX, cy);
-      this._drawCallout(ctx, bellX, cy - 36, bellX + 35, 58, 'Metallic Inner Bell (Glans Shield)', '#38bdf8');
-      this._drawCallout(ctx, cx + 18, cy + 28, cx - 10, 215, 'Glans Protected Inside Bell', '#f43f5e');
+      this._drawCallout(ctx, bellX, cy - 36, bellX + 40, 56, 'Metallic Inner Bell (Shields Glans)', '#38bdf8');
+      this._drawCallout(ctx, cx + 18, cy + 28, cx + 10, 218, 'Glans Safely Inside Bell', '#f43f5e');
     } else if (idx === 2) {
-      // Step 3: Foreskin drawn over Inner Bell & Tied neatly to Stem!
-      this._drawAnatomyBase(ctx, cx, cy, 'over_bell', 0.92);
-      this._drawInnerBell(ctx, cx + 33, cy);
-      // Sterile ligature tie closing around stem
+      // Step 3: Draw Glans -> Inner Bell -> Foreskin cleanly OVER the outside of Inner Bell -> Sterile Tie!
+      this._drawAnatomyBase(ctx, cx, cy, 'after');
+      this._drawInnerBell(ctx, cx + 21, cy);
+      this._drawPrepuceOverBell(ctx, cx, cy, 0.94);
       const tieW = 18 - ease * 11;
       ctx.strokeStyle = '#facc15';
       ctx.lineWidth = 3.5;
       ctx.beginPath();
-      ctx.moveTo(cx + 80, cy - tieW);
-      ctx.lineTo(cx + 80, cy + tieW);
+      ctx.moveTo(cx + 76, cy - tieW);
+      ctx.lineTo(cx + 76, cy + tieW);
       ctx.stroke();
-      this._drawCallout(ctx, cx + 80, cy - tieW, cx + 115, 58, 'Sterile Tie Securing Foreskin to Stem', '#facc15');
-      this._drawCallout(ctx, cx + 33, cy + 38, cx + 65, 215, 'Inner Bell Shields Glans 100%', '#38bdf8');
+      this._drawCallout(ctx, cx + 76, cy - tieW, cx + 120, 56, 'Sterile Tie Secures Foreskin', '#facc15');
+      this._drawCallout(ctx, cx + 21, cy + 38, cx + 60, 218, 'Inner Bell Shields Glans 100%', '#38bdf8');
     } else if (idx === 3) {
-      // Step 4: White Host Shell slides onto Stem & Bottom Adjusting Knob twists flush!
-      this._drawAnatomyBase(ctx, cx, cy, 'over_bell', 0.85);
-      this._drawInnerBell(ctx, cx + 33, cy);
-      const shellX = cx + 220 - ease * 145;
+      // Step 4: Glans -> Inner Bell -> Foreskin OVER Bell -> White Host Shell / Red Outer Bell slides OVER rim!
+      this._drawAnatomyBase(ctx, cx, cy, 'after');
+      this._drawInnerBell(ctx, cx + 21, cy);
+      this._drawPrepuceOverBell(ctx, cx, cy, 0.92);
+      const shellX = cx + 215 - ease * 150; // stops cleanly at cx + 65 right over the foreskin cuff!
       this._drawZsrShell(ctx, shellX, cy, true, 0, ease * 6);
-      this._drawCallout(ctx, shellX + 18, cy - 42, shellX + 15, 56, 'Outer Bell & Circular Blade', '#ef4444');
-      this._drawCallout(ctx, shellX + 185, cy + 24, shellX + 160, 218, 'Twist Adjusting Knob Clockwise', '#facc15');
+      this._drawCallout(ctx, shellX - 14, cy - 42, shellX + 10, 54, 'Outer Bell & Circular Blade', '#ef4444');
+      this._drawCallout(ctx, shellX + 165, cy + 26, shellX + 130, 220, 'Twist Adjusting Knob Clockwise', '#facc15');
     } else if (idx === 4) {
-      // Step 5: Red Safety Cap slides OFF & Twin Handles SQUEEZE (Blade Cuts & Staples Fire!)
-      this._drawAnatomyBase(ctx, cx, cy, 'over_bell', 1 - ease * 0.7);
-      this._drawInnerBell(ctx, cx + 33, cy);
+      // Step 5: Red Safety Cap OFF & Twin Handles SQUEEZE (Blade Cuts & Staples Seal!)
+      this._drawAnatomyBase(ctx, cx, cy, 'after');
+      this._drawInnerBell(ctx, cx + 21, cy);
+      this._drawPrepuceOverBell(ctx, cx, cy, 0.92 - ease * 0.65);
       const squeeze = ease;
       const capRemoved = t > 0.2;
-      this._drawZsrShell(ctx, cx + 75, cy, !capRemoved, squeeze, 0);
+      this._drawZsrShell(ctx, cx + 65, cy, !capRemoved, squeeze, 0);
 
-      // Firing spark glow at circular blade & staples!
       if (t > 0.45) {
         ctx.strokeStyle = '#fde047';
-        ctx.lineWidth = 3;
+        ctx.lineWidth = 3.2;
         ctx.beginPath();
-        ctx.moveTo(cx + 52, cy - 44);
-        ctx.lineTo(cx + 52, cy + 44);
+        ctx.moveTo(cx + 43, cy - 44);
+        ctx.lineTo(cx + 43, cy + 44);
         ctx.stroke();
-        this._drawCallout(ctx, cx + 52, cy - 44, cx + 70, 54, 'Circular Blade Cuts + Titanium Staples Seal!', '#fde047');
+        this._drawCallout(ctx, cx + 43, cy - 44, cx + 70, 54, 'Blade Cuts + Titanium Staples Seal!', '#fde047');
       } else {
-        this._drawCallout(ctx, cx + 185, cy - 26, cx + 190, 56, 'Remove Red Safety Cap First', '#ef4444');
+        this._drawCallout(ctx, cx + 185, cy - 26, cx + 190, 54, 'Remove Red Safety Cap First', '#ef4444');
       }
-      this._drawCallout(ctx, cx + 225, cy + 58 - squeeze * 22, cx + 240, 218, 'Squeeze Twin Handles Firmly (30s)', '#38bdf8');
+      this._drawCallout(ctx, cx + 210, cy + 56 - squeeze * 22, cx + 200, 220, 'Squeeze Handles Firmly (30s)', '#38bdf8');
     } else if (idx === 5) {
       // Step 6: Unscrew Adjusting Knob & Withdraw Stapler Cleanly!
       this._drawAnatomyBase(ctx, cx, cy, 'after');
       this._drawSiliconeStapleRing(ctx, cx - 18, cy);
-      const pullX = cx + 75 + ease * 175;
-      this._drawInnerBell(ctx, cx + 33 + ease * 175, cy);
+      const pullX = cx + 55 + ease * 185;
+      this._drawInnerBell(ctx, cx + 21 + ease * 185, cy);
       this._drawZsrShell(ctx, pullX, cy, false, 0, -ease * 5);
-      this._drawCallout(ctx, pullX + 40, cy - 42, pullX - 20, 56, 'Withdraw Stapler & Inner Bell', '#38bdf8');
-      this._drawCallout(ctx, cx - 18, cy + 32, cx - 5, 218, 'Silicone Ring & Micro-Staples Sealed!', '#22c55e');
+      this._drawCallout(ctx, pullX + 20, cy - 42, pullX - 20, 54, 'Withdraw Stapler & Inner Bell', '#38bdf8');
+      this._drawCallout(ctx, cx - 18, cy + 32, cx + 15, 220, 'Silicone Ring & Staples Sealed!', '#22c55e');
     } else {
       // Step 7: Post-Op Healed Result (Silicone ring detaches naturally in 10–14 days)
       this._drawAnatomyBase(ctx, cx, cy, 'after');
       if (t < 0.55) {
         this._drawSiliconeStapleRing(ctx, cx - 18, cy);
-        this._drawCallout(ctx, cx - 18, cy - 34, cx + 10, 56, 'Days 1–10: Protective Silicone Ring (No Stitches)', '#22c55e');
+        this._drawCallout(ctx, cx - 18, cy - 34, cx + 20, 56, 'Days 1–10: Silicone Ring (No Stitches)', '#22c55e');
       } else {
-        this._drawCallout(ctx, cx - 16, cy - 32, cx + 10, 56, 'Days 10–14: Ring Detaches Naturally — Healed!', '#22c55e');
+        this._drawCallout(ctx, cx - 16, cy - 32, cx + 20, 56, 'Days 10–14: Ring Detaches — Healed!', '#22c55e');
       }
-      this._drawCallout(ctx, cx + 32, cy + 28, cx + 55, 215, 'Clean Uncovered Glans & Symmetrical Margin', '#f472b6');
+      this._drawCallout(ctx, cx + 30, cy + 28, cx + 55, 218, 'Clean Uncovered Glans & Margin', '#f472b6');
     }
+  }
+
+  _drawPrepuceOverBell(ctx, cx, cy, opacity = 0.92) {
+    ctx.save();
+    ctx.fillStyle = `rgba(236, 182, 152, ${opacity})`;
+    ctx.strokeStyle = '#9c6c56';
+    ctx.lineWidth = 1.8;
+    // Upper foreskin sleeve drawn cleanly OVER the outside of the metallic Inner Bell onto the stem
+    ctx.beginPath();
+    ctx.moveTo(cx - 22, cy - 31);
+    ctx.quadraticCurveTo(cx + 28, cy - 44, cx + 76, cy - 11);
+    ctx.lineTo(cx + 76, cy - 5);
+    ctx.quadraticCurveTo(cx + 28, cy - 36, cx - 20, cy - 25);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Lower foreskin sleeve
+    ctx.beginPath();
+    ctx.moveTo(cx - 22, cy + 31);
+    ctx.quadraticCurveTo(cx + 28, cy + 44, cx + 76, cy + 11);
+    ctx.lineTo(cx + 76, cy + 5);
+    ctx.quadraticCurveTo(cx + 28, cy + 36, cx - 20, cy + 25);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
   }
 
   _drawInnerBell(ctx, x, cy) {
     ctx.save();
-    // Dome shielding glans
-    const g = ctx.createLinearGradient(x - 36, cy - 36, x + 36, cy + 36);
+    // Concave metallic bell cupping smoothly OVER the glans (opening left, rounded nose right!)
+    const g = ctx.createLinearGradient(x - 36, cy - 36, x + 44, cy + 36);
     g.addColorStop(0, '#e2e8f0');
-    g.addColorStop(0.5, '#94a3b8');
+    g.addColorStop(0.55, '#94a3b8');
     g.addColorStop(1, '#475569');
     ctx.fillStyle = g;
     ctx.strokeStyle = '#cbd5e1';
     ctx.lineWidth = 1.6;
     ctx.beginPath();
-    ctx.arc(x, cy, 36, -Math.PI * 0.55, Math.PI * 0.55);
-    ctx.lineTo(x - 14, cy + 34);
-    ctx.lineTo(x - 14, cy - 34);
+    ctx.moveTo(x - 34, cy - 35);
+    ctx.lineTo(x + 8, cy - 35);
+    ctx.arc(x + 8, cy, 35, -Math.PI / 2, Math.PI / 2);
+    ctx.lineTo(x - 34, cy + 35);
+    ctx.quadraticCurveTo(x - 22, cy, x - 34, cy - 35);
     ctx.closePath();
     ctx.fill();
     ctx.stroke();
 
     // Center metallic threaded stem extending right
     ctx.fillStyle = '#cbd5e1';
-    ctx.fillRect(x + 34, cy - 5, 130, 10);
+    ctx.fillRect(x + 42, cy - 5, 130, 10);
     ctx.restore();
   }
 
