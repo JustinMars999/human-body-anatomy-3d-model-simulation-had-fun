@@ -17,6 +17,7 @@ export function buildSkinHandLab(onLabelSelect = null) {
     subMode: 'skin_histology', // 'skin_histology' | 'hand_wrist' | 'leg_knee' | 'female_repro' | 'male_repro' | 'eye_3d' | 'ear_3d' | 'nose_mouth_3d'
     carpalReleased: false,
     maleCircumcised: false,
+    skinTemp: 'hot', // 'hot' (sweating!) | 'normal' | 'cold' (goosebumps!)
   };
 
   const addPin = (parent, text, pos, color, fn) => {
@@ -66,29 +67,38 @@ export function buildSkinHandLab(onLabelSelect = null) {
   const follMat = new THREE.MeshStandardMaterial({ color: 0xf7e1d3, roughness: 0.45 });
   const glandMat = new THREE.MeshStandardMaterial({ color: 0xfde68a, roughness: 0.38 });
 
+  const hairPivots = [];
+  const arrectorMuscles = [];
   [[-0.55, 0.15, -0.18], [0.52, -0.15, -0.05]].forEach(([hx, hz, tilt]) => {
+    const hPivot = new THREE.Group();
+    hPivot.position.set(hx, 0.15, hz);
+    hPivot.userData.baseTilt = tilt;
+    skinGroup.add(hPivot);
+    hairPivots.push(hPivot);
+
     const foll = new THREE.Mesh(new THREE.CapsuleGeometry(0.11, 0.92, 8, 14), follMat);
-    foll.position.set(hx, 0.15, hz);
     foll.rotation.z = tilt;
     const shaftCurve = new THREE.CatmullRomCurve3([
-      new THREE.Vector3(hx - tilt * 0.5, -0.25, hz),
-      new THREE.Vector3(hx, 0.92, hz),
-      new THREE.Vector3(hx + 0.26, 1.48, hz + 0.06),
-      new THREE.Vector3(hx + 0.52, 1.72, hz + 0.1),
+      new THREE.Vector3(-tilt * 0.5, -0.4, 0),
+      new THREE.Vector3(0, 0.77, 0),
+      new THREE.Vector3(0.26, 1.33, 0.06),
+      new THREE.Vector3(0.52, 1.57, 0.1),
     ]);
     const hair = new THREE.Mesh(new THREE.TubeGeometry(shaftCurve, 22, 0.032, 8, false), hairMat);
     const arrector = new THREE.Mesh(new THREE.CapsuleGeometry(0.048, 0.52, 6, 10), muscleMat);
-    arrector.position.set(hx + 0.26, 0.42, hz + 0.04);
+    arrector.position.set(0.26, 0.27, 0.04);
     arrector.rotation.z = -0.78;
+    arrectorMuscles.push(arrector);
+
     for (let s = 0; s < 4; s++) {
       const ac = new THREE.Mesh(new THREE.SphereGeometry(0.065, 10, 8), glandMat);
-      ac.position.set(hx - 0.13 + (s % 2) * 0.06, 0.48 - Math.floor(s / 2) * 0.09, hz + 0.05);
-      skinGroup.add(ac);
+      ac.position.set(-0.13 + (s % 2) * 0.06, 0.33 - Math.floor(s / 2) * 0.09, 0.05);
+      hPivot.add(ac);
     }
-    skinGroup.add(foll, hair, arrector);
+    hPivot.add(foll, hair, arrector);
   });
 
-  // Eccrine Sweat Gland
+  // Eccrine Sweat Gland + Animated Sweat Droplets rising up duct & evaporating off pore!
   const ductCurve = new THREE.CatmullRomCurve3([
     new THREE.Vector3(0.18, -0.15, 0.38),
     new THREE.Vector3(0.28, -0.05, 0.32),
@@ -96,7 +106,39 @@ export function buildSkinHandLab(onLabelSelect = null) {
     new THREE.Vector3(0.24, 0.36, 0.36),
     new THREE.Vector3(0.22, 0.97, 0.34),
   ]);
-  skinGroup.add(new THREE.Mesh(new THREE.TubeGeometry(ductCurve, 32, 0.032, 10, false), new THREE.MeshStandardMaterial({ color: 0xfcd34d })));
+  skinGroup.add(new THREE.Mesh(new THREE.TubeGeometry(ductCurve, 32, 0.034, 10, false), new THREE.MeshStandardMaterial({ color: 0xfcd34d })));
+
+  // Glowing Sweat Pore rim on Epidermis
+  const poreRim = new THREE.Mesh(
+    new THREE.TorusGeometry(0.045, 0.012, 8, 18),
+    new THREE.MeshBasicMaterial({ color: 0x38bdf8 })
+  );
+  poreRim.rotation.x = Math.PI / 2;
+  poreRim.position.set(0.22, 0.965, 0.34);
+  skinGroup.add(poreRim);
+
+  // Sweat droplets traveling up the Eccrine Duct!
+  const sweatMat = new THREE.MeshPhysicalMaterial({ color: 0x38bdf8, emissive: 0x0284c7, roughness: 0.1, transparent: true, opacity: 0.92 });
+  const sweatDrops = [];
+  for (let i = 0; i < 6; i++) {
+    const drop = new THREE.Mesh(new THREE.SphereGeometry(0.038, 12, 10), sweatMat);
+    skinGroup.add(drop);
+    sweatDrops.push({ mesh: drop, phase: i / 6 });
+  }
+
+  // Surface Sweat Beads + Rising Cooling Vapor Wisps above Epidermis!
+  const vaporDrops = [];
+  const vaporMat = new THREE.MeshBasicMaterial({ color: 0x7dd3fc, transparent: true, opacity: 0.72 });
+  for (let i = 0; i < 10; i++) {
+    const bead = new THREE.Mesh(new THREE.SphereGeometry(0.042, 12, 10), vaporMat.clone());
+    skinGroup.add(bead);
+    vaporDrops.push({
+      mesh: bead,
+      phase: i / 10,
+      angle: (i / 10) * Math.PI * 2,
+      spread: 0.12 + (i % 3) * 0.12,
+    });
+  }
 
   // Pacinian Corpuscle
   const pac = new THREE.Group();
@@ -104,10 +146,18 @@ export function buildSkinHandLab(onLabelSelect = null) {
   pac.position.set(-0.04, -0.16, 0.48);
   skinGroup.add(pac);
 
-  // Vessels & Nerve
+  // Vessels (Scale smoothly for Vasodilation when Hot vs. Vasoconstriction when Cold!) & Nerve
+  const skinArtMesh = new THREE.Mesh(
+    new THREE.TubeGeometry(new THREE.CatmullRomCurve3([new THREE.Vector3(-0.85, -0.4, 0.56), new THREE.Vector3(0.02, 0.48, 0.48), new THREE.Vector3(0.65, -0.38, 0.58)]), 28, 0.028, 8, false),
+    artMat
+  );
+  const skinVeinMesh = new THREE.Mesh(
+    new THREE.TubeGeometry(new THREE.CatmullRomCurve3([new THREE.Vector3(-0.78, -0.46, 0.62), new THREE.Vector3(0.1, 0.44, 0.52), new THREE.Vector3(0.72, -0.44, 0.64)]), 28, 0.028, 8, false),
+    veinMat
+  );
   skinGroup.add(
-    new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([new THREE.Vector3(-0.85, -0.4, 0.56), new THREE.Vector3(0.02, 0.48, 0.48), new THREE.Vector3(0.65, -0.38, 0.58)]), 28, 0.028, 8, false), artMat),
-    new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([new THREE.Vector3(-0.78, -0.46, 0.62), new THREE.Vector3(0.1, 0.44, 0.52), new THREE.Vector3(0.72, -0.44, 0.64)]), 28, 0.028, 8, false), veinMat),
+    skinArtMesh,
+    skinVeinMesh,
     new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([new THREE.Vector3(-0.4, -0.58, 0.48), new THREE.Vector3(-0.04, -0.16, 0.48), new THREE.Vector3(0.0, 0.55, 0.25)]), 22, 0.018, 8, false), nerveMat)
   );
 
@@ -889,10 +939,59 @@ export function buildSkinHandLab(onLabelSelect = null) {
       state.maleCircumcised = params.maleCircumcised;
       mPrepuce.visible = !state.maleCircumcised;
     }
+    if (params.skinTemp) state.skinTemp = params.skinTemp;
   };
 
   const update = (time, dt) => {
     const k = Math.min(1, dt * 6);
+
+    // Live Skin Thermoregulation Animation (Sweating + Vasodilation vs. Goosebumps + Vasoconstriction!)
+    if (skinGroup.visible) {
+      const isHot = state.skinTemp === 'hot';
+      const isCold = state.skinTemp === 'cold';
+
+      // 1. Sweat droplets rising up Eccrine Duct & Evaporating off surface pore!
+      sweatDrops.forEach((d) => {
+        d.mesh.visible = isHot;
+        if (isHot) {
+          d.phase = (d.phase + dt * 0.48) % 1.0;
+          ductCurve.getPointAt(d.phase, d.mesh.position);
+          d.mesh.scale.setScalar(0.85 + Math.sin(d.phase * Math.PI) * 0.35);
+        }
+      });
+
+      vaporDrops.forEach((v) => {
+        v.mesh.visible = isHot;
+        if (isHot) {
+          v.phase = (v.phase + dt * 0.38) % 1.0;
+          const rise = v.phase * 0.78;
+          const r = v.spread * (0.3 + v.phase * 0.9);
+          v.mesh.position.set(
+            0.22 + Math.cos(v.angle + time * 0.6) * r,
+            0.98 + rise,
+            0.34 + Math.sin(v.angle + time * 0.6) * r * 0.6
+          );
+          v.mesh.scale.setScalar(1.0 - v.phase * 0.55);
+          v.mesh.material.opacity = (1 - v.phase) * 0.85;
+        }
+      });
+
+      // 2. Hair erection (Goosebumps when Cold!) & Arrector Pili contraction!
+      const targetHairRot = isCold ? 0.24 : isHot ? -0.1 : 0.0;
+      hairPivots.forEach((hp) => {
+        hp.rotation.z = THREE.MathUtils.lerp(hp.rotation.z, targetHairRot, k);
+      });
+      arrectorMuscles.forEach((am) => {
+        const sc = isCold ? 1.35 : 0.95;
+        am.scale.set(sc, isCold ? 0.82 : 1.0, sc);
+      });
+
+      // 3. Dermal Vasodilation (Hot -> wider bright vessels) vs. Vasoconstriction (Cold -> narrower)
+      const targetVasc = isHot ? 1.18 : isCold ? 0.82 : 1.0;
+      skinArtMesh.scale.set(1, targetVasc, targetVasc);
+      skinVeinMesh.scale.set(1, targetVasc, targetVasc);
+    }
+
     if (handGroup.visible) {
       const split = state.carpalReleased ? 0.38 : 0.21;
       tclLeft.position.x = THREE.MathUtils.lerp(tclLeft.position.x, -split, k);

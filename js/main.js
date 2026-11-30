@@ -39,7 +39,7 @@ let quizStreak = 0;
 let quizAnswered = false;
 
 const surgicalState = { method: 'stapler_zsr', stage: 2, walkthroughPlaying: false };
-const skinHandState = { subMode: 'female_repro', carpalReleased: false, maleCircumcised: false };
+const skinHandState = { subMode: 'female_repro', carpalReleased: false, maleCircumcised: false, skinTemp: 'hot' };
 const bloodState = { bpm: 72, cutaway: false, playing: true };
 const physioState = { sub: 'muscle', region: 'arm', flexionDeg: 50, autoAnimate: true, chemSub: 'gas_exchange' };
 
@@ -419,17 +419,30 @@ function renderSurgicalCircumcisionGuide() {
 
 function renderSkinHandGuide() {
   if (skinHandState.subMode === 'skin_histology') {
-    rightPanelTitle.textContent = '🔬 Skin Histology (Labeled in 3D)';
+    rightPanelTitle.textContent = '🔬 Skin Histology & Sweating';
+    const tempBadge =
+      skinHandState.skinTemp === 'hot'
+        ? '🥵 HOT (39°C) · SWEATING & VASODILATION ACTIVE'
+        : skinHandState.skinTemp === 'cold'
+        ? '🥶 COLD (10°C) · GOOSEBUMPS & VASOCONSTRICTION'
+        : '😌 NORMAL (37°C) · HOMEOSTASIS BASELINE';
     rightPanelBody.innerHTML = `
       ${pinFocusHtml()}
-      <span class="badge">CLICK ANY 3D LABEL TO SEE FUNCTION</span>
-      <p class="inspect-summary">Every skin layer &amp; appendage is pinned directly on the 3D cross-section block! Click any label to inspect its role.</p>
+      <span class="badge">${tempBadge}</span>
+      <p class="inspect-summary">Watch live <strong>sweat droplets</strong> rise up the Eccrine Sweat Gland duct, emerge at the skin pore, and evaporate for evaporative cooling! Switch between <strong>Hot, Normal &amp; Cold</strong> below.</p>
       <div class="info-box clinical-box">
-        <h4>🔥 Clinical Burn Depth (OSCE Essential!)</h4>
+        <h4>🌡️ Thermoregulation (Hypothalamus Control)</h4>
         <ul>
-          <li><strong>1st Degree (Superficial):</strong> Epidermis only — red, painful, no blisters.</li>
-          <li><strong>2nd Degree (Partial Thickness):</strong> Epidermis + Dermis — blisters, blanches, intense pain.</li>
-          <li><strong>3rd Degree (Full Thickness):</strong> Down into Hypodermis — leathery/painless (nerves destroyed!), needs grafting.</li>
+          <li><strong>When Hot (Sweating):</strong> Sympathetic cholinergic nerves trigger <strong>Eccrine Sweat Glands</strong> (water + NaCl evaporation cools skin) &amp; dermal arterioles <strong>vasodilate</strong>!</li>
+          <li><strong>When Cold (Goosebumps):</strong> <strong>Arrector Pili muscles</strong> contract to lift hairs upright &amp; dermal vessels <strong>vasoconstrict</strong> to conserve core heat!</li>
+        </ul>
+      </div>
+      <div class="info-box">
+        <h4>🔥 Burn Depth (OSCE Essential!)</h4>
+        <ul>
+          <li><strong>1st Degree:</strong> Epidermis only (red, painful, no blisters).</li>
+          <li><strong>2nd Degree:</strong> Epidermis + Dermis (blisters, very painful).</li>
+          <li><strong>3rd Degree:</strong> Down into Hypodermis (leathery, painless — nerves destroyed!).</li>
         </ul>
       </div>
     `;
@@ -686,13 +699,27 @@ function renderBottomDock() {
         <button class="chip-btn ${skinHandState.subMode === 'leg_knee' ? 'active' : ''}" data-sh="leg_knee">🦵 Leg &amp; Foot</button>
       </div>
       ${
-        skinHandState.subMode === 'hand_wrist'
+        skinHandState.subMode === 'skin_histology'
+          ? `<div class="chip-grid">
+              <button class="chip-btn ${skinHandState.skinTemp === 'hot' ? 'active' : ''}" data-temp="hot">🥵 Hot (Sweating)</button>
+              <button class="chip-btn ${skinHandState.skinTemp === 'normal' ? 'active' : ''}" data-temp="normal">😌 Normal 37°C</button>
+              <button class="chip-btn ${skinHandState.skinTemp === 'cold' ? 'active' : ''}" data-temp="cold">🥶 Cold (Goosebumps)</button>
+            </div>`
+          : skinHandState.subMode === 'hand_wrist'
           ? `<button class="btn btn-primary" style="flex:0 0 auto;padding:5px 11px;" id="carpalRelBtn">${skinHandState.carpalReleased ? '↩ Restore Ligament' : '🔪 Release Carpal Ligament'}</button>`
           : skinHandState.subMode === 'male_repro'
           ? `<button class="btn btn-primary" style="flex:0 0 auto;padding:5px 11px;" id="maleCircBtn">${skinHandState.maleCircumcised ? '↩ Show Before Circumcision' : '✨ Show After Circumcision'}</button>`
           : ''
       }
     `;
+    bottomDock.querySelectorAll('[data-temp]').forEach((b) => {
+      b.addEventListener('click', () => {
+        skinHandState.skinTemp = b.dataset.temp;
+        engine.skinHandMod.setParams({ skinTemp: skinHandState.skinTemp });
+        renderSkinHandGuide();
+        renderBottomDock();
+      });
+    });
     bottomDock.querySelectorAll('[data-sh]').forEach((b) => {
       b.addEventListener('click', () => {
         skinHandState.subMode = b.dataset.sh;
