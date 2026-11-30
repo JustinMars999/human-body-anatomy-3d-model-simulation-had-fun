@@ -157,46 +157,67 @@ export function buildSurgicalCircumcisionLab(onLabelSelect = null) {
   modelRoot.add(sutureGroup);
 
   // =========================================================================
-  // METHOD 1: FORCEPS-GUIDED (Clean Angled Kocher Clamp + Distal #15 Scalpel!)
-  // Zero floating purple hula hoop, zero sideways clamp poking toward camera!
+  // METHOD 1: FORCEPS-GUIDED (Exact WHO Manual Technique!)
+  // Traction forceps stretch foreskin FORWARD past glans -> Oblique Kocher clamp shields glans ->
+  // Vertical #15 scalpel slices flush & PARALLEL down the distal face of the clamp!
   // =========================================================================
   const forcepsGroup = new THREE.Group();
-  // Flush thin surgical ink line hugging the distal foreskin cleanly past the glans
-  const gLine = new THREE.Mesh(new THREE.TorusGeometry(0.215, 0.006, 8, 28), inkMat);
-  gLine.rotation.y = Math.PI / 2;
-  gLine.position.set(0.93, 0.12, 0);
 
-  // Realistic Vertical-Oblique Stainless-Steel Kocher Hemostat clamping across the pulled-forward foreskin!
+  // 1. Stretched, Flattened Foreskin Sleeve pulled forward PAST the protected glans!
+  const pulledCuff = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.18, 0.25, 0.58, 24, 1, false),
+    prepuceMat
+  );
+  pulledCuff.rotation.z = -Math.PI / 2;
+  pulledCuff.scale.set(1.0, 1.0, 0.24); // pinched flat between the clamp jaws!
+  pulledCuff.position.set(1.12, 0.12, 0);
+
+  // 2. Two Distal Traction Hemostat Forceps pulling the foreskin tip forward (+X, matching WHO diagram!)
+  const tractTop = makeForceps(0.62);
+  tractTop.position.set(1.38, 0.24, 0.02);
+  tractTop.rotation.z = 0.22;
+  const tractBot = makeForceps(0.62);
+  tractBot.position.set(1.38, 0.0, -0.02);
+  tractBot.rotation.z = -0.22;
+
+  // 3. Oblique Stainless-Steel Kocher Clamp gripping the flattened foreskin safely DISTAL to the glans!
   const guideClamp = new THREE.Group();
-  guideClamp.position.set(0.97, 0.12, 0);
-  guideClamp.rotation.z = -0.18; // classic oblique angle protecting ventral frenulum!
-  const jawFront = new THREE.Mesh(new THREE.BoxGeometry(0.028, 0.56, 0.042), steelMat);
-  jawFront.position.set(0, 0.02, 0.028);
-  const jawBack = new THREE.Mesh(new THREE.BoxGeometry(0.028, 0.56, 0.042), steelMat);
-  jawBack.position.set(0, 0.02, -0.028);
-  const clampPivot = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.032, 0.09, 12), steelMat);
+  guideClamp.position.set(1.02, 0.12, 0);
+  guideClamp.rotation.z = -0.14; // classic oblique angle protecting ventral frenulum!
+  const jawFront = new THREE.Mesh(new THREE.BoxGeometry(0.028, 0.58, 0.044), steelMat);
+  jawFront.position.set(0, 0.02, 0.045);
+  const jawBack = new THREE.Mesh(new THREE.BoxGeometry(0.028, 0.58, 0.044), steelMat);
+  jawBack.position.set(0, 0.02, -0.045);
+  const clampPivot = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.032, 0.11, 12), steelMat);
   clampPivot.rotation.x = Math.PI / 2;
-  clampPivot.position.set(0, 0.34, 0);
+  clampPivot.position.set(0, 0.35, 0);
   const shankL = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.016, 0.42, 10), steelMat);
-  shankL.position.set(-0.04, 0.56, 0);
+  shankL.position.set(-0.04, 0.57, 0);
   shankL.rotation.z = 0.1;
   const shankR = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.016, 0.42, 10), steelMat);
-  shankR.position.set(0.04, 0.56, 0);
+  shankR.position.set(0.04, 0.57, 0);
   shankR.rotation.z = -0.1;
   const ringL = new THREE.Mesh(new THREE.TorusGeometry(0.068, 0.014, 8, 18), steelMat);
-  ringL.position.set(-0.075, 0.81, 0);
+  ringL.position.set(-0.075, 0.82, 0);
   const ringR = new THREE.Mesh(new THREE.TorusGeometry(0.068, 0.014, 8, 18), steelMat);
-  ringR.position.set(0.075, 0.81, 0);
+  ringR.position.set(0.075, 0.82, 0);
   guideClamp.add(jawFront, jawBack, clampPivot, shankL, shankR, ringL, ringR);
 
-  // Clean #15 Surgical Scalpel gliding smoothly downward along the DISTAL face of the Kocher clamp!
-  const fgScalpel = makeScalpel();
-  fgScalpel.position.set(1.06, 0.28, 0.14);
-  fgScalpel.rotation.z = -0.35;
-  fgScalpel.rotation.y = -0.25;
+  // 4. Vertical #15 Surgical Scalpel held PARALLEL & FLUSH against the distal face of the Kocher clamp!
+  const fgScalpel = new THREE.Group();
+  const fgHandle = new THREE.Mesh(new THREE.BoxGeometry(0.038, 0.52, 0.018), steelMat);
+  fgHandle.position.set(0, 0.34, 0);
+  const fgBlade = new THREE.Mesh(new THREE.ConeGeometry(0.028, 0.16, 4), steelMat);
+  fgBlade.rotation.z = Math.PI; // points cleanly straight DOWN parallel to the clamp!
+  fgBlade.scale.set(0.75, 1, 0.22);
+  fgBlade.position.set(0, 0.02, 0);
+  fgScalpel.add(fgHandle, fgBlade);
+  fgScalpel.position.set(1.07, 0.36, 0.01);
+  fgScalpel.rotation.z = -0.14; // matches Kocher clamp angle flush!
 
-  forcepsGroup.add(gLine, guideClamp, fgScalpel);
-  addPin(forcepsGroup, 'Angled Kocher Clamp + Distal #15 Scalpel', [1.14, 0.78, 0.08], '#6366f1', 'Glans is palpated safely proximal behind the oblique Kocher clamp; scalpel glides flush along the distal jaw face.');
+  forcepsGroup.add(pulledCuff, tractTop, tractBot, guideClamp, fgScalpel);
+  addPin(forcepsGroup, 'Kocher Clamp + Parallel Distal #15 Scalpel', [1.02, 0.88, 0.08], '#6366f1', 'Glans sits safely proximal behind the oblique Kocher clamp; scalpel slices straight down flush along the distal metal face!');
+  addPin(forcepsGroup, 'Traction Forceps Pulling Foreskin Forward', [1.72, 0.38, 0.08], '#0284c7', 'Two artery forceps stretch the foreskin forward past the glans so ONLY excess foreskin sits distal to the clamp.');
   modelRoot.add(forcepsGroup);
 
   // =========================================================================
@@ -498,8 +519,10 @@ export function buildSurgicalCircumcisionLab(onLabelSelect = null) {
 
     // Method-specific accurate clinical tool motion
     if (forcepsGroup.visible) {
-      // Scalpel glides smoothly down along the distal Kocher clamp jaw face!
-      fgScalpel.position.y = 0.30 - ((time * 0.34) % 0.44);
+      // Vertical #15 Scalpel glides smoothly straight down FLUSH along the distal Kocher clamp jaw (never hits drape pad)!
+      const sweep = (time * 0.36) % 1.0;
+      fgScalpel.position.y = 0.38 - sweep * 0.34;
+      fgScalpel.position.x = 1.06 + (0.38 - fgScalpel.position.y) * Math.tan(0.14);
     }
     if (sleeveGroup.visible) {
       // #15 Scalpel smoothly traces back-and-forth along the upper-front sleeve incision arc!

@@ -539,7 +539,7 @@ export function buildBoneSkeletonLab(onLabelSelect = null) {
     if (sub === 'long_bone') {
       return { pos: [0.48, 0.08, 4.15], target: [0.42, 0.02, 0] };
     }
-    return { pos: [0.75, 1.15, 3.85], target: [0.36, 0.18, 0] };
+    return { pos: [0.78, 1.18, 4.35], target: [0.36, 0.34, 0] };
   };
 
   const setParams = (params) => {

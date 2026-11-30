@@ -460,6 +460,6 @@ export function buildMuscleBoneLab(onLabelSelect = null) {
     update,
     setParams,
     getTelemetry,
-    defaultCamera: { pos: [0.68, 0.36, 4.35], target: [0.46, 0.28, 0] },
+    defaultCamera: { pos: [0.68, 0.22, 4.55], target: [0.46, 0.10, 0] },
   };
 }

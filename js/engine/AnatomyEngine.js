@@ -3,11 +3,11 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { CSS2DRenderer } from 'three/addons/renderers/CSS2DRenderer.js';
 import { buildRealBodyAtlas } from './builders/buildRealBodyAtlas.js?v=14';
 import { buildBloodFlowLab } from './builders/buildBloodFlowLab.js?v=14';
-import { buildMuscleBoneLab } from './builders/buildMuscleBoneLab.js?v=14';
+import { buildMuscleBoneLab } from './builders/buildMuscleBoneLab.js?v=15';
 import { buildChemicalLab } from './builders/buildChemicalLab.js?v=14';
-import { buildSurgicalCircumcisionLab } from './builders/buildSurgicalCircumcisionLab.js?v=14';
+import { buildSurgicalCircumcisionLab } from './builders/buildSurgicalCircumcisionLab.js?v=15';
 import { buildSkinHandLab } from './builders/buildSkinHandLab.js?v=14';
-import { buildBoneSkeletonLab } from './builders/buildBoneSkeletonLab.js?v=14';
+import { buildBoneSkeletonLab } from './builders/buildBoneSkeletonLab.js?v=15';
 import { setLabelsVisible } from './labels.js?v=14';
 
 export class AnatomyEngine {
