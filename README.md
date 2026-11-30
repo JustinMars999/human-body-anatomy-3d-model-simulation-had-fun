@@ -1,42 +1,45 @@
-# Human Body Anatomy 3D Model Simulation — Had Fun
+# AnatoLab 3D Pro — Human Body Anatomy 3D Model Simulation (Had Fun)
 
 > **⚠️ Educational Notice:**
 > **This is a project for education and had fun. Please don't use it for other things.**
-> Built specifically to help Foundation in Medicine (*Asasi Perubatan*) students visualize human anatomy & physiology, learn exam memory tricks, and score great on exams. This is a learning tool—not medical advice.
+> Built for university medical & Foundation in Medicine (*Asasi Perubatan*) students preparing for anatomy labs, OSCEs, and clinical surgical rotations. For educational study only — not a substitute for clinical supervision or medical advice.
 
-## 🌐 Live Cloud Website (No Download Needed!)
+## 🌐 Live Cloud Website (Zero Laptop Storage!)
 
-Open directly in your browser on **Laptop, iPad, or Phone**:
+Open directly on **Laptop, iPad, or Phone** (all 3D medical scan models stream directly from the cloud!):
 👉 **[https://justinmars999.github.io/human-body-anatomy-3d-model-simulation-had-fun/](https://justinmars999.github.io/human-body-anatomy-3d-model-simulation-had-fun/)**
 
 ---
 
-## ✨ What's Inside
+## 🏥 Clinical & Surgical Modules Included
 
-1. **🧍 3D Body Explorer ("Take-Off" Layer Mode)**
-   - Rotate 360°, zoom, and peel back **8 body layers**: Skin, Muscles, Circulatory, Respiratory, Digestive, Urinary/Lymphatic, Nervous, and Skeleton.
-   - **Exploded View** slider to separate layers cleanly.
-   - Click any bone, muscle, or organ to inspect its **Latin name, key exam facts, clinical notes, and mnemonics**, plus **Peel/Hide** and **Isolate** controls.
+1. **🧍 Real NIH Visible Human 3D Atlas (Male & Female)**
+   - Streams authentic CT/MRI-reconstructed **3D Reference Organs (`.glb`)** directly from the **U.S. National Institutes of Health (NIH) Human Reference Atlas** (`cdn.humanatlas.io`, CC-BY 4.0) — aligned to exact millimeter CCF coordinates!
+   - **Male & Female Atlas Toggle:** Switch between real Male (*Prostate, Pelvis*) and real Female (*Uterus, Ovaries, Fallopian Tubes, Female Pelvis*) models.
+   - **3D Surgical Cross-Section Slicing Planes:** Live **Axial, Sagittal, and Coronal** CT slicing planes cut straight through real 3D organs.
+   - **Dissection Controls:** Click any organ or internal sub-mesh to inspect **Surgical Landmarks, Clinical Pearls, and Exam Mnemonics**, plus **Hide/Peel, Isolate, Explode, X-Ray Mode**, and on-demand HD **Full Vasculature** & **Body Skin Shell**.
 
-2. **❤️ Blood Flow Simulation (Cardiovascular Lab)**
-   - Beating 4-chamber 3D heart pumping glowing **red (oxygenated)** and **blue (deoxygenated)** blood through the Pulmonary and Systemic circuits.
-   - Live **Heart Rate (45–180 BPM)** slider (Sleep, Rest, Jog, Sprint), **X-Ray Heart** cutaway toggle, and real-time **Cardiac Output** readout.
+2. **🔪 Surgical Skills Trainer: Male Circumcision (5 Real Hospital Methods)**
+   - Clean medical silicone-trainer simulator covering all 5 clinical techniques:
+     - **01 Forceps-Guided Method** (WHO Standard)
+     - **02 Sleeve Resection Method** (Precision dual-cuff technique)
+     - **03 Dorsal Slit Method** (Preferred in Phimosis)
+     - **04 Plastibell Ring Clamp Technique** (Figures 1–4)
+     - **05 Disposable Circular Stapler (ZSR)** — Interactive animated 3D stapler with labeled clinical parts (*Inner & Outer Bell, Circular Blade, Stapling Mechanism, Protective Cap, Host Shell, Handles, Adjusting Knob*).
+   - Includes **Dorsal Penile Nerve Block (DPNB) Anesthesia Safety Protocol** (plain 1% Lidocaine without adrenaline!), **Instrument Tray Checklist**, and **Before vs. After Clinical Table**.
 
-3. **💪 Muscle & Bone Mechanics (Musculoskeletal Lab)**
-   - Close-up 3D elbow joint demonstrating **Antagonistic Pairs** (Biceps shortening & bulging while Triceps relaxes) and **Class 3 Lever** physics with 3D force arrows.
+3. **🔬 Microscopic Skin Histology & Surgical Hand Lab**
+   - **3D Skin Histology Block:** Epidermis, Dermis, Hypodermis (adipose), Hair Follicles, Arrector Pili Muscle, Sebaceous & Eccrine Sweat Glands, Pacinian Corpuscle, Cutaneous Vascular Plexus, Sensory Nerves + **1st/2nd/3rd Degree Burn Depth Guide**.
+   - **Surgical Hand & Wrist (Carpal Tunnel):** Palmar anatomy showing **Transverse Carpal Ligament, Median Nerve, 9 Flexor Tendons, Lumbricals, Abductor Pollicis Brevis, Flexor Carpi Ulnaris**, with an interactive **"Release Carpal Ligament (Surgery)"** button!
 
-4. **🧪 Chemical & Cellular Lab ("How Chemicals Happen")**
-   - **Alveolar Gas Exchange:** Watch $O_2$ diffuse into red blood cells (turning venous blue-purple to arterial bright crimson via hemoglobin) while $CO_2$ diffuses out.
-   - **Muscle Contraction Chemistry:** Fire a nerve impulse to watch Action Potential $\rightarrow$ Acetylcholine $\rightarrow$ $Ca^{2+}$ ions $\rightarrow$ **ATP** power myosin cross-bridges and slide the sarcomere inward!
+4. **❤️ Blood Flow Hemodynamics + 🧪 Muscle & Chemical Labs**
+   - Beating 4-chamber heart with **Heart Rate (45–180 BPM)** and **Cardiac Output** telemetry, **Elbow Class-3 Lever Biomechanics**, **Alveolar $O_2/CO_2$ Gas Exchange**, and **Neuromuscular Junction $Ca^{2+}$ + ATP Sliding Filament** simulation.
 
-5. **🩺 Clinical Educational Guide: Male Circumcision**
-   - Clean, non-graphic textbook schematic showing **Before vs. After**, the **4 simple clinical steps**, **medical equipment used**, and a clear **Before vs. After comparison table** (for medical education only).
-
-6. **🎯 Interactive 3D Exam Quiz Mode**
-   - Hides structure labels and challenges you to find and click bones, muscles, and organs directly on the 3D human model with hints, score, and streak tracking.
+5. **🎯 OSCE Surgical Anatomy Exam Quiz**
+   - 10 clinical OSCE stations directly on the real NIH Visible Human 3D organs with surgical hints, score, and streak tracking.
 
 ---
 
-## ☁️ 100% Lightweight Cloud Design
-- **Zero `node_modules` / zero heavy installs** — pure HTML, CSS, and modular ES6 JavaScript using Three.js via CDN.
-- Hosted directly on **GitHub Pages** for free, instant access from any device.
+## ☁️ 100% Cloud-Hosted & Attribution
+- **0 MB of 3D models or `node_modules` stored locally** — pure HTML, CSS, and ES6 modules hosted on GitHub Pages; real 3D medical meshes stream live from `cdn.humanatlas.io`.
+- **Anatomical 3D Data Attribution:** Human Reference Atlas (HRA) 3D Reference Organ Library, NIH HuBMAP Consortium & Allen Institute for Brain Science (CC-BY 4.0, https://humanatlas.io).

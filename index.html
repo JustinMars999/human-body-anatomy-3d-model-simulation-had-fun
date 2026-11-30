@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-    <title>Human Body Anatomy 3D Model Simulation — Had Fun</title>
+    <title>AnatoLab 3D Pro — Clinical Human Anatomy &amp; Surgical Simulator</title>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
@@ -21,113 +21,145 @@
     </script>
   </head>
   <body>
-    <!-- Fullscreen 3D WebGL Viewport -->
     <div id="viewport"></div>
-
-    <!-- Hover Tooltip -->
     <div id="hoverTooltip" class="hover-tooltip"></div>
 
-    <!-- Top Navigation Bar -->
+    <!-- NIH Cloud Stream Status Indicator -->
+    <div id="loadPill" class="load-pill">
+      <span class="spinner"></span>
+      <span id="loadText">Streaming NIH Visible Human 3D models from cloud...</span>
+    </div>
+
+    <!-- Top Clinical Studio Bar -->
     <header class="topbar">
       <div class="brand">
-        <div class="brand-icon">3D</div>
+        <div class="brand-icon">MD</div>
         <div>
-          <div class="brand-title">AnatoLab 3D</div>
-          <div class="brand-sub">Human Body Simulation · Had Fun</div>
+          <div class="brand-title">AnatoLab 3D Pro</div>
+          <div class="brand-sub">NIH Visible Human · Clinical &amp; Surgical</div>
         </div>
       </div>
 
       <nav class="mode-tabs" id="modeTabs">
-        <button class="mode-btn active" data-mode="body">🧍 Body Explorer</button>
+        <button class="mode-btn active" data-mode="atlas">🧍 Real 3D Atlas</button>
+        <button class="mode-btn" data-mode="surgical">🔪 Surgical: Circumcision</button>
+        <button class="mode-btn" data-mode="skin_hand">🔬 Skin &amp; Hand Lab</button>
         <button class="mode-btn" data-mode="blood">❤️ Blood Flow</button>
-        <button class="mode-btn" data-mode="muscle">💪 Muscle &amp; Bone</button>
-        <button class="mode-btn" data-mode="chemical">🧪 Chemical Lab</button>
-        <button class="mode-btn" data-mode="clinical">🩺 Clinical: Circumcision</button>
-        <button class="mode-btn" data-mode="quiz">🎯 Exam Quiz</button>
+        <button class="mode-btn" data-mode="physio">🧪 Muscle &amp; Chem</button>
+        <button class="mode-btn" data-mode="quiz">🎯 OSCE Quiz</button>
       </nav>
 
-      <span class="edu-pill" title="For educational study & fun only">Education Only</span>
+      <div class="top-actions">
+        <button class="chip-btn" id="themeToggleBtn" title="Switch Light / Dark Studio">🌙 Dark</button>
+        <span class="edu-pill" title="For university medical education and fun only">Education Only</span>
+      </div>
     </header>
 
-    <!-- Quiz Banner (Visible in Quiz Mode) -->
+    <!-- OSCE Quiz Banner -->
     <section id="quizBanner" class="quiz-banner">
       <div class="quiz-meta">
-        <span id="quizProgress">Question 1 / 10</span>
-        <span id="quizScore">Score: 0 · Streak: 0</span>
+        <span id="quizProgress">OSCE Station 1 / 10</span>
+        <span id="quizScore">Score: 0 · Streak: 0 🔥</span>
       </div>
-      <div id="quizPrompt" class="quiz-prompt">Loading question...</div>
+      <div id="quizPrompt" class="quiz-prompt">Loading OSCE station...</div>
       <div id="quizFeedback" class="quiz-feedback"></div>
       <div class="action-row" style="margin-bottom: 0">
-        <button class="btn" id="quizHintBtn">💡 Show Hint</button>
-        <button class="btn" id="quizRevealBtn">👁 Reveal Answer</button>
-        <button class="btn btn-primary" id="quizNextBtn">Next Question →</button>
+        <button class="btn" id="quizHintBtn">💡 Surgical Hint</button>
+        <button class="btn" id="quizRevealBtn">👁 Reveal Organ</button>
+        <button class="btn btn-primary" id="quizNextBtn">Next Station →</button>
       </div>
     </section>
 
-    <!-- Left Sidebar: Layers & Dissection Controls -->
+    <!-- Left Panel: Real NIH Atlas Dissection & Slicing Controls -->
     <aside id="leftPanel" class="side-panel side-left mobile-closed">
       <div class="panel-header">
-        <div class="panel-title">🧬 Layers &amp; Dissection</div>
-        <button class="chip-btn" id="showAllBtn" title="Restore all hidden parts">Reset All</button>
+        <div class="panel-title">🧬 Clinical Atlas Controls</div>
+        <button class="chip-btn" id="resetAtlasBtn">Reset</button>
       </div>
       <div class="panel-body">
-        <div class="search-wrap">
-          <input
-            type="text"
-            id="structureSearch"
-            class="search-input"
-            placeholder="Search bone, muscle, organ..."
-            autocomplete="off"
-          />
-          <div id="searchResults" class="search-results"></div>
+        <div class="section-label">Anatomical Model (NIH Visible Human)</div>
+        <div class="sex-switch" id="sexSwitch">
+          <button class="chip-btn active" data-sex="male">♂ Male Atlas</button>
+          <button class="chip-btn" data-sex="female">♀ Female Atlas</button>
         </div>
 
-        <div class="section-label">Quick Presets</div>
-        <div class="chip-grid" id="presetGrid">
-          <button class="chip-btn active" data-preset="all">All Layers</button>
-          <button class="chip-btn" data-preset="skeleton">Skeleton Only</button>
-          <button class="chip-btn" data-preset="muscles">Muscles + Bones</button>
-          <button class="chip-btn" data-preset="organs">Organs Inside</button>
-          <button class="chip-btn" data-preset="nervous_circ">Nerves + Blood</button>
+        <div class="section-label">3D Surgical Slicing Planes (CT Cut)</div>
+        <div class="layer-row">
+          <div class="layer-top">
+            <span class="layer-name-wrap">Axial Slice (Horizontal)</span>
+            <input type="checkbox" class="layer-toggle" id="sliceAxialToggle" />
+          </div>
+          <div class="slider-row">
+            <span>Inf</span>
+            <input type="range" id="sliceAxialRange" min="-0.85" max="0.92" step="0.01" value="0.55" />
+            <span>Sup</span>
+          </div>
+        </div>
+        <div class="layer-row">
+          <div class="layer-top">
+            <span class="layer-name-wrap">Sagittal Slice (Left / Right)</span>
+            <input type="checkbox" class="layer-toggle" id="sliceSagToggle" />
+          </div>
+          <div class="slider-row">
+            <span>R</span>
+            <input type="range" id="sliceSagRange" min="-0.3" max="0.3" step="0.01" value="0.02" />
+            <span>L</span>
+          </div>
+        </div>
+        <div class="layer-row">
+          <div class="layer-top">
+            <span class="layer-name-wrap">Coronal Slice (Front / Back)</span>
+            <input type="checkbox" class="layer-toggle" id="sliceCorToggle" />
+          </div>
+          <div class="slider-row">
+            <span>Post</span>
+            <input type="range" id="sliceCorRange" min="-0.22" max="0.22" step="0.01" value="0.02" />
+            <span>Ant</span>
+          </div>
         </div>
 
-        <div class="section-label">Exploded View ("Take Apart")</div>
-        <div class="slider-row">
-          <span>Normal</span>
-          <input type="range" id="explodeSlider" min="0" max="1" step="0.01" value="0" />
+        <div class="section-label">Dissection Tools</div>
+        <div class="slider-row" style="margin-bottom: 8px">
+          <span>Explode</span>
+          <input type="range" id="explodeSlider" min="0" max="1" step="0.02" value="0" />
           <span id="explodeVal">0%</span>
+        </div>
+        <div class="chip-grid">
+          <button class="chip-btn" id="xrayBtn">🩻 X-Ray Mode</button>
+          <button class="chip-btn" id="loadVascBtn">🩸 + Full Vasculature</button>
+          <button class="chip-btn" id="loadSkinBtn">👤 + Body Skin Shell</button>
         </div>
 
         <div class="section-label">Camera Views</div>
         <div class="chip-grid" id="cameraPresets">
-          <button class="chip-btn" data-cam="front">Front</button>
-          <button class="chip-btn" data-cam="back">Back</button>
-          <button class="chip-btn" data-cam="left">Left</button>
-          <button class="chip-btn" data-cam="right">Right</button>
-          <button class="chip-btn" data-cam="upper">Chest Zoom</button>
+          <button class="chip-btn" data-cam="front">Anterior</button>
+          <button class="chip-btn" data-cam="back">Posterior</button>
+          <button class="chip-btn" data-cam="left">Left Lat</button>
+          <button class="chip-btn" data-cam="right">Right Lat</button>
+          <button class="chip-btn" data-cam="pelvis">Pelvis/Repro</button>
+          <button class="chip-btn" data-cam="full">Full Height</button>
         </div>
 
-        <div class="section-label">Body System Layers</div>
-        <div id="layerList"></div>
+        <div class="section-label">Organ Systems</div>
+        <div id="systemList"></div>
       </div>
     </aside>
 
-    <!-- Right Sidebar: Study Inspector & Lab Guides -->
+    <!-- Right Panel: Surgical Inspector & Procedure Guides -->
     <aside id="rightPanel" class="side-panel side-right mobile-closed">
       <div class="panel-header">
-        <div class="panel-title" id="rightPanelTitle">📖 Anatomy Inspector</div>
-        <button class="chip-btn" id="closeRightBtn" style="display: none">✕</button>
+        <div class="panel-title" id="rightPanelTitle">📋 Clinical Inspector</div>
       </div>
       <div class="panel-body" id="rightPanelBody"></div>
     </aside>
 
-    <!-- Bottom Floating Simulation Controls -->
+    <!-- Bottom Interactive Dock -->
     <div id="bottomDock" class="bottom-dock hidden"></div>
 
-    <!-- Mobile Toggle Buttons -->
+    <!-- Mobile Panel Triggers -->
     <div class="mobile-bar">
-      <button class="btn btn-primary" id="mobileLayersBtn">Layers</button>
-      <button class="btn btn-primary" id="mobileInfoBtn">Study Notes</button>
+      <button class="btn btn-primary" id="mobileLayersBtn">Controls</button>
+      <button class="btn btn-primary" id="mobileInfoBtn">Clinical Guide</button>
     </div>
 
     <script type="module" src="./js/main.js"></script>

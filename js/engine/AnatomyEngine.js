@@ -1,36 +1,27 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { buildBodyExplorer } from './builders/buildBodyExplorer.js';
+import { buildRealBodyAtlas } from './builders/buildRealBodyAtlas.js';
 import { buildBloodFlowLab } from './builders/buildBloodFlowLab.js';
 import { buildMuscleBoneLab } from './builders/buildMuscleBoneLab.js';
 import { buildChemicalLab } from './builders/buildChemicalLab.js';
-import { buildClinicalLab } from './builders/buildClinicalLab.js';
-import { ANATOMY_STRUCTURES, LAYER_CONFIG } from '../data/anatomyData.js';
+import { buildSurgicalCircumcisionLab } from './builders/buildSurgicalCircumcisionLab.js';
+import { buildSkinHandLab } from './builders/buildSkinHandLab.js';
 
 export class AnatomyEngine {
   constructor(container, callbacks = {}) {
     this.container = container;
     this.callbacks = callbacks;
 
-    this.mode = 'body'; // 'body' | 'blood' | 'muscle' | 'chemical' | 'clinical' | 'quiz'
-    this.selectedId = null;
-    this.hoveredId = null;
-    this.hiddenStructures = new Set();
-    this.isolatedId = null;
-    this.explodeAmount = 0;
-
-    this.layerState = {};
-    LAYER_CONFIG.forEach((l) => {
-      this.layerState[l.id] = { visible: l.defaultVisible, opacity: l.defaultOpacity };
-    });
-
-    // Camera transition state
+    this.mode = 'atlas'; // 'atlas' | 'surgical' | 'skin_hand' | 'blood' | 'physio' | 'quiz'
+    this.physioSub = 'muscle'; // 'muscle' | 'chemical'
+    this.selectedOrganId = null;
+    this.selectedSubmeshName = null;
+    this.hoveredOrganId = null;
     this.camAnim = null;
 
     this._initScene();
     this._initModules();
     this._bindEvents();
-    this._applyLayerStates();
     this._startLoop();
   }
 
@@ -40,47 +31,60 @@ export class AnatomyEngine {
 
     this.scene = new THREE.Scene();
 
-    this.camera = new THREE.PerspectiveCamera(42, w / h, 0.05, 60);
-    this.camera.position.set(0.3, 0.65, 3.65);
+    this.camera = new THREE.PerspectiveCamera(40, w / h, 0.02, 40);
+    this.camera.position.set(0.12, 0.34, 1.55);
 
     this.renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' });
     this.renderer.setSize(w, h);
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    this.renderer.localClippingEnabled = true; // Enables real 3D surgical slicing planes!
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.12;
+    this.renderer.toneMappingExposure = 1.1;
     this.container.appendChild(this.renderer.domElement);
 
-    // OrbitControls — smooth damping for mouse & touch (iPad/phone friendly!)
     this.controls = new OrbitControls(this.camera, this.renderer.domElement);
     this.controls.enableDamping = true;
-    this.controls.dampingFactor = 0.06;
-    this.controls.minDistance = 0.9;
-    this.controls.maxDistance = 8.0;
-    this.controls.target.set(0, 0.35, 0);
+    this.controls.dampingFactor = 0.065;
+    this.controls.minDistance = 0.22;
+    this.controls.maxDistance = 6.5;
+    this.controls.target.set(-0.02, 0.28, -0.02);
 
-    // Studio 3-Point Medical Lighting
-    const hemi = new THREE.HemisphereLight(0xdbeafe, 0x1e293b, 0.9);
-    this.scene.add(hemi);
+    // Clinical Studio 3-Point Lighting (crisp, natural medical scan rendering)
+    this.hemiLight = new THREE.HemisphereLight(0xf8fafc, 0x64748b, 1.15);
+    this.scene.add(this.hemiLight);
 
-    const keyLight = new THREE.DirectionalLight(0xffffff, 1.45);
-    keyLight.position.set(3.2, 4.5, 4.2);
-    this.scene.add(keyLight);
+    this.keyLight = new THREE.DirectionalLight(0xffffff, 1.45);
+    this.keyLight.position.set(2.8, 3.8, 3.6);
+    this.scene.add(this.keyLight);
 
-    const rimLight = new THREE.DirectionalLight(0x38bdf8, 0.95);
-    rimLight.position.set(-3.5, 2.5, -3.5);
-    this.scene.add(rimLight);
+    this.rimLight = new THREE.DirectionalLight(0x38bdf8, 0.85);
+    this.rimLight.position.set(-3.0, 2.2, -3.2);
+    this.scene.add(this.rimLight);
 
-    const fillLight = new THREE.DirectionalLight(0xfda4af, 0.42);
-    fillLight.position.set(-2.5, -2.0, 2.2);
-    this.scene.add(fillLight);
+    this.fillLight = new THREE.DirectionalLight(0xfee2e2, 0.5);
+    this.fillLight.position.set(-2.2, -1.6, 2.0);
+    this.scene.add(this.fillLight);
 
-    // Subtle medical holographic floor grid
-    const grid = new THREE.GridHelper(5.5, 22, 0x1e3a5f, 0x0f1f38);
-    grid.position.y = -1.36;
-    grid.material.transparent = true;
-    grid.material.opacity = 0.45;
-    this.floorGrid = grid;
-    this.scene.add(grid);
+    // Illuminated Circular Medical Studio Stage (inspired by VisionVix clinical UI!)
+    this.stageGroup = new THREE.Group();
+    const ringOuter = new THREE.Mesh(
+      new THREE.RingGeometry(0.46, 0.5, 64),
+      new THREE.MeshBasicMaterial({ color: 0x0ea5e9, transparent: true, opacity: 0.45, side: THREE.DoubleSide })
+    );
+    ringOuter.rotation.x = -Math.PI / 2;
+    const ringInner = new THREE.Mesh(
+      new THREE.RingGeometry(0.32, 0.34, 64),
+      new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.32, side: THREE.DoubleSide })
+    );
+    ringInner.rotation.x = -Math.PI / 2;
+    const disc = new THREE.Mesh(
+      new THREE.CircleGeometry(0.46, 64),
+      new THREE.MeshBasicMaterial({ color: 0x0ea5e9, transparent: true, opacity: 0.08, side: THREE.DoubleSide })
+    );
+    disc.rotation.x = -Math.PI / 2;
+    this.stageGroup.add(ringOuter, ringInner, disc);
+    this.stageGroup.position.set(0, -0.88, -0.05);
+    this.scene.add(this.stageGroup);
 
     this.raycaster = new THREE.Raycaster();
     this.pointer = new THREE.Vector2();
@@ -88,51 +92,79 @@ export class AnatomyEngine {
   }
 
   _initModules() {
-    this.bodyMod = buildBodyExplorer();
+    this.atlasMod = buildRealBodyAtlas({
+      onLoadProgress: (info) => {
+        if (this.callbacks.onLoadProgress) this.callbacks.onLoadProgress(info);
+      },
+    });
+    this.surgicalMod = buildSurgicalCircumcisionLab();
+    this.skinHandMod = buildSkinHandLab();
     this.bloodMod = buildBloodFlowLab();
     this.muscleMod = buildMuscleBoneLab();
     this.chemMod = buildChemicalLab();
-    this.clinMod = buildClinicalLab();
 
-    this.modules = {
-      body: this.bodyMod,
-      quiz: this.bodyMod,
-      blood: this.bloodMod,
-      muscle: this.muscleMod,
-      chemical: this.chemMod,
-      clinical: this.clinMod,
-    };
-
-    [this.bodyMod, this.bloodMod, this.muscleMod, this.chemMod, this.clinMod].forEach((m) => {
+    [
+      this.atlasMod,
+      this.surgicalMod,
+      this.skinHandMod,
+      this.bloodMod,
+      this.muscleMod,
+      this.chemMod,
+    ].forEach((m) => {
       m.root.visible = false;
       this.scene.add(m.root);
     });
 
-    this.bodyMod.root.visible = true;
+    this.atlasMod.root.visible = true;
+  }
+
+  setTheme(theme) {
+    const isDark = theme === 'dark';
+    this.hemiLight.intensity = isDark ? 0.95 : 1.25;
+    this.keyLight.intensity = isDark ? 1.45 : 1.35;
   }
 
   setMode(newMode) {
     this.mode = newMode;
-    const isBodyLike = newMode === 'body' || newMode === 'quiz';
+    const isAtlasLike = newMode === 'atlas' || newMode === 'quiz';
 
-    this.bodyMod.root.visible = isBodyLike;
+    this.atlasMod.root.visible = isAtlasLike;
+    this.stageGroup.visible = isAtlasLike;
+    this.surgicalMod.root.visible = newMode === 'surgical';
+    this.skinHandMod.root.visible = newMode === 'skin_hand';
     this.bloodMod.root.visible = newMode === 'blood';
-    this.muscleMod.root.visible = newMode === 'muscle';
-    this.chemMod.root.visible = newMode === 'chemical';
-    this.clinMod.root.visible = newMode === 'clinical';
-    this.floorGrid.visible = isBodyLike;
+    this.muscleMod.root.visible = newMode === 'physio' && this.physioSub === 'muscle';
+    this.chemMod.root.visible = newMode === 'physio' && this.physioSub === 'chemical';
 
-    const active = this.modules[newMode];
+    const active = this._getActiveModule();
     if (active && active.defaultCamera) {
       this.flyTo(active.defaultCamera.pos, active.defaultCamera.target);
     }
-
-    if (newMode !== 'body') {
-      this.selectStructure(null);
+    if (newMode !== 'atlas') {
+      this.selectOrgan(null, null, false);
     }
   }
 
-  flyTo(posArr, targetArr, duration = 0.65) {
+  setPhysioSub(sub) {
+    this.physioSub = sub;
+    if (this.mode === 'physio') {
+      this.muscleMod.root.visible = sub === 'muscle';
+      this.chemMod.root.visible = sub === 'chemical';
+      const active = this._getActiveModule();
+      if (active?.defaultCamera) this.flyTo(active.defaultCamera.pos, active.defaultCamera.target);
+    }
+  }
+
+  _getActiveModule() {
+    if (this.mode === 'atlas' || this.mode === 'quiz') return this.atlasMod;
+    if (this.mode === 'surgical') return this.surgicalMod;
+    if (this.mode === 'skin_hand') return this.skinHandMod;
+    if (this.mode === 'blood') return this.bloodMod;
+    if (this.mode === 'physio') return this.physioSub === 'muscle' ? this.muscleMod : this.chemMod;
+    return this.atlasMod;
+  }
+
+  flyTo(posArr, targetArr, duration = 0.6) {
     this.camAnim = {
       startPos: this.camera.position.clone(),
       endPos: new THREE.Vector3(...posArr),
@@ -144,275 +176,156 @@ export class AnatomyEngine {
   }
 
   setCameraPreset(preset) {
-    if (this.mode !== 'body' && this.mode !== 'quiz') {
-      const def = this.modules[this.mode]?.defaultCamera;
+    if (this.mode !== 'atlas' && this.mode !== 'quiz') {
+      const def = this._getActiveModule()?.defaultCamera;
       if (def) this.flyTo(def.pos, def.target);
       return;
     }
     const map = {
-      front: { pos: [0, 0.52, 3.65], target: [0, 0.35, 0] },
-      back: { pos: [0, 0.52, -3.65], target: [0, 0.35, 0] },
-      left: { pos: [3.65, 0.52, 0], target: [0, 0.35, 0] },
-      right: { pos: [-3.65, 0.52, 0], target: [0, 0.35, 0] },
-      upper: { pos: [0.15, 1.05, 1.85], target: [0, 0.92, 0] },
+      front: { pos: [0.02, 0.34, 1.55], target: [-0.02, 0.28, -0.02] },
+      back: { pos: [0.02, 0.34, -1.55], target: [-0.02, 0.28, -0.02] },
+      left: { pos: [1.55, 0.34, -0.02], target: [-0.02, 0.28, -0.02] },
+      right: { pos: [-1.55, 0.34, -0.02], target: [-0.02, 0.28, -0.02] },
+      full: { pos: [0.1, 0.08, 2.35], target: [-0.02, 0.02, -0.02] },
+      pelvis: { pos: [0.02, 0.08, 0.72], target: [-0.02, 0.04, -0.04] },
     };
     const p = map[preset] || map.front;
     this.flyTo(p.pos, p.target);
   }
 
-  setLayerVisible(layerId, visible) {
-    if (!this.layerState[layerId]) return;
-    this.layerState[layerId].visible = visible;
-    this._applyLayerStates();
-  }
-
-  setLayerOpacity(layerId, opacity) {
-    if (!this.layerState[layerId]) return;
-    this.layerState[layerId].opacity = opacity;
-    this._applyLayerStates();
-  }
-
-  applySystemPreset(presetName) {
-    this.hiddenStructures.clear();
-    this.isolatedId = null;
-
-    const presets = {
-      all: { skin: [true, 0.22], muscular: [true, 0.72], circulatory: [true, 1], respiratory: [true, 0.92], digestive: [true, 0.95], urinary: [true, 0.98], nervous: [true, 1], skeletal: [true, 1] },
-      skeleton: { skin: [false, 0.2], muscular: [false, 0.7], circulatory: [false, 1], respiratory: [false, 0.9], digestive: [false, 0.95], urinary: [false, 0.95], nervous: [false, 1], skeletal: [true, 1] },
-      muscles: { skin: [false, 0.2], muscular: [true, 0.96], circulatory: [false, 1], respiratory: [false, 0.9], digestive: [false, 0.95], urinary: [false, 0.95], nervous: [false, 1], skeletal: [true, 1] },
-      organs: { skin: [true, 0.14], muscular: [false, 0.7], circulatory: [true, 1], respiratory: [true, 0.92], digestive: [true, 0.96], urinary: [true, 1], nervous: [true, 1], skeletal: [true, 0.35] },
-      nervous_circ: { skin: [true, 0.12], muscular: [false, 0.7], circulatory: [true, 1], respiratory: [false, 0.9], digestive: [false, 0.95], urinary: [false, 0.95], nervous: [true, 1], skeletal: [true, 0.28] },
-    };
-
-    const chosen = presets[presetName] || presets.all;
-    Object.entries(chosen).forEach(([id, [vis, op]]) => {
-      if (this.layerState[id]) {
-        this.layerState[id].visible = vis;
-        this.layerState[id].opacity = op;
-      }
-    });
-    this._applyLayerStates();
-    return this.layerState;
-  }
-
-  focusQuizLayers(layerIds) {
-    this.hiddenStructures.clear();
-    this.isolatedId = null;
-    const set = new Set(layerIds);
-    LAYER_CONFIG.forEach((l) => {
-      this.layerState[l.id].visible = set.has(l.id);
-      this.layerState[l.id].opacity = l.id === 'skeletal' && !set.has('skeletal') ? 0.3 : l.id === 'skeletal' && layerIds.length > 1 ? 0.35 : 0.95;
-    });
-    this._applyLayerStates();
-  }
-
-  setExplode(amount) {
-    this.explodeAmount = amount;
-    Object.values(this.bodyMod.structures).forEach((group) => {
-      const base = group.userData.basePosition;
-      const off = group.userData.explodeOffset;
-      if (base && off) {
-        group.position.copy(base).addScaledVector(off, amount);
-      }
+  focusOrgan(organId) {
+    this.atlasMod.loadOrgan(organId, true).then(() => {
+      const { center, radius } = this.atlasMod.getOrganCenter(organId);
+      const dist = Math.max(0.32, radius * 2.3);
+      const zSign = organId === 'spinal_cord' || organId.includes('kidney') ? -1 : 1;
+      this.flyTo([center.x + dist * 0.25, center.y + dist * 0.14, center.z + zSign * dist], [center.x, center.y, center.z]);
     });
   }
 
-  hideStructure(id) {
-    if (!id) return;
-    this.hiddenStructures.add(id);
-    if (this.isolatedId === id) this.isolatedId = null;
-    if (this.selectedId === id) this.selectStructure(null);
-    this._applyLayerStates();
-  }
-
-  isolateStructure(id) {
-    this.isolatedId = this.isolatedId === id ? null : id;
-    this._applyLayerStates();
-  }
-
-  showAllStructures() {
-    this.hiddenStructures.clear();
-    this.isolatedId = null;
-    this._applyLayerStates();
-  }
-
-  selectStructure(id, shouldFly = false) {
-    this.selectedId = id;
+  selectOrgan(organId, submeshName = null, shouldFly = false) {
+    this.selectedOrganId = organId;
+    this.selectedSubmeshName = submeshName;
     this._updateHighlights();
 
-    if (id && shouldFly && ANATOMY_STRUCTURES[id]) {
-      const info = ANATOMY_STRUCTURES[id];
-      // Make sure its layer is visible
-      if (this.layerState[info.layer] && !this.layerState[info.layer].visible) {
-        this.layerState[info.layer].visible = true;
-      }
-      this.hiddenStructures.delete(id);
-      this._applyLayerStates();
-      if (info.cameraOffset && info.focusTarget) {
-        this.flyTo(info.cameraOffset, info.focusTarget);
-      }
+    if (organId && shouldFly) {
+      this.focusOrgan(organId);
     }
-
     if (this.callbacks.onSelect) {
-      this.callbacks.onSelect(id);
+      this.callbacks.onSelect(organId, submeshName);
     }
-  }
-
-  updateLabParams(mode, params) {
-    const mod = this.modules[mode];
-    if (mod && mod.setParams) {
-      mod.setParams(params);
-    }
-  }
-
-  _applyLayerStates() {
-    Object.entries(this.bodyMod.structures).forEach(([id, group]) => {
-      const layerId = group.userData.layerId;
-      const st = this.layerState[layerId] || { visible: true, opacity: 1 };
-
-      let vis = st.visible && !this.hiddenStructures.has(id);
-      if (this.isolatedId) {
-        vis = id === this.isolatedId;
-      }
-      group.visible = vis;
-
-      const op = this.isolatedId === id ? 1.0 : st.opacity;
-      group.traverse((child) => {
-        if (child.isMesh && child.material) {
-          child.material.transparent = op < 0.99 || layerId === 'skin';
-          child.material.opacity = op;
-          child.material.depthWrite = op >= 0.85 && layerId !== 'skin';
-        }
-      });
-    });
   }
 
   _updateHighlights() {
-    Object.entries(this.bodyMod.structures).forEach(([id, group]) => {
-      const isSelected = id === this.selectedId;
-      const isHovered = id === this.hoveredId && !isSelected;
+    this.atlasMod.activeOrganGroups.forEach((group, id) => {
+      const isSel = id === this.selectedOrganId;
+      const isHov = id === this.hoveredOrganId && !isSel;
 
       group.traverse((child) => {
-        if (child.isMesh && child.material && child.material.emissive) {
-          if (child.userData.origEmissive === undefined) {
-            child.userData.origEmissive = child.material.emissive.clone();
-          }
-          if (isSelected) {
-            child.material.emissive.setHex(0x0ea5e9);
-            child.material.emissiveIntensity = 0.65;
-          } else if (isHovered) {
-            child.material.emissive.setHex(0x38bdf8);
-            child.material.emissiveIntensity = 0.3;
-          } else {
-            child.material.emissive.copy(child.userData.origEmissive);
-            child.material.emissiveIntensity = 1.0;
-          }
+        if (child.isMesh && child.material) {
+          const mats = Array.isArray(child.material) ? child.material : [child.material];
+          mats.forEach((m) => {
+            if (!m.emissive) return;
+            if (!m.userData._origEmissive) m.userData._origEmissive = m.emissive.clone();
+            if (isSel) {
+              m.emissive.setHex(0x0ea5e9);
+              m.emissiveIntensity = 0.42;
+            } else if (isHov) {
+              m.emissive.setHex(0x38bdf8);
+              m.emissiveIntensity = 0.2;
+            } else {
+              m.emissive.copy(m.userData._origEmissive);
+              m.emissiveIntensity = 1.0;
+            }
+          });
         }
       });
     });
   }
 
-  _raycastBody(clientX, clientY) {
-    if (this.mode !== 'body' && this.mode !== 'quiz') return null;
+  _raycastAtlas(clientX, clientY) {
+    if (this.mode !== 'atlas' && this.mode !== 'quiz') return null;
     const rect = this.renderer.domElement.getBoundingClientRect();
     this.pointer.x = ((clientX - rect.left) / rect.width) * 2 - 1;
     this.pointer.y = -((clientY - rect.top) / rect.height) * 2 + 1;
 
     this.raycaster.setFromCamera(this.pointer, this.camera);
-    const hits = this.raycaster.intersectObjects(this.bodyMod.root.children, true);
+    const hits = this.raycaster.intersectObjects(this.atlasMod.bodyContainer.children, true);
 
-    // Prefer non-skin internal/muscle/bone hits when skin is semi-transparent!
-    let skinHit = null;
     for (const hit of hits) {
       let obj = hit.object;
-      let visibleChain = true;
+      let vis = true;
       while (obj) {
         if (!obj.visible) {
-          visibleChain = false;
+          vis = false;
           break;
         }
         obj = obj.parent;
       }
-      if (!visibleChain) continue;
-
-      const sid = hit.object.userData.structureId;
-      if (!sid) continue;
-      if (sid === 'skin_shell') {
-        if (!skinHit && this.layerState.skin.opacity > 0.55) skinHit = sid;
-        continue;
-      }
-      return sid;
+      if (!vis) continue;
+      const oid = hit.object.userData.organId;
+      if (!oid) continue;
+      if (oid === 'skin_shell') continue; // Always click through translucent body shell to organs!
+      return { organId: oid, submeshName: hit.object.userData.submeshName };
     }
-    return skinHit;
+    return null;
   }
 
   _bindEvents() {
     const dom = this.renderer.domElement;
 
-    this._onPointerDown = (e) => {
+    dom.addEventListener('pointerdown', (e) => {
       this.pointerDownPos = { x: e.clientX, y: e.clientY };
-      this.camAnim = null; // user takes manual control
-    };
+      this.camAnim = null;
+    });
 
-    this._onPointerMove = (e) => {
-      if (this.mode !== 'body' && this.mode !== 'quiz') {
+    dom.addEventListener('pointermove', (e) => {
+      if (this.mode !== 'atlas' && this.mode !== 'quiz') {
         dom.style.cursor = 'grab';
         return;
       }
-      const sid = this._raycastBody(e.clientX, e.clientY);
-      if (sid !== this.hoveredId) {
-        this.hoveredId = sid;
+      const hit = this._raycastAtlas(e.clientX, e.clientY);
+      const oid = hit ? hit.organId : null;
+      if (oid !== this.hoveredOrganId) {
+        this.hoveredOrganId = oid;
         this._updateHighlights();
-        dom.style.cursor = sid ? 'pointer' : 'grab';
-        if (this.callbacks.onHover) {
-          this.callbacks.onHover(sid, e.clientX, e.clientY);
-        }
-      } else if (sid && this.callbacks.onHover) {
-        this.callbacks.onHover(sid, e.clientX, e.clientY);
+        dom.style.cursor = oid ? 'pointer' : 'grab';
       }
-    };
+      if (this.callbacks.onHover) {
+        this.callbacks.onHover(hit, e.clientX, e.clientY);
+      }
+    });
 
-    this._onPointerUp = (e) => {
-      const dx = e.clientX - this.pointerDownPos.x;
-      const dy = e.clientY - this.pointerDownPos.y;
-      if (Math.hypot(dx, dy) > 6) return; // was a drag/orbit, not a click!
-
-      if (this.mode === 'body' || this.mode === 'quiz') {
-        const sid = this._raycastBody(e.clientX, e.clientY);
+    dom.addEventListener('pointerup', (e) => {
+      if (Math.hypot(e.clientX - this.pointerDownPos.x, e.clientY - this.pointerDownPos.y) > 6) return;
+      if (this.mode === 'atlas' || this.mode === 'quiz') {
+        const hit = this._raycastAtlas(e.clientX, e.clientY);
+        if (!hit) return;
         if (this.mode === 'quiz') {
-          if (sid && this.callbacks.onQuizClick) {
-            this.callbacks.onQuizClick(sid);
-          }
-        } else if (sid) {
-          this.selectStructure(sid, false);
+          if (this.callbacks.onQuizClick) this.callbacks.onQuizClick(hit.organId);
+        } else {
+          this.selectOrgan(hit.organId, hit.submeshName, false);
         }
       }
-    };
+    });
 
-    this._onResize = () => {
+    window.addEventListener('resize', () => {
       const w = this.container.clientWidth || window.innerWidth;
       const h = this.container.clientHeight || window.innerHeight;
       this.camera.aspect = w / h;
       this.camera.updateProjectionMatrix();
       this.renderer.setSize(w, h);
-    };
-
-    dom.addEventListener('pointerdown', this._onPointerDown);
-    dom.addEventListener('pointermove', this._onPointerMove);
-    dom.addEventListener('pointerup', this._onPointerUp);
-    window.addEventListener('resize', this._onResize);
+    });
   }
 
   _startLoop() {
     this.clock = new THREE.Clock();
-    let telemetryTimer = 0;
+    let teleAccum = 0;
 
     const tick = () => {
-      this._rafId = requestAnimationFrame(tick);
+      requestAnimationFrame(tick);
       const dt = Math.min(this.clock.getDelta(), 0.05);
       const elapsed = this.clock.getElapsedTime();
 
-      // Smooth camera transition
       if (this.camAnim) {
         this.camAnim.elapsed += dt;
         const t = Math.min(1, this.camAnim.elapsed / this.camAnim.duration);
@@ -424,15 +337,12 @@ export class AnatomyEngine {
 
       this.controls.update();
 
-      const active = this.modules[this.mode];
-      if (active && active.update) {
-        active.update(elapsed, dt);
-      }
+      const active = this._getActiveModule();
+      if (active && active.update) active.update(elapsed, dt);
 
-      // Send live telemetry at ~10Hz to keep UI snappy & lightweight
-      telemetryTimer += dt;
-      if (telemetryTimer > 0.1) {
-        telemetryTimer = 0;
+      teleAccum += dt;
+      if (teleAccum > 0.1) {
+        teleAccum = 0;
         if (active && active.getTelemetry && this.callbacks.onTelemetry) {
           this.callbacks.onTelemetry(this.mode, active.getTelemetry());
         }
