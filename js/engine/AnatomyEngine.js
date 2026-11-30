@@ -423,7 +423,31 @@ export class AnatomyEngine {
 
       this.renderer.render(this.scene, this.camera);
       this.labelRenderer.render(this.scene, this.camera);
+      this._syncCss2dVisibility();
     };
     tick();
+  }
+
+  _syncCss2dVisibility() {
+    const activeElements = new Set();
+    this.scene.traverse((obj) => {
+      if (obj.userData && obj.userData.isPinLabel && obj.element) {
+        let cur = obj;
+        let vis = this.showLabels && this.mode !== 'quiz';
+        while (cur && vis) {
+          if (!cur.visible) vis = false;
+          cur = cur.parent;
+        }
+        obj.element.style.display = vis ? '' : 'none';
+        if (vis) activeElements.add(obj.element);
+      }
+    });
+    // Hide any detached/stale CSS2D elements immediately
+    const children = this.labelRenderer.domElement.children;
+    for (let i = 0; i < children.length; i++) {
+      if (!activeElements.has(children[i])) {
+        children[i].style.display = 'none';
+      }
+    }
   }
 }

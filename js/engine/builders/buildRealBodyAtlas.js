@@ -303,7 +303,9 @@ export function buildRealBodyAtlas(callbacks = {}) {
    */
   const showSubLabelsForOrgan = (organId) => {
     while (subLabelGroup.children.length > 0) {
-      subLabelGroup.remove(subLabelGroup.children[0]);
+      const c = subLabelGroup.children[0];
+      if (c.element && c.element.parentNode) c.element.parentNode.removeChild(c.element);
+      subLabelGroup.remove(c);
     }
     if (!organId) return;
     const meta = NIH_ORGANS[organId];
@@ -341,7 +343,12 @@ export function buildRealBodyAtlas(callbacks = {}) {
     // Remove all previous sex meshes cleanly so Female/Male NEVER mix coordinates!
     Array.from(activeOrganGroups.keys()).forEach((oid) => {
       const g = activeOrganGroups.get(oid);
-      if (g) bodyContainer.remove(g);
+      if (g) {
+        if (g.userData.pinObj?.element?.parentNode) {
+          g.userData.pinObj.element.parentNode.removeChild(g.userData.pinObj.element);
+        }
+        bodyContainer.remove(g);
+      }
       activeOrganGroups.delete(oid);
       organPins.delete(oid);
     });
