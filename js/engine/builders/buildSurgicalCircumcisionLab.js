@@ -163,22 +163,30 @@ export function buildSurgicalCircumcisionLab(onLabelSelect = null) {
   // =========================================================================
   const forcepsGroup = new THREE.Group();
 
-  // 1. Stretched, Flattened Foreskin Sleeve pulled forward PAST the protected glans!
+  // 1. Single Continuous Smooth Stretched Foreskin Sleeve (starts seamlessly at shaft x=0.28 -> stretches past glans x=1.42 — ZERO double skin!)
+  const stretchedPts = [
+    new THREE.Vector2(0.285, 0.28),
+    new THREE.Vector2(0.296, 0.52),
+    new THREE.Vector2(0.290, 0.76),
+    new THREE.Vector2(0.235, 0.94),
+    new THREE.Vector2(0.205, 1.06), // pinched snugly through the Kocher clamp!
+    new THREE.Vector2(0.185, 1.26),
+    new THREE.Vector2(0.165, 1.42), // gripped cleanly by the two distal traction forceps!
+  ];
   const pulledCuff = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.18, 0.25, 0.58, 24, 1, false),
-    prepuceMat
+    new THREE.LatheGeometry(stretchedPts, 32),
+    new THREE.MeshPhysicalMaterial({ color: 0xeeb99c, roughness: 0.48, transparent: true, opacity: 0.86, side: THREE.DoubleSide })
   );
   pulledCuff.rotation.z = -Math.PI / 2;
-  pulledCuff.scale.set(1.0, 1.0, 0.24); // pinched flat between the clamp jaws!
-  pulledCuff.position.set(1.12, 0.12, 0);
+  pulledCuff.position.set(0, 0.12, 0);
 
-  // 2. Two Distal Traction Hemostat Forceps pulling the foreskin tip forward (+X, matching WHO diagram!)
+  // 2. Two Distal Traction Hemostat Forceps gripping the exact edge of the pulled-forward foreskin tip (x = 1.42)!
   const tractTop = makeForceps(0.62);
-  tractTop.position.set(1.38, 0.24, 0.02);
-  tractTop.rotation.z = 0.22;
+  tractTop.position.set(1.40, 0.27, 0.02);
+  tractTop.rotation.z = 0.18;
   const tractBot = makeForceps(0.62);
-  tractBot.position.set(1.38, 0.0, -0.02);
-  tractBot.rotation.z = -0.22;
+  tractBot.position.set(1.40, -0.03, -0.02);
+  tractBot.rotation.z = -0.18;
 
   // 3. Oblique Stainless-Steel Kocher Clamp gripping the flattened foreskin safely DISTAL to the glans!
   const guideClamp = new THREE.Group();
@@ -251,26 +259,43 @@ export function buildSurgicalCircumcisionLab(onLabelSelect = null) {
   modelRoot.add(sleeveGroup);
 
   // =========================================================================
-  // METHOD 3: DORSAL SLIT (10 & 2 o'clock Forceps + Animated 12 o'clock Scissors!)
+  // METHOD 3: DORSAL SLIT (10 & 2 o'clock Forceps gripping intact tight foreskin + 12 o'clock Scissors cutting real dorsal skin!)
   // =========================================================================
   const dorsalGroup = new THREE.Group();
-  const f10 = makeForceps(0.75);
-  f10.position.set(0.94, 0.24, 0.16);
-  f10.rotation.y = -0.38;
-  const f2 = makeForceps(0.75);
-  f2.position.set(0.94, 0.24, -0.16);
-  f2.rotation.y = 0.38;
+  const f10 = makeForceps(0.72);
+  f10.position.set(0.98, 0.20, 0.14);
+  f10.rotation.y = -0.34;
+  const f2 = makeForceps(0.72);
+  f2.position.set(0.98, 0.20, -0.14);
+  f2.rotation.y = 0.34;
+  // Scissors positioned right AT the 12 o'clock dorsal foreskin margin (lower blunt blade inside skin, upper blade on top!)
   const scisPivot = new THREE.Group();
-  scisPivot.position.set(0.56, 0.42, 0);
-  const scisBladeTop = new THREE.Mesh(new THREE.BoxGeometry(0.78, 0.022, 0.025), steelMat);
-  scisBladeTop.position.set(0.32, 0.02, 0);
-  const scisBladeBot = new THREE.Mesh(new THREE.BoxGeometry(0.78, 0.022, 0.025), steelMat);
-  scisBladeBot.position.set(0.32, -0.02, 0);
-  scisPivot.add(scisBladeTop, scisBladeBot);
-  const slitInk = new THREE.Mesh(new THREE.BoxGeometry(0.52, 0.022, 0.022), inkMat);
-  slitInk.position.set(0.68, 0.39, 0);
+  scisPivot.position.set(0.96, 0.34, 0);
+  const scisBladeTop = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.022, 0.025), steelMat);
+  scisBladeTop.position.set(-0.22, 0.022, 0);
+  const scisBladeBot = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.022, 0.025), steelMat);
+  scisBladeBot.position.set(-0.22, -0.022, 0);
+  const scisHandle1 = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.022, 0.022), steelMat);
+  scisHandle1.position.set(0.24, 0.06, 0);
+  scisHandle1.rotation.z = 0.22;
+  const scisHandle2 = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.022, 0.022), steelMat);
+  scisHandle2.position.set(0.24, -0.06, 0);
+  scisHandle2.rotation.z = -0.22;
+  const scisRing1 = new THREE.Mesh(new THREE.TorusGeometry(0.062, 0.013, 8, 16), steelMat);
+  scisRing1.position.set(0.52, 0.12, 0);
+  const scisRing2 = new THREE.Mesh(new THREE.TorusGeometry(0.062, 0.013, 8, 16), steelMat);
+  scisRing2.position.set(0.52, -0.12, 0);
+  scisPivot.add(scisBladeTop, scisBladeBot, scisHandle1, scisHandle2, scisRing1, scisRing2);
+
+  // Flush 12 o'clock dorsal incision ink line hugging the curved top of the foreskin!
+  const slitCurve = new THREE.CatmullRomCurve3([
+    new THREE.Vector3(0.44, 0.415, 0),
+    new THREE.Vector3(0.72, 0.410, 0),
+    new THREE.Vector3(0.98, 0.305, 0),
+  ]);
+  const slitInk = new THREE.Mesh(new THREE.TubeGeometry(slitCurve, 16, 0.008, 6, false), inkMat);
   dorsalGroup.add(f10, f2, scisPivot, slitInk);
-  addPin(dorsalGroup, '12 o\'clock Dorsal Slit Scissors (Avoid Urethra!)', [0.76, 0.7, 0], '#6366f1', 'Blunt blade slides between glans & dorsal prepuce at 12 o\'clock to open tight phimosis before circumferential trimming.');
+  addPin(dorsalGroup, '12 o\'clock Dorsal Slit Scissors (Avoid Urethra!)', [0.82, 0.72, 0], '#6366f1', 'Blunt lower blade slides between glans & tight dorsal prepuce at 12 o\'clock while 10 & 2 o\'clock hemostats hold the rim steady.');
   modelRoot.add(dorsalGroup);
 
   // =========================================================================
@@ -477,9 +502,21 @@ export function buildSurgicalCircumcisionLab(onLabelSelect = null) {
       targetPrepX = isPlasti ? -0.18 : 0;
       targetPrepOp = isZsr ? 0.45 : 0.9; // translucent during ZSR Inner Bell insertion so student sees bell shielding glans!
     } else if (s === 2) {
-      targetPrepScale = m === 'dorsal_slit' ? 0.65 : 0.88;
-      targetPrepX = 0;
-      targetPrepOp = isPlasti || isZsr ? 0.42 : 0.82;
+      // In Forceps-Guided Stage 2, the single seamless stretched cuff replaces prepuceGroup (ZERO double-skin!)
+      // In Dorsal Slit Stage 2, keep full-length tight foreskin covering glans so scissors & forceps grip REAL skin!
+      if (m === 'forceps_guided') {
+        targetPrepScale = 1.0;
+        targetPrepX = 0;
+        targetPrepOp = 0.0;
+      } else if (m === 'dorsal_slit') {
+        targetPrepScale = 1.0;
+        targetPrepX = 0;
+        targetPrepOp = 0.90;
+      } else {
+        targetPrepScale = 0.92;
+        targetPrepX = 0;
+        targetPrepOp = isPlasti || isZsr ? 0.42 : 0.85;
+      }
     } else {
       targetPrepScale = 0.02;
       targetPrepX = 0;
@@ -549,10 +586,10 @@ export function buildSurgicalCircumcisionLab(onLabelSelect = null) {
       slScalpel.position.x = Math.sin(time * 0.75) > 0 ? 0.14 : -0.14;
     }
     if (dorsalGroup.visible) {
-      // Scissors open & snip cleanly along the 12 o'clock dorsal line!
-      const snip = Math.abs(Math.sin(time * 3.2)) * 0.18;
-      scisBladeTop.rotation.z = snip;
-      scisBladeBot.rotation.z = -snip;
+      // Scissors open & snip cleanly along the 12 o'clock dorsal skin line!
+      const snip = Math.abs(Math.sin(time * 3.2)) * 0.14;
+      scisBladeTop.rotation.z = -snip;
+      scisBladeBot.rotation.z = snip;
     }
     if (zsrOuterGroup.visible) {
       zsrOuterGroup.position.x = THREE.MathUtils.lerp(zsrOuterGroup.position.x, targetZsrOuterX, k);

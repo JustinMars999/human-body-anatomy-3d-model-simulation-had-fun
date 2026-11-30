@@ -715,63 +715,128 @@ export function buildSkinHandLab(onLabelSelect = null) {
   addPin(maleReproGroup, 'Paired Testes (Left & Right), Epididymis & Scrotum', [0.16, -0.96, 0.26], '#b91c1c', 'Paired male gonads (Left normally hangs slightly lower than Right!) producing sperm & testosterone; Epididymis matures sperm; Scrotum keeps testes ~2°C cooler than core body.');
 
   // =========================================================================
-  // SUB-MODE 6: HUMAN EYE 3D CUTAWAY (Ophthalmology / Special Senses!)
+  // SUB-MODE 6: HUMAN EYE 3D CROSS-SECTION (Matches Britannica Ophthalmology Plate + Live Light Rays!)
+  // Clean open anterior sagittal slice facing +Z: Cornea -> Anterior Chamber -> Iris/Pupil ->
+  // Ciliary Body & Zonule Ligaments -> Biconvex Lens -> Vitreous Body -> Sclera/Choroid/Retina -> Fovea & Optic Nerve CN II!
   // =========================================================================
   const eyeGroup = new THREE.Group();
   eyeGroup.visible = false;
   root.add(eyeGroup);
 
-  const scleraMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.35, side: THREE.DoubleSide });
-  const retinaMat = new THREE.MeshStandardMaterial({ color: 0xf97316, roughness: 0.45, side: THREE.DoubleSide });
-  const corneaMat = new THREE.MeshPhysicalMaterial({ color: 0xbae6fd, roughness: 0.08, transparent: true, opacity: 0.45 });
-  const irisMat = new THREE.MeshStandardMaterial({ color: 0x0284c7, roughness: 0.35 });
-  const lensMat = new THREE.MeshPhysicalMaterial({ color: 0xe0f2fe, roughness: 0.1, transparent: true, opacity: 0.72 });
+  const scleraMat = new THREE.MeshStandardMaterial({ color: 0xf4eee0, roughness: 0.36, side: THREE.DoubleSide });
+  const choroidMat = new THREE.MeshStandardMaterial({ color: 0x3b1820, roughness: 0.55, side: THREE.DoubleSide });
+  const retinaMat = new THREE.MeshStandardMaterial({ color: 0xf59e0b, roughness: 0.42, side: THREE.DoubleSide });
+  const vitreousMat = new THREE.MeshPhysicalMaterial({ color: 0xf9a8b8, roughness: 0.18, transparent: true, opacity: 0.34, depthWrite: false });
+  const corneaMat = new THREE.MeshPhysicalMaterial({ color: 0x38bdf8, roughness: 0.08, transparent: true, opacity: 0.42, side: THREE.DoubleSide });
+  const irisMat = new THREE.MeshStandardMaterial({ color: 0x7c2d12, roughness: 0.38, side: THREE.DoubleSide });
+  const ciliaryMat = new THREE.MeshStandardMaterial({ color: 0x9f1239, roughness: 0.44, side: THREE.DoubleSide });
+  const lensMat = new THREE.MeshPhysicalMaterial({ color: 0xbae6fd, emissive: 0x0284c7, emissiveIntensity: 0.18, roughness: 0.08, transparent: true, opacity: 0.85 });
 
-  // Cutaway Sclera & Inner Retina Hemisphere
-  const sclera = new THREE.Mesh(new THREE.SphereGeometry(0.78, 32, 24, 0, Math.PI * 1.45), scleraMat);
-  sclera.rotation.y = Math.PI * 0.25;
-  const retina = new THREE.Mesh(new THREE.SphereGeometry(0.71, 28, 20, 0, Math.PI * 1.45), retinaMat);
-  retina.rotation.y = Math.PI * 0.25;
+  // 1. Three Concentric Posterior Eyeball Coats (Cut open cleanly facing +Z so ALL 3 layers show!)
+  // Three.js SphereGeometry with phiStart = Math.PI, phiLength = Math.PI renders the BACK (-Z) hemisphere cleanly open toward +Z!
+  const sclera = new THREE.Mesh(new THREE.SphereGeometry(0.86, 36, 26, Math.PI, Math.PI), scleraMat);
+  const choroid = new THREE.Mesh(new THREE.SphereGeometry(0.80, 32, 22, Math.PI, Math.PI), choroidMat);
+  const retina = new THREE.Mesh(new THREE.SphereGeometry(0.75, 32, 22, Math.PI, Math.PI), retinaMat);
 
-  // Transparent Cornea Dome (+X front of eye)
-  const cornea = new THREE.Mesh(new THREE.SphereGeometry(0.46, 24, 18, 0, Math.PI * 2, 0, Math.PI * 0.5), corneaMat);
-  cornea.rotation.z = -Math.PI / 2;
-  cornea.position.set(0.56, 0, 0);
+  // Crisp colored cutaway cross-section rings on z = 0 showing Sclera -> Choroid -> Retina walls!
+  const cutScleraRing = new THREE.Mesh(new THREE.RingGeometry(0.80, 0.86, 48, 1, -Math.PI * 0.78, Math.PI * 1.56), scleraMat);
+  cutScleraRing.position.z = 0.004;
+  const cutChoroidRing = new THREE.Mesh(new THREE.RingGeometry(0.75, 0.80, 48, 1, -Math.PI * 0.74, Math.PI * 1.48), choroidMat);
+  cutChoroidRing.position.z = 0.006;
+  const cutRetinaRing = new THREE.Mesh(new THREE.RingGeometry(0.71, 0.75, 48, 1, -Math.PI * 0.70, Math.PI * 1.40), retinaMat);
+  cutRetinaRing.position.z = 0.008;
 
-  // Colored Iris Ring & Black Pupil
-  const iris = new THREE.Mesh(new THREE.TorusGeometry(0.24, 0.11, 12, 28), irisMat);
-  iris.rotation.y = Math.PI / 2;
-  iris.position.set(0.62, 0, 0);
-  const pupil = new THREE.Mesh(new THREE.CircleGeometry(0.14, 20), new THREE.MeshBasicMaterial({ color: 0x020617 }));
-  pupil.rotation.y = Math.PI / 2;
-  pupil.position.set(0.64, 0, 0);
+  // Translucent Pink Vitreous Body Gel filling the posterior cavity
+  const vitreous = new THREE.Mesh(new THREE.SphereGeometry(0.70, 28, 20, Math.PI, Math.PI), vitreousMat);
+  eyeGroup.add(sclera, choroid, retina, cutScleraRing, cutChoroidRing, cutRetinaRing, vitreous);
 
-  // Biconvex Crystalline Lens
-  const lens = new THREE.Mesh(new THREE.SphereGeometry(0.24, 22, 16), lensMat);
-  lens.scale.set(0.52, 1.0, 1.0);
-  lens.position.set(0.44, 0, 0);
+  // 2. Anterior Cornea Dome bulging smoothly to the LEFT (-X, matching textbook diagram!)
+  const cornea = new THREE.Mesh(new THREE.SphereGeometry(0.56, 28, 20, Math.PI, Math.PI, 0, Math.PI * 0.46), corneaMat);
+  cornea.rotation.z = Math.PI / 2;
+  cornea.position.set(-0.56, 0, 0);
+  // Crisp cyan Cornea cross-section arc on z = 0
+  const corneaArc = new THREE.Mesh(new THREE.RingGeometry(0.51, 0.565, 32, 1, Math.PI * 0.58, Math.PI * 0.84), corneaMat);
+  corneaArc.position.set(-0.56, 0, 0.012);
+  eyeGroup.add(cornea, corneaArc);
 
-  // Optic Nerve (CN II) exiting posteriorly (-X) + Retinal Vessels!
-  const opticNerve = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.14, 0.72, 16), nerveMat);
-  opticNerve.rotation.z = Math.PI / 2;
-  opticNerve.position.set(-1.05, -0.08, 0);
+  // 3. Ciliary Body & Muscle + Iris Flaps (Upper & Lower) + Zonule Suspensory Ligaments + Biconvex Crystalline Lens!
+  [-1, 1].forEach((s) => {
+    // Ciliary Muscle wedge at Limbus
+    const cilBody = new THREE.Mesh(new THREE.CapsuleGeometry(0.085, 0.16, 8, 12), ciliaryMat);
+    cilBody.position.set(-0.56, s * 0.52, -0.02);
+    cilBody.rotation.z = s * 0.45;
 
-  // Extraocular Rectus Muscles (Superior & Inferior)
-  const supRect = new THREE.Mesh(new THREE.BoxGeometry(0.85, 0.08, 0.22), muscleMat);
-  supRect.position.set(-0.22, 0.82, 0);
-  supRect.rotation.z = -0.15;
-  const infRect = new THREE.Mesh(new THREE.BoxGeometry(0.85, 0.08, 0.22), muscleMat);
-  infRect.position.set(-0.22, -0.82, 0);
-  infRect.rotation.z = 0.15;
+    // Iris flap projecting inward framing the open central Pupil!
+    const irisFlap = new THREE.Mesh(new THREE.CapsuleGeometry(0.036, 0.22, 6, 10), irisMat);
+    irisFlap.position.set(-0.68, s * 0.30, 0.01);
+    irisFlap.rotation.z = s * 0.14;
 
-  eyeGroup.add(sclera, retina, cornea, iris, pupil, lens, opticNerve, supRect, infRect);
+    // Fine golden Suspensory Ligaments (Zonules) anchoring Ciliary Body to Lens equator!
+    for (let z = -1; z <= 1; z++) {
+      const zon = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.18, 6), tendonMat);
+      zon.position.set(-0.52 + z * 0.03, s * 0.36, -0.02 + z * 0.03);
+      zon.rotation.z = -s * 0.18;
+      eyeGroup.add(zon);
+    }
+    eyeGroup.add(cilBody, irisFlap);
+  });
 
-  addPin(eyeGroup, 'Cornea (Refraction Window)', [0.95, 0.28, 0.1], '#0284c7', 'Clear avascular front dome providing ~70% of the eye\'s focusing power; tested by the Corneal Blink Reflex (CN V1 → CN VII).');
-  addPin(eyeGroup, 'Iris & Pupil', [0.76, -0.32, 0.18], '#2563eb', 'Smooth muscle ring regulating light entry: Parasympathetic (CN III) constricts pupil; Sympathetic dilates pupil.');
-  addPin(eyeGroup, 'Crystalline Lens', [0.46, 0.42, 0.18], '#38bdf8', 'Flexible transparent lens changing shape for near/far focus (accommodation). Clouding of this lens = Cataract!');
-  addPin(eyeGroup, 'Sclera & Extraocular Muscles', [-0.2, 0.96, 0.05], '#dc2626', 'Tough white fibrous coat; 6 extraocular muscles (CN III, IV, VI) move the eyeball in all directions.');
-  addPin(eyeGroup, 'Retina & Macula (Photoreceptors)', [-0.35, 0.25, 0.55], '#f97316', 'Contains Rods (night vision) & Cones (color/sharp central vision in Fovea) converting light into neural signals.');
-  addPin(eyeGroup, 'Optic Nerve (CN II)', [-1.18, -0.14, 0.12], '#eab308', 'Carries visual impulses to the occipital cortex; optic disc swelling (papilledema) signals raised intracranial pressure!');
+  // Glowing Biconvex Crystalline Lens suspended right behind the Iris!
+  const lens = new THREE.Mesh(new THREE.SphereGeometry(0.30, 26, 18), lensMat);
+  lens.scale.set(0.46, 1.04, 0.82);
+  lens.position.set(-0.52, 0, -0.02);
+  eyeGroup.add(lens);
+
+  // 4. Posterior Pole: Fovea Centralis (Yellow Visual Axis Focus Point!) + Optic Disc (Blind Spot) + Optic Nerve (CN II)!
+  const foveaDot = new THREE.Mesh(new THREE.SphereGeometry(0.055, 14, 12), new THREE.MeshBasicMaterial({ color: 0xfde047 }));
+  foveaDot.position.set(0.73, 0.04, 0.02);
+
+  const blindSpot = new THREE.Mesh(new THREE.SphereGeometry(0.065, 14, 12), new THREE.MeshStandardMaterial({ color: 0xfef3c7 }));
+  blindSpot.position.set(0.73, -0.18, 0.02);
+
+  const opticNerve = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.16, 0.62, 18), nerveMat);
+  opticNerve.rotation.z = -Math.PI / 2 - 0.16;
+  opticNerve.position.set(1.06, -0.22, -0.04);
+  const nerveSheath = new THREE.Mesh(new THREE.CylinderGeometry(0.165, 0.195, 0.58, 18, 1, true), scleraMat);
+  nerveSheath.rotation.z = -Math.PI / 2 - 0.16;
+  nerveSheath.position.set(1.06, -0.22, -0.04);
+
+  // Curved Extraocular Rectus Muscles hugging top & bottom of eyeball naturally!
+  [-1, 1].forEach((s) => {
+    const mCurve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(-0.34, s * 0.78, -0.04),
+      new THREE.Vector3(0.18, s * 0.90, -0.04),
+      new THREE.Vector3(0.86, s * 0.72, -0.04),
+    ]);
+    eyeGroup.add(new THREE.Mesh(new THREE.TubeGeometry(mCurve, 22, 0.068, 10, false), muscleMat));
+  });
+
+  // 5. Animated Light Rays Entering Cornea -> Refracting Through Lens -> Focusing on Fovea!
+  const rayMat = new THREE.MeshBasicMaterial({ color: 0x0284c7, transparent: true, opacity: 0.75 });
+  const lightPhotons = [];
+  const rayPaths = [
+    new THREE.CatmullRomCurve3([new THREE.Vector3(-1.38, 0.18, 0.04), new THREE.Vector3(-0.52, 0.16, 0.04), new THREE.Vector3(0.72, 0.04, 0.04)]),
+    new THREE.CatmullRomCurve3([new THREE.Vector3(-1.38, 0.0, 0.04), new THREE.Vector3(-0.52, 0.0, 0.04), new THREE.Vector3(0.72, 0.04, 0.04)]),
+    new THREE.CatmullRomCurve3([new THREE.Vector3(-1.38, -0.18, 0.04), new THREE.Vector3(-0.52, -0.16, 0.04), new THREE.Vector3(0.72, 0.04, 0.04)]),
+  ];
+  rayPaths.forEach((curve, idx) => {
+    eyeGroup.add(new THREE.Mesh(new THREE.TubeGeometry(curve, 24, 0.009, 6, false), rayMat));
+    for (let k = 0; k < 2; k++) {
+      const photon = new THREE.Mesh(new THREE.SphereGeometry(0.026, 8, 8), new THREE.MeshBasicMaterial({ color: 0xfacc15 }));
+      eyeGroup.add(photon);
+      lightPhotons.push({ mesh: photon, curve, phase: (idx * 0.12 + k * 0.5) % 1 });
+    }
+  });
+
+  eyeGroup.add(foveaDot, blindSpot, opticNerve, nerveSheath);
+
+  addPin(eyeGroup, 'Cornea & Anterior Chamber', [-1.14, 0.36, 0.10], '#0284c7', 'Clear avascular dome providing ~70% of refraction; Anterior Chamber holds Aqueous Humor (blocked drainage causes Glaucoma!).');
+  addPin(eyeGroup, 'Iris, Pupil & Ciliary Body', [-0.72, 0.68, 0.10], '#9f1239', 'Iris controls Pupil size (CN III constricts, Sympathetic dilates); Ciliary Muscle & Zonule ligaments bend the Lens for near focus!');
+  addPin(eyeGroup, 'Crystalline Lens (Refraction)', [-0.52, -0.68, 0.10], '#38bdf8', 'Flexible biconvex lens focusing incoming light rays sharply onto the Fovea; clouding of this lens = Cataract!');
+  addPin(eyeGroup, 'Vitreous Body & Extraocular Muscles', [0.18, 0.96, 0.08], '#dc2626', 'Clear gel maintaining eyeball pressure; 6 extraocular muscles (LR6 SO4, rest CN III) steer the eye smoothly.');
+  addPin(eyeGroup, 'Sclera · Choroid · Retina (3 Coats)', [0.18, -0.92, 0.08], '#f59e0b', 'Outer tough Sclera, middle vascular Choroid, and inner photoreceptor Retina (Rods for night, Cones for color).');
+  addPin(eyeGroup, 'Fovea Centralis & Blind Spot', [0.88, 0.34, 0.10], '#eab308', 'Fovea = sharpest cone-packed central vision focus point; Optic Disc = Blind Spot (zero photoreceptors where CN II exits!).');
+  addPin(eyeGroup, 'Optic Nerve (CN II)', [1.26, -0.36, 0.10], '#eab308', 'Carries retinal visual signals to the occipital cortex; swelling of the optic disc (Papilledema) signals raised intracranial pressure!');
 
   // =========================================================================
   // SUB-MODE 7: HUMAN EAR 3D CROSS-SECTION (Outer, Middle & Inner Ear inside Temporal Bone!)
@@ -1180,6 +1245,14 @@ export function buildSkinHandLab(onLabelSelect = null) {
       skinVeinMesh.scale.set(1, targetVasc, targetVasc);
     }
 
+    if (eyeGroup.visible) {
+      // Animate golden photons traveling along the 3 refracted light rays -> focusing sharply on the Fovea!
+      lightPhotons.forEach((p) => {
+        p.phase = (p.phase + dt * 0.55) % 1.0;
+        p.curve.getPointAt(p.phase, p.mesh.position);
+      });
+    }
+
     if (earGroup.visible) {
       // Live sound waves traveling down Ear Canal & vibrating Eardrum + Ossicles!
       soundWaves.forEach((w) => {
@@ -1210,7 +1283,7 @@ export function buildSkinHandLab(onLabelSelect = null) {
       male_repro: { pos: [0.58, 0.14, 4.35], target: [0.36, -0.06, 0] },
       nose_mouth_3d: { pos: [0.48, 0.05, 4.35], target: [0.40, -0.08, 0] },
       female_repro: { pos: [0.48, 0.15, 4.25], target: [0.40, 0.04, 0] },
-      eye_3d: { pos: [0.48, 0.15, 4.15], target: [0.40, 0.0, 0] },
+      eye_3d: { pos: [0.45, 0.08, 4.35], target: [0.38, 0.0, 0] },
       hand_wrist: { pos: [0.48, 0.08, 4.25], target: [0.40, -0.08, 0] },
       leg_knee: { pos: [0.55, 0.02, 4.65], target: [0.45, -0.14, 0] },
     };

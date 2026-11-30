@@ -1,4 +1,4 @@
-import { AnatomyEngine } from './engine/AnatomyEngine.js?v=16';
+import { AnatomyEngine } from './engine/AnatomyEngine.js?v=17';
 import { NIH_ORGANS, NIH_ORGAN_LIST, NIH_SYSTEMS } from './data/nihCatalog.js?v=14';
 import { MEDICAL_EXAM_60 } from './data/medicalExamBank.js?v=14';
 import { SurgicalVideoPlayer } from './ui/surgicalVideoPlayer.js?v=14';
@@ -47,7 +47,7 @@ let quizAnswered = false;
 let quizSeconds = 0;
 let quizTimerHandle = null;
 
-const boneState = { subMode: 'full_skeleton', showOutline: true, view: 'anterior' };
+const boneState = { subMode: 'full_skeleton', showOutline: false, view: 'anterior' };
 const surgicalState = { method: 'stapler_zsr', stage: 2, walkthroughPlaying: false, videoOpen: false };
 const skinHandState = { subMode: 'female_repro', carpalReleased: false, maleCircumcised: false, skinTemp: 'hot' };
 const bloodState = { bpm: 72, cutaway: false, playing: true };
@@ -371,6 +371,27 @@ function renderBoneSkeletonGuide() {
           <li><strong>Spine Counts:</strong> <em>"Breakfast at 7 (C), Lunch at 12 (T), Dinner at 5 (L)"</em>.</li>
           <li><strong>#1 Fractured Bone:</strong> Clavicle (collarbone — middle third).</li>
           <li><strong>Longest &amp; Strongest Bone:</strong> Femur · <strong>Largest Sesamoid:</strong> Patella.</li>
+        </ul>
+      </div>
+    `;
+  } else if (boneState.subMode === 'foot_bones') {
+    rightPanelTitle.textContent = '🦶 Foot Skeleton (26 Bones)';
+    rightPanelBody.innerHTML = `
+      ${pinFocusHtml()}
+      <span class="badge">7 TARSALS · 5 METATARSALS · 14 PHALANGES</span>
+      <p class="inspect-summary">Color-coded anatomical breakdown of all <strong>26 human foot bones</strong>: Tarsals (Ivory), Metatarsals (Coral-Pink), Proximal Phalanges (Amber), Middle Phalanges (Lavender), and Distal Phalanges (Teal)!</p>
+      <div class="info-box mnemonic-box">
+        <h4>💡 Classic Tarsal Mnemonic ("Tiger Cubs Need MILC")</h4>
+        <ul>
+          <li><strong>T</strong>alus · <strong>C</strong>alcaneus · <strong>N</strong>avicular · <strong>M</strong>edial / <strong>I</strong>ntermediate / <strong>L</strong>ateral Cuneiforms · <strong>C</strong>uboid!</li>
+        </ul>
+      </div>
+      <div class="info-box clinical-box">
+        <h4>🏥 High-Yield Foot Fracture &amp; Joint Pearls</h4>
+        <ul>
+          <li><strong>Lisfranc Joint (Red Tarsometatarsal Line):</strong> Midfoot ligament injury causes arch collapse — easily missed on X-ray!</li>
+          <li><strong>Jones Fracture:</strong> Base of the 5th Metatarsal (poor blood supply → slow healing).</li>
+          <li><strong>Hallux (Big Toe):</strong> Has ONLY 2 phalanges (Proximal + Distal — no middle phalanx!).</li>
         </ul>
       </div>
     `;
@@ -754,6 +775,7 @@ function renderBottomDock() {
     bottomDock.innerHTML = `
       <div class="chip-grid">
         <button class="chip-btn ${boneState.subMode === 'full_skeleton' ? 'active' : ''}" data-bs="full_skeleton">🦴 Full Skeleton (206)</button>
+        <button class="chip-btn ${boneState.subMode === 'foot_bones' ? 'active' : ''}" data-bs="foot_bones">🦶 Foot Bones (26)</button>
         <button class="chip-btn ${boneState.subMode === 'long_bone' ? 'active' : ''}" data-bs="long_bone">🦴 Long Bone (Femur)</button>
         <button class="chip-btn ${boneState.subMode === 'osteon' ? 'active' : ''}" data-bs="osteon">🔬 Osteon (Haversian)</button>
       </div>
@@ -761,8 +783,9 @@ function renderBottomDock() {
         boneState.subMode === 'full_skeleton'
           ? `<div class="chip-grid">
               <button class="chip-btn ${boneState.view === 'anterior' ? 'active' : ''}" data-bv="anterior">Anterior</button>
+              <button class="chip-btn ${boneState.view === 'lateral' ? 'active' : ''}" data-bv="lateral">Lateral</button>
               <button class="chip-btn ${boneState.view === 'posterior' ? 'active' : ''}" data-bv="posterior">Posterior</button>
-              <button class="chip-btn ${boneState.showOutline ? 'active' : ''}" id="boneOutlineBtn">👻 Body Outline</button>
+              <button class="chip-btn ${boneState.showOutline ? 'active' : ''}" id="boneOutlineBtn">👻 Outline</button>
             </div>`
           : ''
       }
