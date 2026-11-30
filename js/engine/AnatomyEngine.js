@@ -429,7 +429,9 @@ export class AnatomyEngine {
   }
 
   _syncCss2dVisibility() {
+    const visibleItems = [];
     const activeElements = new Set();
+
     this.scene.traverse((obj) => {
       if (obj.userData && obj.userData.isPinLabel && obj.element) {
         let cur = obj;
@@ -439,15 +441,66 @@ export class AnatomyEngine {
           cur = cur.parent;
         }
         obj.element.style.display = vis ? '' : 'none';
-        if (vis) activeElements.add(obj.element);
+        if (vis) {
+          activeElements.add(obj.element);
+          visibleItems.push(obj.element);
+        }
       }
     });
+
     // Hide any detached/stale CSS2D elements immediately
     const children = this.labelRenderer.domElement.children;
     for (let i = 0; i < children.length; i++) {
       if (!activeElements.has(children[i])) {
         children[i].style.display = 'none';
       }
+    }
+
+    // Automatic 2D Screen-Space Anti-Overlap Spacing (keeps labels clean & never stacked!)
+    if (visibleItems.length > 1 && !document.body.classList.contains('labels-dots')) {
+      const rects = visibleItems.map((el) => {
+        el.style.marginTop = '0px';
+        el.style.marginLeft = '0px';
+        const r = el.getBoundingClientRect();
+        return { el, x: r.left, y: r.top, w: r.width || 90, h: r.height || 20, dy: 0, dx: 0 };
+      });
+      rects.sort((a, b) => a.y - b.y);
+
+      const padY = 4;
+      for (let pass = 0; pass < 3; pass++) {
+        for (let i = 0; i < rects.length; i++) {
+          for (let j = i + 1; j < rects.length; j++) {
+            const a = rects[i];
+            const b = rects[j];
+            const ax = a.x + a.dx;
+            const ay = a.y + a.dy;
+            const bx = b.x + b.dx;
+            const by = b.y + b.dy;
+
+            const overlapX = ax < bx + b.w + 6 && ax + a.w + 6 > bx;
+            const overlapY = ay < by + b.h + padY && ay + a.h + padY > by;
+            if (overlapX && overlapY) {
+              const pushY = (ay + a.h + padY - by) * 0.55;
+              a.dy -= pushY;
+              b.dy += pushY;
+              // Gently alternate left/right offset so labels fan cleanly off the model centerline!
+              const shiftX = (j % 2 === 0 ? 1 : -1) * 14;
+              b.dx += shiftX;
+            }
+          }
+        }
+      }
+
+      for (let i = 0; i < rects.length; i++) {
+        const r = rects[i];
+        if (Math.abs(r.dy) > 0.5) r.el.style.marginTop = `${Math.round(r.dy)}px`;
+        if (Math.abs(r.dx) > 0.5) r.el.style.marginLeft = `${Math.round(r.dx)}px`;
+      }
+    } else {
+      visibleItems.forEach((el) => {
+        el.style.marginTop = '0px';
+        el.style.marginLeft = '0px';
+      });
     }
   }
 }

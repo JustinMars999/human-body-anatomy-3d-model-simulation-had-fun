@@ -29,7 +29,7 @@ const quizFeedback = document.getElementById('quizFeedback');
 // State
 let currentMode = 'atlas';
 let isDark = false;
-let showLabels = true;
+let labelMode = 'clean'; // 'clean' | 'dots' | 'off'
 let autoSpin = false;
 let activePinCard = null; // { title, fn } when user clicks ANY 3D pin label!
 
@@ -39,7 +39,7 @@ let quizStreak = 0;
 let quizAnswered = false;
 
 const surgicalState = { method: 'stapler_zsr', stage: 2, walkthroughPlaying: false };
-const skinHandState = { subMode: 'skin_histology', carpalReleased: false };
+const skinHandState = { subMode: 'female_repro', carpalReleased: false, maleCircumcised: false };
 const bloodState = { bpm: 72, cutaway: false, playing: true };
 const physioState = { sub: 'muscle', region: 'arm', flexionDeg: 50, autoAnimate: true, chemSub: 'gas_exchange' };
 
@@ -100,11 +100,13 @@ function refreshCurrentRightPanel() {
   else if (currentMode === 'physio') renderPhysioGuide();
 }
 
-// === TOP BAR TOGGLES: LABELS, 360° AUTO-SPIN, DARK/LIGHT THEME ===
+// === TOP BAR TOGGLES: 3-STATE LABELS (Clean -> Dots -> Off), 360° SPIN, THEME ===
 labelsToggleBtn.addEventListener('click', () => {
-  showLabels = !showLabels;
-  labelsToggleBtn.classList.toggle('active', showLabels);
-  engine.setShowLabels(showLabels);
+  labelMode = labelMode === 'clean' ? 'dots' : labelMode === 'dots' ? 'off' : 'clean';
+  document.body.classList.toggle('labels-dots', labelMode === 'dots');
+  engine.setShowLabels(labelMode !== 'off');
+  labelsToggleBtn.classList.toggle('active', labelMode !== 'off');
+  labelsToggleBtn.textContent = labelMode === 'clean' ? '🏷️ Labels' : labelMode === 'dots' ? '📍 Dots' : '🚫 Labels';
 });
 
 spinToggleBtn.addEventListener('click', () => {
@@ -211,7 +213,19 @@ document.getElementById('loadSkinBtn').addEventListener('click', (e) => {
 
 document.getElementById('cameraPresets').addEventListener('click', (e) => {
   const btn = e.target.closest('[data-cam]');
-  if (btn) engine.setCameraPreset(btn.dataset.cam);
+  if (!btn) return;
+  if (btn.dataset.cam === 'pelvis') {
+    // Auto-switch to Female, peel blocking digestive layer, X-ray pelvis, and zoom straight onto Uterus & Ovaries!
+    document.querySelectorAll('#sexSwitch .chip-btn').forEach((b) => b.classList.toggle('active', b.dataset.sex === 'female'));
+    engine.atlasMod.setSex('female');
+    engine.atlasMod.setSystemVisible('digestive', false);
+    engine.atlasMod.setSystemVisible('skeletal', false);
+    engine.atlasMod.setSystemVisible('reproductive', true);
+    renderSystemList();
+    setTimeout(() => engine.selectOrgan('uterus', null, true), 450);
+    return;
+  }
+  engine.setCameraPreset(btn.dataset.cam);
 });
 
 document.getElementById('resetAtlasBtn').addEventListener('click', () => {
@@ -430,12 +444,12 @@ function renderSkinHandGuide() {
         <p><strong>Tinel's Sign</strong> (tingling tapping over ligament) &amp; <strong>Phalen's Test</strong> (60s wrist flexion). Severe median nerve compression causes <strong>Thenar Eminence</strong> wasting.</p>
       </div>
     `;
-  } else {
+  } else if (skinHandState.subMode === 'leg_knee') {
     rightPanelTitle.textContent = '🦵 Surgical Leg, Knee & Foot';
     rightPanelBody.innerHTML = `
       ${pinFocusHtml()}
       <span class="badge">LOWER LIMB SURGICAL ANATOMY</span>
-      <p class="inspect-summary">Rotate 360° and click any 3D label on the Leg &amp; Knee to inspect bones, ligaments, arteries, and surgical nerve danger zones!</p>
+      <p class="inspect-summary">Rotate 360° and click any 3D label on the Leg, Knee &amp; 5-Toe Foot to inspect bones, ligaments, arteries, and surgical nerve danger zones!</p>
       <div class="info-box warn-box">
         <h4>⚠️ Classic Surgical Danger Zone</h4>
         <p>The <strong>Common Fibular (Peroneal) Nerve</strong> wraps right around the lateral Fibular Neck — compression from tight plaster casts or trauma causes <strong>Foot Drop</strong> (loss of ankle dorsiflexion)!</p>
@@ -444,7 +458,93 @@ function renderSkinHandGuide() {
         <h4>🩺 Knee Exam &amp; Unhappy Triad</h4>
         <ul>
           <li><strong>Unhappy Triad:</strong> ACL + MCL + Medial Meniscus tear.</li>
-          <li><strong>Popliteal Artery Check:</strong> Always palpate Dorsalis Pedis pulse after knee dislocation!</li>
+          <li><strong>Dorsalis Pedis Pulse:</strong> Always palpate top of foot after leg/knee trauma!</li>
+        </ul>
+      </div>
+    `;
+  } else if (skinHandState.subMode === 'female_repro') {
+    rightPanelTitle.textContent = '♀ Female Reproductive System';
+    rightPanelBody.innerHTML = `
+      ${pinFocusHtml()}
+      <span class="badge">GYNECOLOGY &amp; OBSTETRICS ANATOMY</span>
+      <p class="inspect-summary">Magnified 3D cutaway of the <strong>Female Reproductive Organs</strong> — click any 3D label to read its function &amp; clinical significance!</p>
+      <div class="info-box clinical-box">
+        <h4>🏥 Key Surgical &amp; Exam Pearls</h4>
+        <ul>
+          <li><strong>Ureter Danger ("Water under the bridge"):</strong> Uterine artery crosses superior to the ureter ~2 cm lateral to the Cervix — #1 injury risk in hysterectomy!</li>
+          <li><strong>Ectopic Pregnancy:</strong> Most commonly implants in the <strong>Ampulla</strong> of the Fallopian Tube (surgical emergency if ruptured).</li>
+          <li><strong>Menstrual Cycle:</strong> Endometrium thickens under Estrogen/Progesterone and sheds when progesterone drops.</li>
+        </ul>
+      </div>
+    `;
+  } else if (skinHandState.subMode === 'male_repro') {
+    rightPanelTitle.textContent = '♂ Male Reproductive (Before / After)';
+    rightPanelBody.innerHTML = `
+      ${pinFocusHtml()}
+      <span class="badge">${skinHandState.maleCircumcised ? 'AFTER CIRCUMCISION (GLANS UNCOVERED)' : 'BEFORE CIRCUMCISION (INTACT PREPUCE)'}</span>
+      <p class="inspect-summary">Use the <strong>Before / After Circumcision</strong> toggle below to compare the exact 3D anatomy directly on the male model!</p>
+
+      <div class="info-box clinical-box">
+        <h4>🔬 State-of-the-Art Clinical Research Summary (Evidence-Based Medicine!)</h4>
+        <ul>
+          <li><strong>🦠 Microbiome &amp; Hygiene (mBio / Microbiology):</strong> Removing the moist sub-preputial pocket significantly reduces anaerobic bacterial colonization &amp; eliminates smegma buildup.</li>
+          <li><strong>🛡️ Infection &amp; UTI Risk (WHO / Cochrane RCTs):</strong> Large randomized trials found ~50–60% lower female-to-male HIV risk in high-prevalence regions, ~30–40% lower high-risk HPV/HSV-2, ~90% lower infant UTI risk, and zero future risk of phimosis/paraphimosis.</li>
+          <li><strong>⚡ Sensation &amp; Function (<em>Journal of Urology</em> / Bossio et al.):</strong> Modern quantitative sensory testing shows that while the intact foreskin has fine-touch Meissner's receptors &amp; gliding skin mobility, healed circumcised men show <strong>no significant drop in overall sexual function, satisfaction, or glans sensitivity</strong>.</li>
+          <li><strong>🌍 Medical Guidelines Debate (NHS vs. WHO/AAP):</strong> NHS (UK) &amp; European guidelines recommend it mainly for medical indications (phimosis, BXO, recurrent balanitis), whereas WHO &amp; CDC highlight preventive health benefits — a classic university Medical Ethics debate!</li>
+        </ul>
+      </div>
+
+      <div class="info-box">
+        <h4>🏥 Core Urological Exam Pearls</h4>
+        <ul>
+          <li><strong>Sperm Pathway ("SEVEN UP"):</strong> Seminiferous tubules → Epididymis → Vas deferens → Ejaculatory duct → Urethra → Penis!</li>
+          <li><strong>Prostate Zones:</strong> Transition zone = BPH; Peripheral zone = Prostate cancer (DRE).</li>
+          <li><strong>Testicular Torsion:</strong> Acute twisting of spermatic cord — 6-hour surgical emergency!</li>
+        </ul>
+      </div>
+    `;
+  } else if (skinHandState.subMode === 'eye_3d') {
+    rightPanelTitle.textContent = '👁️ Human Eye (Ophthalmology)';
+    rightPanelBody.innerHTML = `
+      ${pinFocusHtml()}
+      <span class="badge">SPECIAL SENSES · 3D CUTAWAY</span>
+      <p class="inspect-summary">Click any 3D label to learn how light refracts through the <strong>Cornea &amp; Lens</strong> onto the <strong>Retina</strong> and travels via the <strong>Optic Nerve (CN II)</strong>!</p>
+      <div class="info-box clinical-box">
+        <h4>🏥 High-Yield Eye Exam Conditions</h4>
+        <ul>
+          <li><strong>Cataract:</strong> Opacification of the crystalline lens → painless progressive blurred vision.</li>
+          <li><strong>Glaucoma:</strong> Raised intraocular pressure damaging the Optic Nerve head (cupping).</li>
+          <li><strong>Extraocular Nerve Formula:</strong> <strong>LR6 SO4 (all others CN III)</strong> — Lateral Rectus (CN VI), Superior Oblique (CN IV)!</li>
+        </ul>
+      </div>
+    `;
+  } else if (skinHandState.subMode === 'ear_3d') {
+    rightPanelTitle.textContent = '👂 Human Ear (ENT Anatomy)';
+    rightPanelBody.innerHTML = `
+      ${pinFocusHtml()}
+      <span class="badge">OUTER · MIDDLE · INNER EAR</span>
+      <p class="inspect-summary">Trace sound waves from the <strong>Pinna → Ear Canal → Eardrum → 3 Ossicles → Cochlea → CN VIII</strong>, and inspect the <strong>Semicircular Canals</strong> for balance!</p>
+      <div class="info-box clinical-box">
+        <h4>🏥 Bedside Hearing Tests (OSCE!)</h4>
+        <ul>
+          <li><strong>Rinne Test (512 Hz):</strong> Normal = Air Conduction &gt; Bone Conduction (AC &gt; BC).</li>
+          <li><strong>Conductive Hearing Loss:</strong> Wax, perforated eardrum, otitis media, or otosclerosis (stapes fixation).</li>
+          <li><strong>Sensorineural Loss:</strong> Cochlear hair cell or CN VIII damage.</li>
+        </ul>
+      </div>
+    `;
+  } else {
+    rightPanelTitle.textContent = '👃 Nose, Sinuses & 👄 Mouth (ENT)';
+    rightPanelBody.innerHTML = `
+      ${pinFocusHtml()}
+      <span class="badge">UPPER AIRWAY &amp; ORAL CAVITY</span>
+      <p class="inspect-summary">Sagittal ENT cross-section showing <strong>Sinuses, Olfactory Bulb, Nasal Turbinates, Palate, Teeth, Tongue, Epiglottis, Trachea &amp; Esophagus</strong>!</p>
+      <div class="info-box clinical-box">
+        <h4>🏥 Hospital ENT &amp; Airway Pearls</h4>
+        <ul>
+          <li><strong>Epistaxis (Nosebleed):</strong> ~90% arise anteriorly from <strong>Kiesselbach's Plexus (Little's area)</strong> — pinch the soft nose forward!</li>
+          <li><strong>Swallowing Safety:</strong> Soft palate seals nasopharynx; <strong>Epiglottis</strong> seals larynx so food passes posteriorly into Esophagus.</li>
+          <li><strong>Tongue Motor Nerve:</strong> Hypoglossal Nerve (<strong>CN XII</strong>) — lesion causes tongue to deviate <em>toward</em> the injured side!</li>
         </ul>
       </div>
     `;
@@ -576,13 +676,20 @@ function renderBottomDock() {
   } else if (currentMode === 'skin_hand') {
     bottomDock.innerHTML = `
       <div class="chip-grid">
-        <button class="chip-btn ${skinHandState.subMode === 'skin_histology' ? 'active' : ''}" data-sh="skin_histology">🔬 Skin Histology</button>
-        <button class="chip-btn ${skinHandState.subMode === 'hand_wrist' ? 'active' : ''}" data-sh="hand_wrist">✋ Surgical Hand</button>
-        <button class="chip-btn ${skinHandState.subMode === 'leg_knee' ? 'active' : ''}" data-sh="leg_knee">🦵 Surgical Leg &amp; Knee</button>
+        <button class="chip-btn ${skinHandState.subMode === 'female_repro' ? 'active' : ''}" data-sh="female_repro">♀ Female Repro</button>
+        <button class="chip-btn ${skinHandState.subMode === 'male_repro' ? 'active' : ''}" data-sh="male_repro">♂ Male Repro</button>
+        <button class="chip-btn ${skinHandState.subMode === 'eye_3d' ? 'active' : ''}" data-sh="eye_3d">👁️ Eye</button>
+        <button class="chip-btn ${skinHandState.subMode === 'ear_3d' ? 'active' : ''}" data-sh="ear_3d">👂 Ear</button>
+        <button class="chip-btn ${skinHandState.subMode === 'nose_mouth_3d' ? 'active' : ''}" data-sh="nose_mouth_3d">👃 Nose &amp; Mouth</button>
+        <button class="chip-btn ${skinHandState.subMode === 'skin_histology' ? 'active' : ''}" data-sh="skin_histology">🔬 Skin</button>
+        <button class="chip-btn ${skinHandState.subMode === 'hand_wrist' ? 'active' : ''}" data-sh="hand_wrist">✋ Hand</button>
+        <button class="chip-btn ${skinHandState.subMode === 'leg_knee' ? 'active' : ''}" data-sh="leg_knee">🦵 Leg &amp; Foot</button>
       </div>
       ${
         skinHandState.subMode === 'hand_wrist'
           ? `<button class="btn btn-primary" style="flex:0 0 auto;padding:5px 11px;" id="carpalRelBtn">${skinHandState.carpalReleased ? '↩ Restore Ligament' : '🔪 Release Carpal Ligament'}</button>`
+          : skinHandState.subMode === 'male_repro'
+          ? `<button class="btn btn-primary" style="flex:0 0 auto;padding:5px 11px;" id="maleCircBtn">${skinHandState.maleCircumcised ? '↩ Show Before Circumcision' : '✨ Show After Circumcision'}</button>`
           : ''
       }
     `;
@@ -590,7 +697,7 @@ function renderBottomDock() {
       b.addEventListener('click', () => {
         skinHandState.subMode = b.dataset.sh;
         activePinCard = null;
-        engine.skinHandMod.setParams({ subMode: skinHandState.subMode });
+        engine.skinHandMod.setParams({ subMode: skinHandState.subMode, maleCircumcised: skinHandState.maleCircumcised });
         renderSkinHandGuide();
         renderBottomDock();
       });
@@ -600,6 +707,15 @@ function renderBottomDock() {
       relBtn.addEventListener('click', () => {
         skinHandState.carpalReleased = !skinHandState.carpalReleased;
         engine.skinHandMod.setParams({ carpalReleased: skinHandState.carpalReleased });
+        renderBottomDock();
+      });
+    }
+    const circBtn = document.getElementById('maleCircBtn');
+    if (circBtn) {
+      circBtn.addEventListener('click', () => {
+        skinHandState.maleCircumcised = !skinHandState.maleCircumcised;
+        engine.skinHandMod.setParams({ maleCircumcised: skinHandState.maleCircumcised });
+        renderSkinHandGuide();
         renderBottomDock();
       });
     }
@@ -787,7 +903,10 @@ function switchMode(newMode) {
 
   if (newMode === 'atlas') renderAtlasInspector(engine.selectedOrganId, engine.selectedSubmeshName);
   else if (newMode === 'surgical') renderSurgicalCircumcisionGuide();
-  else if (newMode === 'skin_hand') renderSkinHandGuide();
+  else if (newMode === 'skin_hand') {
+    engine.skinHandMod.setParams({ subMode: skinHandState.subMode, maleCircumcised: skinHandState.maleCircumcised });
+    renderSkinHandGuide();
+  }
   else if (newMode === 'blood') renderBloodGuide();
   else if (newMode === 'physio') renderPhysioGuide();
   else if (newMode === 'quiz') {

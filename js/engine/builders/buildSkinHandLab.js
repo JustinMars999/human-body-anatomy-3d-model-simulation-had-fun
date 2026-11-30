@@ -14,8 +14,9 @@ export function buildSkinHandLab(onLabelSelect = null) {
   root.name = 'SkinHandLabRoot';
 
   const state = {
-    subMode: 'skin_histology', // 'skin_histology' | 'hand_wrist' | 'leg_knee'
+    subMode: 'skin_histology', // 'skin_histology' | 'hand_wrist' | 'leg_knee' | 'female_repro' | 'male_repro' | 'eye_3d' | 'ear_3d' | 'nose_mouth_3d'
     carpalReleased: false,
+    maleCircumcised: false,
   };
 
   const addPin = (parent, text, pos, color, fn) => {
@@ -337,14 +338,407 @@ export function buildSkinHandLab(onLabelSelect = null) {
   addPin(legGroup, 'Ankle Malleoli & Calcaneus Heel', [-0.26, -1.32, 0.02], '#94a3b8', 'Medial (Tibia) & Lateral (Fibula) malleoli grip the Talus like a mortise joint; Calcaneus forms the heel lever.');
   addPin(legGroup, 'Dorsalis Pedis Artery & 5 Toes', [0.22, -1.4, 0.36], '#e11d48', 'Dorsalis Pedis pulse is palpated on top of the foot lateral to the big toe tendon — essential vascular check after leg/knee trauma!');
 
+  // =========================================================================
+  // SUB-MODE 4: FEMALE REPRODUCTIVE SYSTEM 3D (Matching Reference Image 9!)
+  // =========================================================================
+  const femaleReproGroup = new THREE.Group();
+  femaleReproGroup.visible = false;
+  root.add(femaleReproGroup);
+
+  const uterusMat = new THREE.MeshStandardMaterial({ color: 0xe07a72, roughness: 0.42, side: THREE.DoubleSide });
+  const endoMat = new THREE.MeshStandardMaterial({ color: 0xb91c1c, roughness: 0.48, side: THREE.DoubleSide });
+  const ovaryMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.38 });
+  const tubeMat = new THREE.MeshStandardMaterial({ color: 0xe88b82, roughness: 0.4 });
+
+  // Pear-shaped Uterus (Myometrium outer wall + Anterior Cutaway revealing Endometrium cavity!)
+  const uterusOuter = new THREE.Mesh(
+    new THREE.SphereGeometry(0.46, 28, 22, 0, Math.PI * 1.45),
+    uterusMat
+  );
+  uterusOuter.scale.set(1.05, 1.28, 0.78);
+  uterusOuter.rotation.y = Math.PI * 0.78;
+  uterusOuter.position.set(0, 0.45, 0);
+
+  // Inner Endometrium lining (rich vascular cavity visible through cutaway!)
+  const endoCavity = new THREE.Mesh(new THREE.ConeGeometry(0.28, 0.72, 18), endoMat);
+  endoCavity.rotation.x = Math.PI;
+  endoCavity.scale.set(1.0, 1.0, 0.45);
+  endoCavity.position.set(0, 0.42, 0.05);
+
+  // Cervix (lower narrow neck opening into Vaginal canal)
+  const cervix = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.16, 0.28, 20), uterusMat);
+  cervix.position.set(0, -0.18, 0);
+
+  // Vagina (muscular canal below cervix)
+  const vagina = new THREE.Mesh(new THREE.CylinderGeometry(0.19, 0.21, 0.72, 22, 1, false, 0, Math.PI * 1.5), uterusMat);
+  vagina.rotation.y = Math.PI * 0.75;
+  vagina.position.set(0, -0.68, 0);
+
+  femaleReproGroup.add(uterusOuter, endoCavity, cervix, vagina);
+
+  // Left & Right Fallopian Tubes + Fimbriae + Ovaries + Ovarian Ligaments!
+  [-1, 1].forEach((side) => {
+    const fCurve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(side * 0.36, 0.72, 0),
+      new THREE.Vector3(side * 0.82, 0.88, 0.02),
+      new THREE.Vector3(side * 1.24, 0.74, 0.02),
+      new THREE.Vector3(side * 1.38, 0.42, 0.02),
+    ]);
+    const tube = new THREE.Mesh(new THREE.TubeGeometry(fCurve, 28, 0.068, 12, false), tubeMat);
+
+    // Finger-like Fimbriae sweeping over the ovary
+    for (let f = -2; f <= 2; f++) {
+      const fim = new THREE.Mesh(new THREE.ConeGeometry(0.028, 0.2, 8), tubeMat);
+      fim.position.set(side * 1.36 + f * 0.028, 0.30, f * 0.025);
+      fim.rotation.z = Math.PI + side * (0.25 + f * 0.12);
+      femaleReproGroup.add(fim);
+    }
+
+    // Ovary (almond-shaped golden gonad)
+    const ovary = new THREE.Mesh(new THREE.SphereGeometry(0.18, 20, 16), ovaryMat);
+    ovary.scale.set(1.25, 0.85, 0.78);
+    ovary.position.set(side * 0.96, 0.34, 0.04);
+
+    // Ovarian ligament anchoring ovary to uterus
+    const ovLig = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.52, 8), tendonMat);
+    ovLig.rotation.z = Math.PI / 2;
+    ovLig.position.set(side * 0.62, 0.42, 0.02);
+
+    femaleReproGroup.add(tube, ovary, ovLig);
+  });
+
+  addPin(femaleReproGroup, 'Uterus (Fundus & Myometrium)', [0, 1.06, 0.12], '#dc2626', 'Hollow thick-walled smooth muscle organ that nourishes and houses a developing fetus during pregnancy.');
+  addPin(femaleReproGroup, 'Endometrium (Inner Lining)', [0.15, 0.48, 0.28], '#b91c1c', 'Vascular inner mucosal lining where a fertilized embryo implants; sheds cyclically during menstruation.');
+  addPin(femaleReproGroup, 'Fallopian Tubes (Ampulla)', [-0.95, 0.96, 0.1], '#ec4899', 'Transports the ovulated egg from ovary to uterus — the Ampulla is the normal site of fertilization (and ectopic pregnancy!).');
+  addPin(femaleReproGroup, 'Fimbriae', [1.45, 0.28, 0.1], '#ec4899', 'Finger-like ciliated projections at the tube end that sweep the released egg from the ovary into the fallopian tube.');
+  addPin(femaleReproGroup, 'Ovaries (Left & Right)', [-1.02, 0.12, 0.16], '#eab308', 'Paired female gonads producing ova (eggs) and key hormones: Estrogen & Progesterone.');
+  addPin(femaleReproGroup, 'Cervix', [0.36, -0.18, 0.12], '#e11d48', 'Narrow fibrous neck between uterus & vagina; dilates up to 10 cm during labor (site of Pap smear screening).');
+  addPin(femaleReproGroup, 'Vagina', [0.36, -0.72, 0.12], '#9333ea', 'Elastic fibromuscular birth canal & passage for menstrual flow.');
+
+  // =========================================================================
+  // SUB-MODE 5: MALE REPRODUCTIVE SYSTEM 3D (Matching Reference Image 9!)
+  // =========================================================================
+  const maleReproGroup = new THREE.Group();
+  maleReproGroup.visible = false;
+  root.add(maleReproGroup);
+
+  const bladMat = new THREE.MeshStandardMaterial({ color: 0xfde047, roughness: 0.42 });
+  const prostMat = new THREE.MeshStandardMaterial({ color: 0xd96b66, roughness: 0.4 });
+  const testisMat = new THREE.MeshStandardMaterial({ color: 0xf0b59c, roughness: 0.44 });
+
+  // Urinary Bladder (top)
+  const mBlad = new THREE.Mesh(new THREE.SphereGeometry(0.42, 24, 18), bladMat);
+  mBlad.scale.set(1.15, 0.82, 0.9);
+  mBlad.position.set(0, 0.82, 0);
+
+  // Prostate Gland (walnut directly beneath bladder neck)
+  const mProst = new THREE.Mesh(new THREE.SphereGeometry(0.24, 22, 18), prostMat);
+  mProst.scale.set(1.1, 0.92, 0.95);
+  mProst.position.set(0, 0.34, 0.02);
+
+  // Paired Seminal Vesicles (posterior-lateral to bladder)
+  [-1, 1].forEach((side) => {
+    const sv = new THREE.Mesh(new THREE.CapsuleGeometry(0.1, 0.28, 8, 12), prostMat);
+    sv.position.set(side * 0.34, 0.58, -0.12);
+    sv.rotation.z = side * -0.58;
+    maleReproGroup.add(sv);
+  });
+
+  // Penile Shaft, Glans, Urethral Canal + Toggleable Prepuce (Before vs. After Circumcision!)
+  const mShaft = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.17, 0.92, 22, 1, false, 0, Math.PI * 1.45), testisMat);
+  mShaft.rotation.y = Math.PI * 0.78;
+  mShaft.position.set(0, -0.38, 0.08);
+
+  const mGlans = new THREE.Mesh(new THREE.SphereGeometry(0.19, 22, 16), new THREE.MeshStandardMaterial({ color: 0xd98a92, roughness: 0.42 }));
+  mGlans.scale.set(0.95, 1.15, 0.95);
+  mGlans.position.set(0, -0.94, 0.08);
+
+  const mPrepuce = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.205, 0.185, 0.42, 22, 1, true, 0, Math.PI * 1.45),
+    new THREE.MeshPhysicalMaterial({ color: 0xecb89a, roughness: 0.48, transparent: true, opacity: 0.92, side: THREE.DoubleSide })
+  );
+  mPrepuce.rotation.y = Math.PI * 0.78;
+  mPrepuce.position.set(0, -0.94, 0.08);
+
+  const mUrethra = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.036, 1.62, 12), new THREE.MeshStandardMaterial({ color: 0x38bdf8 }));
+  mUrethra.position.set(0, -0.25, 0.12);
+
+  maleReproGroup.add(mBlad, mProst, mShaft, mGlans, mPrepuce, mUrethra);
+
+  // Paired Testes + Epididymis + Looping Vas Deferens!
+  [-1, 1].forEach((side) => {
+    const testis = new THREE.Mesh(new THREE.SphereGeometry(0.19, 20, 16), testisMat);
+    testis.scale.set(0.85, 1.18, 0.85);
+    testis.position.set(side * 0.56, -0.82, 0);
+
+    const epi = new THREE.Mesh(
+      new THREE.TubeGeometry(
+        new THREE.CatmullRomCurve3([
+          new THREE.Vector3(side * 0.56, -0.60, -0.02),
+          new THREE.Vector3(side * 0.72, -0.78, -0.04),
+          new THREE.Vector3(side * 0.64, -1.0, -0.02),
+        ]),
+        16,
+        0.052,
+        10,
+        false
+      ),
+      prostMat
+    );
+
+    const vas = new THREE.Mesh(
+      new THREE.TubeGeometry(
+        new THREE.CatmullRomCurve3([
+          new THREE.Vector3(side * 0.64, -1.0, -0.02),
+          new THREE.Vector3(side * 0.86, -0.35, -0.04),
+          new THREE.Vector3(side * 0.78, 0.65, -0.06),
+          new THREE.Vector3(side * 0.35, 0.62, -0.1),
+          new THREE.Vector3(side * 0.08, 0.36, -0.02),
+        ]),
+        28,
+        0.028,
+        8,
+        false
+      ),
+      artMat
+    );
+    maleReproGroup.add(testis, epi, vas);
+  });
+
+  addPin(maleReproGroup, 'Urinary Bladder', [0, 1.24, 0.12], '#eab308', 'Stores urine above the prostate gland; empties through the prostatic & penile urethra.');
+  addPin(maleReproGroup, 'Seminal Vesicles', [-0.52, 0.72, 0.0], '#dc2626', 'Secrete ~60–70% of alkaline fructose-rich seminal fluid nourishing sperm.');
+  addPin(maleReproGroup, 'Prostate Gland', [0.38, 0.34, 0.14], '#e11d48', 'Encircles the prostatic urethra; secretes milky enzymatic fluid (PSA). Enlarges in BPH.');
+  addPin(maleReproGroup, 'Vas Deferens (Ductus Deferens)', [-0.94, 0.1, 0.04], '#dc2626', 'Thick muscular duct transporting sperm from epididymis up through the inguinal canal to the ejaculatory duct (cut in vasectomy).');
+  addPin(maleReproGroup, 'Urethra', [0.34, -0.42, 0.18], '#0284c7', 'Shared duct carrying urine from the bladder and semen during ejaculation.');
+  addPin(maleReproGroup, 'Testicle (Testis)', [-0.62, -1.12, 0.12], '#d97706', 'Paired male gonads producing sperm (seminiferous tubules) & Testosterone (Leydig cells).');
+  addPin(maleReproGroup, 'Epididymis', [0.84, -0.82, 0.08], '#dc2626', 'Coiled storage tube behind each testis where sperm mature and gain motility.');
+
+  // =========================================================================
+  // SUB-MODE 6: HUMAN EYE 3D CUTAWAY (Ophthalmology / Special Senses!)
+  // =========================================================================
+  const eyeGroup = new THREE.Group();
+  eyeGroup.visible = false;
+  root.add(eyeGroup);
+
+  const scleraMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.35, side: THREE.DoubleSide });
+  const retinaMat = new THREE.MeshStandardMaterial({ color: 0xf97316, roughness: 0.45, side: THREE.DoubleSide });
+  const corneaMat = new THREE.MeshPhysicalMaterial({ color: 0xbae6fd, roughness: 0.08, transparent: true, opacity: 0.45 });
+  const irisMat = new THREE.MeshStandardMaterial({ color: 0x0284c7, roughness: 0.35 });
+  const lensMat = new THREE.MeshPhysicalMaterial({ color: 0xe0f2fe, roughness: 0.1, transparent: true, opacity: 0.72 });
+
+  // Cutaway Sclera & Inner Retina Hemisphere
+  const sclera = new THREE.Mesh(new THREE.SphereGeometry(0.78, 32, 24, 0, Math.PI * 1.45), scleraMat);
+  sclera.rotation.y = Math.PI * 0.25;
+  const retina = new THREE.Mesh(new THREE.SphereGeometry(0.71, 28, 20, 0, Math.PI * 1.45), retinaMat);
+  retina.rotation.y = Math.PI * 0.25;
+
+  // Transparent Cornea Dome (+X front of eye)
+  const cornea = new THREE.Mesh(new THREE.SphereGeometry(0.46, 24, 18, 0, Math.PI * 2, 0, Math.PI * 0.5), corneaMat);
+  cornea.rotation.z = -Math.PI / 2;
+  cornea.position.set(0.56, 0, 0);
+
+  // Colored Iris Ring & Black Pupil
+  const iris = new THREE.Mesh(new THREE.TorusGeometry(0.24, 0.11, 12, 28), irisMat);
+  iris.rotation.y = Math.PI / 2;
+  iris.position.set(0.62, 0, 0);
+  const pupil = new THREE.Mesh(new THREE.CircleGeometry(0.14, 20), new THREE.MeshBasicMaterial({ color: 0x020617 }));
+  pupil.rotation.y = Math.PI / 2;
+  pupil.position.set(0.64, 0, 0);
+
+  // Biconvex Crystalline Lens
+  const lens = new THREE.Mesh(new THREE.SphereGeometry(0.24, 22, 16), lensMat);
+  lens.scale.set(0.52, 1.0, 1.0);
+  lens.position.set(0.44, 0, 0);
+
+  // Optic Nerve (CN II) exiting posteriorly (-X) + Retinal Vessels!
+  const opticNerve = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.14, 0.72, 16), nerveMat);
+  opticNerve.rotation.z = Math.PI / 2;
+  opticNerve.position.set(-1.05, -0.08, 0);
+
+  // Extraocular Rectus Muscles (Superior & Inferior)
+  const supRect = new THREE.Mesh(new THREE.BoxGeometry(0.85, 0.08, 0.22), muscleMat);
+  supRect.position.set(-0.22, 0.82, 0);
+  supRect.rotation.z = -0.15;
+  const infRect = new THREE.Mesh(new THREE.BoxGeometry(0.85, 0.08, 0.22), muscleMat);
+  infRect.position.set(-0.22, -0.82, 0);
+  infRect.rotation.z = 0.15;
+
+  eyeGroup.add(sclera, retina, cornea, iris, pupil, lens, opticNerve, supRect, infRect);
+
+  addPin(eyeGroup, 'Cornea (Refraction Window)', [0.95, 0.28, 0.1], '#0284c7', 'Clear avascular front dome providing ~70% of the eye\'s focusing power; tested by the Corneal Blink Reflex (CN V1 → CN VII).');
+  addPin(eyeGroup, 'Iris & Pupil', [0.76, -0.32, 0.18], '#2563eb', 'Smooth muscle ring regulating light entry: Parasympathetic (CN III) constricts pupil; Sympathetic dilates pupil.');
+  addPin(eyeGroup, 'Crystalline Lens', [0.46, 0.42, 0.18], '#38bdf8', 'Flexible transparent lens changing shape for near/far focus (accommodation). Clouding of this lens = Cataract!');
+  addPin(eyeGroup, 'Sclera & Extraocular Muscles', [-0.2, 0.96, 0.05], '#dc2626', 'Tough white fibrous coat; 6 extraocular muscles (CN III, IV, VI) move the eyeball in all directions.');
+  addPin(eyeGroup, 'Retina & Macula (Photoreceptors)', [-0.35, 0.25, 0.55], '#f97316', 'Contains Rods (night vision) & Cones (color/sharp central vision in Fovea) converting light into neural signals.');
+  addPin(eyeGroup, 'Optic Nerve (CN II)', [-1.18, -0.14, 0.12], '#eab308', 'Carries visual impulses to the occipital cortex; optic disc swelling (papilledema) signals raised intracranial pressure!');
+
+  // =========================================================================
+  // SUB-MODE 7: HUMAN EAR 3D CROSS-SECTION (Outer, Middle & Inner Ear!)
+  // =========================================================================
+  const earGroup = new THREE.Group();
+  earGroup.visible = false;
+  root.add(earGroup);
+
+  const skinEarMat = new THREE.MeshStandardMaterial({ color: 0xf0c2a8, roughness: 0.48, side: THREE.DoubleSide });
+  const drumMat = new THREE.MeshPhysicalMaterial({ color: 0xe2e8f0, roughness: 0.25, transparent: true, opacity: 0.78, side: THREE.DoubleSide });
+  const cochleaMat = new THREE.MeshStandardMaterial({ color: 0xec4899, roughness: 0.35 });
+
+  // Outer Ear: Pinna (Auricle) + External Auditory Canal
+  const pinna = new THREE.Mesh(new THREE.TorusGeometry(0.46, 0.11, 14, 28, Math.PI * 1.4), skinEarMat);
+  pinna.position.set(-1.35, 0.08, 0);
+  pinna.rotation.z = Math.PI * 0.32;
+  const canal = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.13, 0.92, 18, 1, true), skinEarMat);
+  canal.rotation.z = Math.PI / 2;
+  canal.position.set(-0.78, 0, 0);
+
+  // Tympanic Membrane (Eardrum)
+  const eardrum = new THREE.Mesh(new THREE.CircleGeometry(0.19, 24), drumMat);
+  eardrum.rotation.y = Math.PI / 2;
+  eardrum.rotation.z = 0.22;
+  eardrum.position.set(-0.3, 0, 0);
+
+  // 3 Auditory Ossicles (Malleus, Incus, Stapes — smallest bones in the body!)
+  const malleus = new THREE.Mesh(new THREE.CapsuleGeometry(0.032, 0.18, 6, 8), boneMat);
+  malleus.position.set(-0.22, 0.06, 0);
+  malleus.rotation.z = -0.3;
+  const incus = new THREE.Mesh(new THREE.SphereGeometry(0.068, 12, 10), boneMat);
+  incus.position.set(-0.08, 0.12, 0);
+  const stapes = new THREE.Mesh(new THREE.TorusGeometry(0.055, 0.018, 8, 14), boneMat);
+  stapes.position.set(0.08, 0.08, 0);
+
+  // Eustachian Tube draining downward to Nasopharynx
+  const eustachian = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.075, 0.82, 12), skinEarMat);
+  eustachian.position.set(0.05, -0.45, 0);
+  eustachian.rotation.z = 0.55;
+
+  // Inner Ear: 3 Orthogonal Semicircular Canals (Balance!) + Spiral Cochlea (Hearing!)
+  const sc1 = new THREE.Mesh(new THREE.TorusGeometry(0.22, 0.034, 10, 24), cochleaMat);
+  sc1.position.set(0.32, 0.34, 0);
+  const sc2 = new THREE.Mesh(new THREE.TorusGeometry(0.2, 0.034, 10, 24), cochleaMat);
+  sc2.rotation.y = Math.PI / 2;
+  sc2.position.set(0.32, 0.32, 0);
+  const sc3 = new THREE.Mesh(new THREE.TorusGeometry(0.19, 0.034, 10, 24), cochleaMat);
+  sc3.rotation.x = Math.PI / 2;
+  sc3.position.set(0.32, 0.16, 0.05);
+
+  // Snail-shell Spiral Cochlea
+  const cochPts = [];
+  for (let i = 0; i <= 40; i++) {
+    const t = i / 40;
+    const ang = t * Math.PI * 4.5;
+    const rad = 0.28 * (1 - t * 0.72);
+    cochPts.push(new THREE.Vector3(0.68 + Math.cos(ang) * rad, -0.05 + Math.sin(ang) * rad, t * 0.22));
+  }
+  const cochlea = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(cochPts), 48, 0.052, 10, false), cochleaMat);
+
+  // Vestibulocochlear Nerve (CN VIII)
+  const cn8 = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.075, 0.56, 12), nerveMat);
+  cn8.rotation.z = Math.PI / 2;
+  cn8.position.set(1.18, 0.06, 0.05);
+
+  earGroup.add(pinna, canal, eardrum, malleus, incus, stapes, eustachian, sc1, sc2, sc3, cochlea, cn8);
+
+  addPin(earGroup, 'Pinna & Auditory Canal', [-1.25, 0.62, 0.1], '#d97706', 'Funnel-shaped elastic cartilage collecting sound waves into the external ear canal (lined with cerumen/wax glands).');
+  addPin(earGroup, 'Tympanic Membrane (Eardrum)', [-0.36, -0.35, 0.15], '#0284c7', 'Thin translucent pearly-gray membrane vibrating with sound waves; examined with an otoscope for Otitis Media.');
+  addPin(earGroup, 'Ossicles (Malleus · Incus · Stapes)', [-0.1, 0.42, 0.12], '#94a3b8', 'Smallest bones in the human body — amplify eardrum vibrations ~20× onto the oval window of the inner ear!');
+  addPin(earGroup, 'Semicircular Canals (Balance)', [0.35, 0.68, 0.1], '#ec4899', '3 fluid-filled loops in X/Y/Z axes detecting rotational head movement & balance (dysfunction causes Vertigo).');
+  addPin(earGroup, 'Cochlea (Organ of Corti)', [0.76, -0.45, 0.15], '#db2777', 'Snail-shaped fluid spiral with sensory hair cells converting mechanical vibration into electrical hearing signals.');
+  addPin(earGroup, 'Eustachian Tube', [0.1, -0.82, 0.1], '#64748b', 'Connects middle ear to nasopharynx to equalize air pressure (shorter & more horizontal in kids → more ear infections!).');
+  addPin(earGroup, 'Vestibulocochlear Nerve (CN VIII)', [1.26, 0.28, 0.1], '#eab308', 'Carries both hearing (cochlear) and balance (vestibular) impulses to the brainstem.');
+
+  // =========================================================================
+  // SUB-MODE 8: NOSE, SINUSES & MOUTH / AIRWAY (ENT Sagittal Cutaway!)
+  // =========================================================================
+  const entGroup = new THREE.Group();
+  entGroup.visible = false;
+  root.add(entGroup);
+
+  const mucosaMat = new THREE.MeshStandardMaterial({ color: 0xe87d82, roughness: 0.45, side: THREE.DoubleSide });
+  const tongueMat = new THREE.MeshStandardMaterial({ color: 0xd9535f, roughness: 0.42 });
+  const toothMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.2 });
+
+  // Outer Facial Nose & Jaw Profile (Translucent sagittal frame)
+  const noseBridge = new THREE.Mesh(new THREE.ConeGeometry(0.28, 0.68, 12), skinEarMat);
+  noseBridge.position.set(0.88, 0.48, 0);
+  noseBridge.rotation.z = -0.52;
+
+  // Nasal Cavity + 3 Nasal Conchae (Turbinates warming/humidifying air!)
+  const nasalCav = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.56, 0.42), new THREE.MeshPhysicalMaterial({ color: 0xfda4af, transparent: true, opacity: 0.35, side: THREE.DoubleSide }));
+  nasalCav.position.set(0.34, 0.46, 0);
+  [0.62, 0.46, 0.3].forEach((y, i) => {
+    const turb = new THREE.Mesh(new THREE.CapsuleGeometry(0.048, 0.48 - i * 0.04, 6, 10), mucosaMat);
+    turb.rotation.z = Math.PI / 2;
+    turb.position.set(0.32, y, 0.04);
+    entGroup.add(turb);
+  });
+
+  // Frontal & Sphenoid Paranasal Sinuses (Air cavities reducing skull weight!)
+  const frontSinus = new THREE.Mesh(new THREE.SphereGeometry(0.14, 14, 12), new THREE.MeshStandardMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.55 }));
+  frontSinus.position.set(0.62, 0.92, 0);
+  const sphenSinus = new THREE.Mesh(new THREE.SphereGeometry(0.16, 14, 12), new THREE.MeshStandardMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.55 }));
+  sphenSinus.position.set(-0.24, 0.68, 0);
+
+  // Olfactory Bulb (CN I — Smell!) resting right above cribriform plate!
+  const olfBulb = new THREE.Mesh(new THREE.CapsuleGeometry(0.05, 0.36, 6, 10), nerveMat);
+  olfBulb.rotation.z = Math.PI / 2;
+  olfBulb.position.set(0.26, 0.82, 0);
+
+  // Hard & Soft Palate + Uvula separating Nose from Mouth!
+  const palate = new THREE.Mesh(new THREE.BoxGeometry(0.88, 0.075, 0.42), boneMat);
+  palate.position.set(0.32, 0.14, 0);
+  const uvula = new THREE.Mesh(new THREE.CapsuleGeometry(0.045, 0.14, 6, 8), mucosaMat);
+  uvula.position.set(-0.15, 0.02, 0);
+  uvula.rotation.z = -0.35;
+
+  // Muscular Tongue + Upper & Lower Teeth!
+  const tongue = new THREE.Mesh(new THREE.SphereGeometry(0.34, 22, 16), tongueMat);
+  tongue.scale.set(1.38, 0.65, 0.78);
+  tongue.position.set(0.32, -0.18, 0);
+  for (let z = -0.12; z <= 0.12; z += 0.08) {
+    const upT = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.11, 0.06), toothMat);
+    upT.position.set(0.82, 0.06, z);
+    const loT = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.11, 0.06), toothMat);
+    loT.position.set(0.8, -0.24, z);
+    entGroup.add(upT, loT);
+  }
+
+  // Pharynx -> splits into Anterior Trachea (guarded by Epiglottis!) & Posterior Esophagus!
+  const epiglottis = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.28, 0.2), new THREE.MeshStandardMaterial({ color: 0xfde047 }));
+  epiglottis.position.set(-0.12, -0.45, 0);
+  epiglottis.rotation.z = 0.42;
+
+  const entTrachea = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.14, 0.78, 16), new THREE.MeshStandardMaterial({ color: 0xbae6fd }));
+  entTrachea.position.set(-0.08, -0.92, 0);
+  const entEsoph = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.92, 14), mucosaMat);
+  entEsoph.position.set(-0.38, -0.85, 0);
+
+  entGroup.add(noseBridge, nasalCav, frontSinus, sphenSinus, olfBulb, palate, uvula, tongue, epiglottis, entTrachea, entEsoph);
+
+  addPin(entGroup, 'Frontal & Sphenoid Sinuses', [0.65, 1.05, 0.1], '#0284c7', 'Air-filled paranasal cavities lightening the skull & resonating voice; mucosal blockage causes Sinusitis.');
+  addPin(entGroup, 'Olfactory Bulb (CN I — Smell)', [0.12, 0.96, 0.1], '#eab308', 'Receives smell receptors passing through the cribriform plate of the ethmoid bone.');
+  addPin(entGroup, 'Nasal Turbinates (Conchae)', [0.92, 0.56, 0.14], '#ec4899', '3 curved shelves that warm, humidify & filter inhaled air. Anterior septum (Kiesselbach\'s plexus) = #1 nosebleed site!');
+  addPin(entGroup, 'Hard & Soft Palate + Uvula', [-0.22, 0.22, 0.14], '#94a3b8', 'Separates nasal & oral cavities; soft palate lifts during swallowing to prevent food entering the nose.');
+  addPin(entGroup, 'Oral Cavity, Teeth & Tongue', [0.94, -0.14, 0.15], '#dc2626', 'Mechanical chewing, salivary amylase starch digestion, taste (CN VII & IX), and tongue motor control (CN XII).');
+  addPin(entGroup, 'Epiglottis (Airway Valve)', [-0.04, -0.42, 0.16], '#f59e0b', 'Elastic cartilage flap folding over the larynx during swallowing so food goes down the Esophagus — NOT the Trachea!');
+  addPin(entGroup, 'Trachea (Front) vs. Esophagus (Back)', [-0.38, -0.98, 0.16], '#0284c7', 'Key intubation landmark: Trachea lies ANTERIOR (windpipe); Esophagus lies POSTERIOR (food pipe).');
+
   const setParams = (params) => {
     if (params.subMode) {
       state.subMode = params.subMode;
       skinGroup.visible = state.subMode === 'skin_histology';
       handGroup.visible = state.subMode === 'hand_wrist';
       legGroup.visible = state.subMode === 'leg_knee';
+      femaleReproGroup.visible = state.subMode === 'female_repro';
+      maleReproGroup.visible = state.subMode === 'male_repro';
+      eyeGroup.visible = state.subMode === 'eye_3d';
+      earGroup.visible = state.subMode === 'ear_3d';
+      entGroup.visible = state.subMode === 'nose_mouth_3d';
     }
     if (typeof params.carpalReleased === 'boolean') state.carpalReleased = params.carpalReleased;
+    if (typeof params.maleCircumcised === 'boolean') {
+      state.maleCircumcised = params.maleCircumcised;
+      mPrepuce.visible = !state.maleCircumcised;
+    }
   };
 
   const update = (time, dt) => {

@@ -748,35 +748,56 @@ body.dark-mode .quiz-feedback.hint {
   font-weight: 700;
 }
 
-/* === 3D FLOATING ANATOMICAL CALLOUT PIN LABELS === */
+/* === 3D FLOATING ANATOMICAL CALLOUT PIN LABELS (COMPACT + AUTO-SPACED) === */
 .pin-label {
   pointer-events: auto;
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  padding: 3px 8px;
+  padding: 2px 7px;
   border-radius: 999px;
-  border: 1px solid rgba(15, 23, 42, 0.22);
-  background: rgba(255, 255, 255, 0.92);
+  border: 1px solid rgba(15, 23, 42, 0.18);
+  background: rgba(255, 255, 255, 0.86);
   color: #0f172a;
   font-family: var(--font-sans);
-  font-size: 11px;
+  font-size: 10.2px;
   font-weight: 700;
   white-space: nowrap;
   cursor: pointer;
-  box-shadow: 0 4px 14px rgba(15, 23, 42, 0.22);
-  transition: transform 0.15s ease, background 0.15s ease;
+  backdrop-filter: blur(6px);
+  box-shadow: 0 3px 10px rgba(15, 23, 42, 0.18);
+  transition: transform 0.15s ease, opacity 0.15s ease;
 }
 
 body.dark-mode .pin-label {
-  background: rgba(11, 18, 32, 0.9);
+  background: rgba(11, 18, 32, 0.82);
   color: #f8fafc;
-  border-color: rgba(56, 189, 248, 0.45);
+  border-color: rgba(56, 189, 248, 0.4);
 }
 
 .pin-label:hover {
   transform: scale(1.08);
   border-color: #0284c7;
+  z-index: 40;
+}
+
+/* Dots-Only Minimal Pin Mode (hover any dot to reveal full label!) */
+body.labels-dots .pin-label {
+  padding: 4px;
+  gap: 0;
+}
+
+body.labels-dots .pin-label .pin-text {
+  display: none;
+}
+
+body.labels-dots .pin-label:hover {
+  padding: 3px 8px;
+  gap: 5px;
+}
+
+body.labels-dots .pin-label:hover .pin-text {
+  display: inline;
 }
 
 .pin-sub {
