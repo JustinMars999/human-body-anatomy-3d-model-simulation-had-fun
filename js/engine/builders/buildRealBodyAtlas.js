@@ -2,11 +2,8 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
 import { NIH_ORGANS, NIH_ORGAN_LIST, NIH_SYSTEMS } from '../../data/nihCatalog.js';
+import { makePinLabel } from '../labels.js';
 
-/**
- * Formats NIH Visible Human raw mesh names (e.g. "VH_M_left_coronary_artery")
- * into crisp clinical names ("Left Coronary Artery").
- */
 export function formatNihSubmeshName(raw) {
   if (!raw) return null;
   const cleaned = raw
@@ -19,13 +16,8 @@ export function formatNihSubmeshName(raw) {
 }
 
 /**
- * Real Medical-Grade 3D Full-Body Atlas powered by NIH Human Reference Atlas GLBs
- * Features:
- * - Streams real Visible Human Project & Allen Brain Atlas .glb files from cdn.humanatlas.io
- * - Exact millimeter CCF coordinate registration
- * - Male / Female switching
- * - Real hardware 3D Slicing Planes (Axial, Sagittal, Coronal) with glowing surgical glass plane
- * - Peel/Hide, Isolate, Explode, and X-Ray translucency
+ * Real Medical-Grade NIH Visible Human 3D Atlas (Male & Female exact millimeter alignment!)
+ * Includes live clickable 3D Pin Labels on every organ + sub-structure pins when focused!
  */
 export function buildRealBodyAtlas(callbacks = {}) {
   const root = new THREE.Group();
@@ -36,14 +28,12 @@ export function buildRealBodyAtlas(callbacks = {}) {
   draco.setDecoderPath('https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/libs/draco/');
   loader.setDRACOLoader(draco);
 
-  // Hardware 3D Surgical Clipping Planes (Axial Y, Sagittal X, Coronal Z)
   const clipPlanes = {
-    axial: new THREE.Plane(new THREE.Vector3(0, -1, 0), 2.0), // cuts top-down
-    sagittal: new THREE.Plane(new THREE.Vector3(-1, 0, 0), 2.0), // cuts left-right
-    coronal: new THREE.Plane(new THREE.Vector3(0, 0, -1), 2.0), // cuts front-back
+    axial: new THREE.Plane(new THREE.Vector3(0, -1, 0), 2.0),
+    sagittal: new THREE.Plane(new THREE.Vector3(-1, 0, 0), 2.0),
+    coronal: new THREE.Plane(new THREE.Vector3(0, 0, -1), 2.0),
   };
 
-  // Visual glowing translucent surgical glass slicing indicator
   const sliceGlassMat = new THREE.MeshBasicMaterial({
     color: 0x0ea5e9,
     transparent: true,
@@ -53,48 +43,53 @@ export function buildRealBodyAtlas(callbacks = {}) {
   });
   const sliceBorderMat = new THREE.LineBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.85 });
 
-  const makeSlicePlaneVis = (w, h) => {
+  const makeSliceVis = (w, h) => {
     const g = new THREE.Group();
-    const plane = new THREE.Mesh(new THREE.PlaneGeometry(w, h), sliceGlassMat);
-    const edges = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.PlaneGeometry(w, h)), sliceBorderMat);
-    g.add(plane, edges);
+    g.add(
+      new THREE.Mesh(new THREE.PlaneGeometry(w, h), sliceGlassMat),
+      new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.PlaneGeometry(w, h)), sliceBorderMat)
+    );
     g.visible = false;
     return g;
   };
 
   const sliceVisuals = {
-    axial: makeSlicePlaneVis(0.95, 0.65),
-    sagittal: makeSlicePlaneVis(0.65, 1.95),
-    coronal: makeSlicePlaneVis(0.95, 1.95),
+    axial: makeSliceVis(0.95, 0.65),
+    sagittal: makeSliceVis(0.65, 1.95),
+    coronal: makeSliceVis(0.95, 1.95),
   };
   sliceVisuals.axial.rotation.x = Math.PI / 2;
   sliceVisuals.sagittal.rotation.y = Math.PI / 2;
   root.add(sliceVisuals.axial, sliceVisuals.sagittal, sliceVisuals.coronal);
 
-  // Subtle anatomical silhouette wireframe guide (visible immediately while GLBs stream in!)
   const bodyContainer = new THREE.Group();
   root.add(bodyContainer);
 
-  // State
+  // Sub-structure pins group (shown when an organ like Liver / Heart / Brain is selected!)
+  const subLabelGroup = new THREE.Group();
+  root.add(subLabelGroup);
+
   const state = {
-    sex: 'male', // 'male' | 'female'
+    sex: 'male',
     explode: 0,
     xray: false,
+    showLabels: true,
+    quizMode: false,
     loadedCount: 0,
     totalQueued: 0,
     systemVisible: {},
     hiddenOrgans: new Set(),
     isolatedOrgan: null,
     sliceEnabled: { axial: false, sagittal: false, coronal: false },
-    slicePos: { axial: 0.95, sagittal: 0.55, coronal: 0.35 },
+    slicePos: { axial: 0.55, sagittal: 0.02, coronal: 0.02 },
   };
-  NIH_SYSTEMS.forEach((s) => {
-    state.systemVisible[s.id] = s.defaultVisible;
-  });
+  NIH_SYSTEMS.forEach((s) => (state.systemVisible[s.id] = s.defaultVisible));
 
-  // Loaded GLB organ wrappers keyed by `${organId}_${sexKey}`
   const loadedCache = new Map();
-  const activeOrganGroups = new Map(); // organId -> THREE.Group
+  const activeOrganGroups = new Map();
+  const organPins = new Map(); // organId -> CSS2DObject
+
+  const sysColorMap = Object.fromEntries(NIH_SYSTEMS.map((s) => [s.id, s.color]));
 
   const getActiveClipPlanes = () => {
     const arr = [];
@@ -127,10 +122,14 @@ export function buildRealBodyAtlas(callbacks = {}) {
 
       const sexMatch = meta.sex === 'both' || meta.sex === state.sex;
       let vis = sexMatch && state.systemVisible[meta.system] && !state.hiddenOrgans.has(organId);
-      if (state.isolatedOrgan) {
-        vis = organId === state.isolatedOrgan;
-      }
+      if (state.isolatedOrgan) vis = organId === state.isolatedOrgan;
       group.visible = vis;
+
+      const pin = organPins.get(organId);
+      if (pin) {
+        const showPin = vis && state.showLabels && !state.quizMode && meta.system !== 'integumentary' && !state.isolatedOrgan;
+        pin.visible = showPin;
+      }
 
       const isSkin = meta.system === 'integumentary';
       const targetOpacity = isSkin ? 0.24 : state.xray && state.isolatedOrgan !== organId ? 0.32 : 1.0;
@@ -146,6 +145,8 @@ export function buildRealBodyAtlas(callbacks = {}) {
         }
       });
     });
+
+    subLabelGroup.visible = state.showLabels && !state.quizMode;
   };
 
   const notifyLoadStatus = (loadingName = '') => {
@@ -158,18 +159,16 @@ export function buildRealBodyAtlas(callbacks = {}) {
     }
   };
 
-  /**
-   * Streams one real NIH Visible Human GLB from cdn.humanatlas.io
-   * and snaps it to exact NIH CCF millimeter coordinates!
-   */
   const loadOrgan = (organId, forceShow = false) => {
     const meta = NIH_ORGANS[organId];
     if (!meta) return Promise.resolve(null);
 
-    const url = state.sex === 'female' && meta.urlFemale ? meta.urlFemale : meta.url;
-    const cacheKey = `${organId}_${url}`;
+    const isFemale = state.sex === 'female';
+    const url = isFemale && meta.urlFemale ? meta.urlFemale : meta.url;
+    const tr = isFemale && meta.trFemale ? meta.trFemale : meta.tr;
+    const dim = isFemale && meta.dimFemale ? meta.dimFemale : meta.dim;
+    const cacheKey = `${organId}_${state.sex}_${url}`;
 
-    // Swap out old sex mesh if switching male <-> female
     if (activeOrganGroups.has(organId)) {
       const existing = activeOrganGroups.get(organId);
       if (existing.userData.cacheKey === cacheKey) {
@@ -188,6 +187,7 @@ export function buildRealBodyAtlas(callbacks = {}) {
       const cached = loadedCache.get(cacheKey);
       bodyContainer.add(cached);
       activeOrganGroups.set(organId, cached);
+      organPins.set(organId, cached.userData.pinObj);
       applyVisibilityAndMaterials();
       applyClipPlanesToAll();
       return Promise.resolve(cached);
@@ -207,15 +207,13 @@ export function buildRealBodyAtlas(callbacks = {}) {
           wrapper.userData.cacheKey = cacheKey;
           wrapper.userData.explodeOffset = new THREE.Vector3(...(meta.explode || [0, 0, 0]));
 
-          // Exact NIH Common Coordinate Framework (CCF) registration:
-          // Align model's bounding box minimum corner to (tr_x, tr_y, tr_z) in meters!
+          // Exact NIH CCF millimeter registration for Male AND Female!
           model.updateMatrixWorld(true);
           const box = new THREE.Box3().setFromObject(model);
           const size = new THREE.Vector3();
           box.getSize(size);
 
-          // Ensure unit scale matches meters (NIH dim is in mm)
-          const targetH = (meta.dim?.[1] || 100) / 1000;
+          const targetH = (dim?.[1] || 100) / 1000;
           let unitScale = 1.0;
           if (size.y > 0.0001) {
             const ratio = targetH / size.y;
@@ -225,21 +223,24 @@ export function buildRealBodyAtlas(callbacks = {}) {
           model.updateMatrixWorld(true);
 
           const scaledBox = new THREE.Box3().setFromObject(model);
-          const targetMin = new THREE.Vector3(meta.tr[0] / 1000, meta.tr[1] / 1000, meta.tr[2] / 1000);
+          const targetMin = new THREE.Vector3(tr[0] / 1000, tr[1] / 1000, tr[2] / 1000);
           model.position.sub(scaledBox.min).add(targetMin);
 
-          // Tag every anatomical sub-mesh with organId + clean clinical submesh name!
+          // Center Female body smoothly in Z so Male & Female sit on the exact same studio pedestal!
+          if (isFemale) {
+            model.position.z += 0.052;
+            model.position.y += 0.04;
+          }
+
           model.traverse((child) => {
             if (child.isMesh) {
               child.userData.organId = organId;
               child.userData.systemId = meta.system;
               child.userData.submeshName = formatNihSubmeshName(child.name) || meta.name;
-
-              // Upgrade materials for crisp clinical PBR lighting & independent highlighting
               if (child.material) {
                 const cloneMat = (m) => {
                   const cm = m.clone();
-                  if (cm.roughness !== undefined) cm.roughness = Math.min(0.68, Math.max(0.28, cm.roughness || 0.45));
+                  if (cm.roughness !== undefined) cm.roughness = Math.min(0.66, Math.max(0.28, cm.roughness || 0.45));
                   if (cm.metalness !== undefined) cm.metalness = Math.min(0.15, cm.metalness || 0.04);
                   if (meta.system === 'integumentary') {
                     cm.color = new THREE.Color(0xdcb59a);
@@ -255,8 +256,25 @@ export function buildRealBodyAtlas(callbacks = {}) {
           });
 
           wrapper.add(model);
+
+          // Attach clickable 3D anatomical pin label directly at the organ's world center!
+          if (meta.system !== 'integumentary') {
+            const finalBox = new THREE.Box3().setFromObject(model);
+            const c = new THREE.Vector3();
+            finalBox.getCenter(c);
+            const pin = makePinLabel(meta.name, {
+              color: sysColorMap[meta.system] || '#0284c7',
+              onClick: () => {
+                if (callbacks.onPinClick) callbacks.onPinClick(organId, null);
+              },
+            });
+            pin.position.copy(c);
+            wrapper.add(pin);
+            wrapper.userData.pinObj = pin;
+            organPins.set(organId, pin);
+          }
+
           wrapper.userData.basePosition = wrapper.position.clone();
-          // Shift full body slightly upward so torso centers cleanly above circular stage!
           wrapper.position.copy(wrapper.userData.basePosition).addScaledVector(wrapper.userData.explodeOffset, state.explode);
 
           loadedCache.set(cacheKey, wrapper);
@@ -270,8 +288,7 @@ export function buildRealBodyAtlas(callbacks = {}) {
           resolve(wrapper);
         },
         undefined,
-        (err) => {
-          console.warn(`Failed to load NIH GLB (${organId}):`, err);
+        () => {
           state.loadedCount += 1;
           notifyLoadStatus('');
           resolve(null);
@@ -280,51 +297,79 @@ export function buildRealBodyAtlas(callbacks = {}) {
     });
   };
 
-  // Start progressive loading: Fast core organs first (~12 MB), then HD Lungs & Allen Brain!
-  const loadForCurrentSex = async () => {
-    const core = NIH_ORGAN_LIST.filter(
-      (o) => o.autoLoad && !o.deferred && (o.sex === 'both' || o.sex === state.sex)
-    );
-    const deferred = NIH_ORGAN_LIST.filter(
-      (o) => o.autoLoad && o.deferred && (o.sex === 'both' || o.sex === state.sex)
-    );
-
-    // Load fast organs in parallel batches
-    await Promise.all(core.map((o) => loadOrgan(o.id)));
-    // Then stream HD Lungs & Allen Brain seamlessly!
-    for (const o of deferred) {
-      await loadOrgan(o.id);
+  /**
+   * Shows detailed sub-part 3D callout labels (like Liver's Right Lobe, Left Lobe,
+   * Falciform Ligament, Gallbladder, Bile Duct, IVC!) when an organ is selected!
+   */
+  const showSubLabelsForOrgan = (organId) => {
+    while (subLabelGroup.children.length > 0) {
+      subLabelGroup.remove(subLabelGroup.children[0]);
     }
+    if (!organId) return;
+    const meta = NIH_ORGANS[organId];
+    if (!meta || !meta.subLabels) return;
+
+    const { center } = getOrganCenter(organId);
+    meta.subLabels.forEach((sl) => {
+      const pin = makePinLabel(sl.name, {
+        color: '#f59e0b',
+        sub: true,
+        title: sl.fn,
+        onClick: () => {
+          if (callbacks.onSubLabelClick) callbacks.onSubLabelClick(organId, sl.name, sl.fn);
+        },
+      });
+      pin.position.set(center.x + sl.offset[0], center.y + sl.offset[1], center.z + sl.offset[2]);
+      subLabelGroup.add(pin);
+    });
+    subLabelGroup.visible = state.showLabels && !state.quizMode;
+  };
+
+  const loadForCurrentSex = async () => {
+    const core = NIH_ORGAN_LIST.filter((o) => o.autoLoad && !o.deferred && (o.sex === 'both' || o.sex === state.sex));
+    const deferred = NIH_ORGAN_LIST.filter((o) => o.autoLoad && o.deferred && (o.sex === 'both' || o.sex === state.sex));
+    await Promise.all(core.map((o) => loadOrgan(o.id)));
+    for (const o of deferred) await loadOrgan(o.id);
     applyVisibilityAndMaterials();
   };
 
-  // Trigger initial load immediately!
   loadForCurrentSex();
 
-  // === PUBLIC CONTROLS ===
   const setSex = (sex) => {
     if (sex === state.sex) return;
     state.sex = sex;
-    // Remove sex-exclusive organs of the other sex
-    activeOrganGroups.forEach((group, organId) => {
-      const meta = NIH_ORGANS[organId];
-      if (meta && meta.sex !== 'both' && meta.sex !== sex) {
-        group.visible = false;
-      }
+    // Remove all previous sex meshes cleanly so Female/Male NEVER mix coordinates!
+    Array.from(activeOrganGroups.keys()).forEach((oid) => {
+      const g = activeOrganGroups.get(oid);
+      if (g) bodyContainer.remove(g);
+      activeOrganGroups.delete(oid);
+      organPins.delete(oid);
     });
+    showSubLabelsForOrgan(null);
     loadForCurrentSex();
-    // If skin was enabled, also swap skin shell
     if (state.systemVisible.integumentary) loadOrgan('skin_shell', true);
+    if (state.systemVisible.cardiovascular && loadedCache.has(`blood_vasculature_male_${NIH_ORGANS.blood_vasculature.url}`)) {
+      loadOrgan('blood_vasculature', true);
+    }
   };
 
   const setSystemVisible = (systemId, visible) => {
     state.systemVisible[systemId] = visible;
     if (visible) {
-      // Auto-load on-demand HD layers (like Blood Vasculature or Skin Shell) when user toggles them ON!
       NIH_ORGAN_LIST.filter((o) => o.system === systemId && (o.sex === 'both' || o.sex === state.sex)).forEach((o) => {
         if (!activeOrganGroups.has(o.id)) loadOrgan(o.id, true);
       });
     }
+    applyVisibilityAndMaterials();
+  };
+
+  const setShowLabels = (show) => {
+    state.showLabels = show;
+    applyVisibilityAndMaterials();
+  };
+
+  const setQuizMode = (isQuiz) => {
+    state.quizMode = isQuiz;
     applyVisibilityAndMaterials();
   };
 
@@ -333,9 +378,7 @@ export function buildRealBodyAtlas(callbacks = {}) {
     activeOrganGroups.forEach((group) => {
       const base = group.userData.basePosition;
       const off = group.userData.explodeOffset;
-      if (base && off) {
-        group.position.copy(base).addScaledVector(off, amount);
-      }
+      if (base && off) group.position.copy(base).addScaledVector(off, amount);
     });
   };
 
@@ -347,8 +390,6 @@ export function buildRealBodyAtlas(callbacks = {}) {
   const setSlice = (axis, enabled, pos) => {
     if (typeof enabled === 'boolean') state.sliceEnabled[axis] = enabled;
     if (typeof pos === 'number') state.slicePos[axis] = pos;
-
-    // Map slider values to real NIH meter coordinates
     if (axis === 'axial') {
       clipPlanes.axial.constant = state.slicePos.axial;
       sliceVisuals.axial.position.set(0, state.slicePos.axial, 0);
@@ -368,6 +409,7 @@ export function buildRealBodyAtlas(callbacks = {}) {
   const hideOrgan = (organId) => {
     state.hiddenOrgans.add(organId);
     if (state.isolatedOrgan === organId) state.isolatedOrgan = null;
+    showSubLabelsForOrgan(null);
     applyVisibilityAndMaterials();
   };
 
@@ -384,6 +426,7 @@ export function buildRealBodyAtlas(callbacks = {}) {
     NIH_SYSTEMS.forEach((s) => (state.systemVisible[s.id] = s.defaultVisible));
     ['axial', 'sagittal', 'coronal'].forEach((ax) => setSlice(ax, false, state.slicePos[ax]));
     setExplode(0);
+    showSubLabelsForOrgan(null);
     applyVisibilityAndMaterials();
   };
 
@@ -401,17 +444,14 @@ export function buildRealBodyAtlas(callbacks = {}) {
     }
     const meta = NIH_ORGANS[organId];
     if (!meta) return { center: new THREE.Vector3(0, 0.35, 0), radius: 0.45 };
+    const tr = state.sex === 'female' && meta.trFemale ? meta.trFemale : meta.tr;
+    const dim = state.sex === 'female' && meta.dimFemale ? meta.dimFemale : meta.dim;
     return {
-      center: new THREE.Vector3(
-        (meta.tr[0] + meta.dim[0] * 0.5) / 1000,
-        (meta.tr[1] + meta.dim[1] * 0.5) / 1000,
-        (meta.tr[2] + meta.dim[2] * 0.5) / 1000
-      ),
-      radius: Math.max(0.18, (Math.max(...meta.dim) / 1000) * 1.4),
+      center: new THREE.Vector3((tr[0] + dim[0] * 0.5) / 1000, (tr[1] + dim[1] * 0.5) / 1000, (tr[2] + dim[2] * 0.5) / 1000),
+      radius: Math.max(0.18, (Math.max(...dim) / 1000) * 1.4),
     };
   };
 
-  // Subtle living heartbeat on the real NIH heart!
   const update = (time) => {
     const heart = activeOrganGroups.get('heart');
     if (heart && heart.visible) {
@@ -429,6 +469,8 @@ export function buildRealBodyAtlas(callbacks = {}) {
     loadOrgan,
     setSex,
     setSystemVisible,
+    setShowLabels,
+    setQuizMode,
     setExplode,
     setXray,
     setSlice,
@@ -436,7 +478,8 @@ export function buildRealBodyAtlas(callbacks = {}) {
     isolateOrgan,
     resetAll,
     getOrganCenter,
+    showSubLabelsForOrgan,
     update,
-    defaultCamera: { pos: [0.12, 0.34, 1.55], target: [-0.02, 0.28, -0.02] },
+    defaultCamera: { pos: [0.12, 0.3, 1.85], target: [-0.02, 0.16, -0.02] },
   };
 }

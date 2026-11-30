@@ -6,6 +6,7 @@ const viewport = document.getElementById('viewport');
 const hoverTooltip = document.getElementById('hoverTooltip');
 const loadPill = document.getElementById('loadPill');
 const loadText = document.getElementById('loadText');
+const stepBanner = document.getElementById('stepBanner');
 const modeTabs = document.getElementById('modeTabs');
 const leftPanel = document.getElementById('leftPanel');
 const rightPanel = document.getElementById('rightPanel');
@@ -14,6 +15,8 @@ const rightPanelBody = document.getElementById('rightPanelBody');
 const systemList = document.getElementById('systemList');
 const bottomDock = document.getElementById('bottomDock');
 const themeToggleBtn = document.getElementById('themeToggleBtn');
+const labelsToggleBtn = document.getElementById('labelsToggleBtn');
+const spinToggleBtn = document.getElementById('spinToggleBtn');
 
 // Quiz DOM
 const quizBanner = document.getElementById('quizBanner');
@@ -25,15 +28,19 @@ const quizFeedback = document.getElementById('quizFeedback');
 // State
 let currentMode = 'atlas';
 let isDark = false;
+let showLabels = true;
+let autoSpin = false;
+let activePinCard = null; // { title, fn } when user clicks ANY 3D pin label!
+
 let quizIndex = 0;
 let quizScore = 0;
 let quizStreak = 0;
 let quizAnswered = false;
 
-const surgicalState = { method: 'forceps_guided', stage: 2 };
+const surgicalState = { method: 'forceps_guided', stage: 0, walkthroughPlaying: false };
 const skinHandState = { subMode: 'skin_histology', carpalReleased: false };
 const bloodState = { bpm: 72, cutaway: false, playing: true };
-const physioState = { sub: 'muscle', flexionDeg: 45, autoAnimate: true, showVectors: true, chemSub: 'gas_exchange' };
+const physioState = { sub: 'muscle', region: 'arm', flexionDeg: 50, autoAnimate: true, chemSub: 'gas_exchange' };
 
 // === INIT MASTER 3D ENGINE ===
 const engine = new AnatomyEngine(viewport, {
@@ -49,6 +56,11 @@ const engine = new AnatomyEngine(viewport, {
   },
   onSelect: (organId, submeshName) => {
     if (currentMode === 'atlas') renderAtlasInspector(organId, submeshName);
+  },
+  onPinInfo: (title, fn) => {
+    activePinCard = { title, fn };
+    refreshCurrentRightPanel();
+    rightPanelBody.scrollTop = 0;
   },
   onHover: (hit, x, y) => {
     if (currentMode === 'quiz' || !hit) {
@@ -67,12 +79,51 @@ const engine = new AnatomyEngine(viewport, {
   onTelemetry: (mode, data) => updateTelemetry(mode, data),
 });
 
-// === THEME TOGGLE (Light Clinical Studio <-> Dark Surgical Mode) ===
+function pinFocusHtml() {
+  if (!activePinCard) return '';
+  return `
+    <div class="pin-focus-card">
+      <h4>📍 ${activePinCard.title}</h4>
+      <p>${activePinCard.fn}</p>
+    </div>
+  `;
+}
+
+function refreshCurrentRightPanel() {
+  if (currentMode === 'atlas') renderAtlasInspector(engine.selectedOrganId, engine.selectedSubmeshName);
+  else if (currentMode === 'surgical') renderSurgicalCircumcisionGuide();
+  else if (currentMode === 'skin_hand') renderSkinHandGuide();
+  else if (currentMode === 'blood') renderBloodGuide();
+  else if (currentMode === 'physio') renderPhysioGuide();
+}
+
+// === TOP BAR TOGGLES: LABELS, 360° AUTO-SPIN, DARK/LIGHT THEME ===
+labelsToggleBtn.addEventListener('click', () => {
+  showLabels = !showLabels;
+  labelsToggleBtn.classList.toggle('active', showLabels);
+  engine.setShowLabels(showLabels);
+});
+
+spinToggleBtn.addEventListener('click', () => {
+  autoSpin = !autoSpin;
+  spinToggleBtn.classList.toggle('active', autoSpin);
+  engine.setAutoRotate(autoSpin);
+});
+
 themeToggleBtn.addEventListener('click', () => {
   isDark = !isDark;
   document.body.classList.toggle('dark-mode', isDark);
   themeToggleBtn.textContent = isDark ? '☀️ Light' : '🌙 Dark';
   engine.setTheme(isDark ? 'dark' : 'light');
+});
+
+// === 360° TURNTABLE SLIDER ===
+const rotSlider = document.getElementById('rotate360Slider');
+const rotVal = document.getElementById('rotate360Val');
+rotSlider.addEventListener('input', () => {
+  const deg = parseInt(rotSlider.value, 10);
+  rotVal.textContent = `${deg}°`;
+  engine.setTurntableAngle(deg);
 });
 
 // === SYSTEM TOGGLES ===
@@ -107,6 +158,7 @@ document.getElementById('sexSwitch').addEventListener('click', (e) => {
   if (!btn) return;
   document.querySelectorAll('#sexSwitch .chip-btn').forEach((b) => b.classList.remove('active'));
   btn.classList.add('active');
+  activePinCard = null;
   engine.atlasMod.setSex(btn.dataset.sex);
   renderAtlasInspector(null);
 });
@@ -125,7 +177,7 @@ bindSlice('axial', 'sliceAxialToggle', 'sliceAxialRange');
 bindSlice('sagittal', 'sliceSagToggle', 'sliceSagRange');
 bindSlice('coronal', 'sliceCorToggle', 'sliceCorRange');
 
-// === EXPLODE, X-RAY, ON-DEMAND HD LAYERS, CAMERA ===
+// === EXPLODE, X-RAY, HD LAYERS, CAMERA ===
 const explodeSlider = document.getElementById('explodeSlider');
 const explodeVal = document.getElementById('explodeVal');
 explodeSlider.addEventListener('input', () => {
@@ -160,9 +212,12 @@ document.getElementById('cameraPresets').addEventListener('click', (e) => {
 });
 
 document.getElementById('resetAtlasBtn').addEventListener('click', () => {
+  activePinCard = null;
   engine.atlasMod.resetAll();
   explodeSlider.value = 0;
   explodeVal.textContent = '0%';
+  rotSlider.value = 0;
+  rotVal.textContent = '0°';
   xrayBtn.classList.remove('active');
   ['sliceAxialToggle', 'sliceSagToggle', 'sliceCorToggle'].forEach((id) => (document.getElementById(id).checked = false));
   renderSystemList();
@@ -180,11 +235,12 @@ function renderAtlasInspector(organId, submeshName = null) {
     const sex = engine.atlasMod.state.sex;
     const quickList = NIH_ORGAN_LIST.filter((o) => o.sex === 'both' || o.sex === sex);
     rightPanelBody.innerHTML = `
+      ${pinFocusHtml()}
       <div class="info-box clinical-box">
-        <h4>🏥 Real NIH Visible Human 3D Atlas (${sex === 'male' ? 'Male' : 'Female'})</h4>
-        <p>Click any 3D organ to identify anatomical sub-structures, surgical landmarks, and OSCE exam pearls. Use the <strong>Slicing Planes</strong> on the left to cut CT-style cross-sections!</p>
+        <h4>🏥 NIH Visible Human 3D Atlas (${sex === 'male' ? 'Male' : 'Female'})</h4>
+        <p>Every organ is now <strong>labeled live in 3D</strong>! Drag anywhere (or slide <strong>360° Rotation</strong> / click <strong>🔄 360°</strong>) to rotate freely. Click <strong>Liver, Heart, or Brain</strong> to unlock internal sub-structure callout pins!</p>
       </div>
-      <div class="section-label">Quick Explore Organs (Click to Zoom)</div>
+      <div class="section-label">Quick Explore Organs (Click to Zoom &amp; Label)</div>
       <div class="organ-card-list">
         ${quickList
           .map(
@@ -199,13 +255,10 @@ function renderAtlasInspector(organId, submeshName = null) {
           )
           .join('')}
       </div>
-      <div class="info-box mnemonic-box" style="margin-top:10px;">
-        <h4>🎓 Educational Purpose Only</h4>
-        <p>3D Reference Organs streamed live from the U.S. National Institutes of Health Human Reference Atlas (CC-BY 4.0) — 0 MB stored on your laptop.</p>
-      </div>
     `;
     rightPanelBody.querySelectorAll('[data-jump]').forEach((card) => {
       card.addEventListener('click', () => {
+        activePinCard = null;
         engine.selectOrgan(card.dataset.jump, null, true);
       });
     });
@@ -216,17 +269,26 @@ function renderAtlasInspector(organId, submeshName = null) {
   const isIso = engine.atlasMod.state.isolatedOrgan === organId;
 
   rightPanelBody.innerHTML = `
+    ${pinFocusHtml()}
     <span class="badge">${o.system.toUpperCase()} · NIH VISIBLE HUMAN 3D</span>
     <div class="inspect-title">${o.name}</div>
     <div class="inspect-latin">${o.latin}</div>
-    ${submeshName ? `<div class="submesh-badge">Selected Sub-Structure: ${submeshName}</div>` : ''}
+    ${submeshName ? `<div class="submesh-badge">Selected Part: ${submeshName}</div>` : ''}
     <p class="inspect-summary">${o.summary}</p>
 
     <div class="action-row">
-      <button class="btn" id="btnPeelOrgan">🙈 Hide / Peel</button>
+      <button class="btn" id="btnPeelOrgan">🙈 Peel/Hide</button>
       <button class="btn ${isIso ? 'btn-primary' : ''}" id="btnIsoOrgan">${isIso ? '↩ Show All' : '🔍 Isolate'}</button>
       <button class="btn" id="btnZoomOrgan">🎯 Zoom</button>
     </div>
+
+    ${
+      o.subLabels
+        ? `<div class="info-box"><h4>📍 Labeled Sub-Parts (Click Yellow Pins in 3D!)</h4><ul>${o.subLabels
+            .map((sl) => `<li><strong>${sl.name}:</strong> ${sl.fn}</li>`)
+            .join('')}</ul></div>`
+        : ''
+    }
 
     <div class="info-box">
       <h4>🔪 Surgical Landmarks &amp; Operative Anatomy</h4>
@@ -252,186 +314,176 @@ function renderAtlasInspector(organId, submeshName = null) {
     engine.atlasMod.isolateOrgan(organId);
     renderAtlasInspector(organId, submeshName);
   });
-  document.getElementById('btnZoomOrgan').addEventListener('click', () => {
-    engine.focusOrgan(organId);
-  });
+  document.getElementById('btnZoomOrgan').addEventListener('click', () => engine.focusOrgan(organId));
 }
 
 function renderSurgicalCircumcisionGuide() {
-  rightPanelTitle.textContent = '🔪 Surgical Skills: Circumcision';
+  rightPanelTitle.textContent = '🔪 NHS Surgical Guide: Circumcision';
   const methodGuides = {
     forceps_guided: {
       title: '01 · Forceps-Guided Method (WHO Standard)',
       steps: [
-        'Retract prepuce fully, break preputial adhesions, and clean smegma with Chlorhexidine / Povidone-iodine.',
-        'Mark circumcision line along the coronal sulcus with a sterile skin marker.',
-        'Apply gentle distal traction with artery forceps while palpating the glans to ensure it sits safely proximal.',
-        'Clamp straight Kocher/artery forceps across the foreskin at a slight oblique angle (parallel to corona to preserve ventral frenulum).',
-        'Excise excess foreskin flush along the distal side of the forceps using a #11/#15 scalpel, achieve hemostasis, and close with interrupted 4-0 Vicryl Rapide.',
+        'Clean with Chlorhexidine / Povidone-iodine; gently separate adhesions and mark coronal line.',
+        'Palpate glans safely proximal before clamping angled Kocher forceps obliquely (protects ventral frenulum).',
+        'Excise foreskin cleanly along distal clamp edge with #15 scalpel, secure hemostasis (6 o\'clock frenular artery), and close with 4-0 Vicryl Rapide.',
       ],
-      instruments: 'Sterile surgical drape, Chlorhexidine, 1% plain Lidocaine syringe, 2× Mosquito artery forceps, 1× Straight Kocher clamp, #15 Scalpel, Bipolar cautery, Needle holder & 4-0 absorbable sutures.',
     },
     sleeve_resection: {
-      title: '02 · Sleeve Resection Method (Precision Technique)',
+      title: '02 · Sleeve Resection Method (Precision)',
       steps: [
-        'Mark two circumferential incision lines: outer skin line at coronal level and inner mucosal line ~5–10 mm proximal to the corona.',
-        'Incise the outer skin layer down to Buck\'s fascia (preserving superficial dorsal vessels where possible).',
-        'Retract foreskin and incise the inner mucosal cuff circumferentially.',
-        'Dissect and excise the intervening cylinder ("sleeve") of prepuce under direct vision — minimal risk to glans.',
-        'Achieve meticulous hemostasis (especially frenular artery at 6 o\'clock) and approximate outer skin to mucosal cuff with 4-0 absorbable sutures.',
+        'Mark two circumferential rings: outer skin at corona & inner mucosal cuff ~5–10 mm proximal to corona.',
+        'Incise outer & inner rings down to Buck\'s fascia with #15 scalpel under direct vision.',
+        'Excise sleeve cleanly, achieve meticulous hemostasis, and approximate skin to mucosal cuff with dissolvable stitches.',
       ],
-      instruments: 'Skin marker, #15 surgical scalpel, Iris/Metzenbaum fine scissors, Adson toothed forceps, Mosquito hemostats, Bipolar diathermy, 4-0 Vicryl Rapide.',
     },
     dorsal_slit: {
       title: '03 · Dorsal Slit Method (Preferred in Phimosis)',
       steps: [
-        'Clamp two mosquito artery forceps on the preputial opening at 10 o\'clock and 2 o\'clock.',
-        'Insert the blunt blade of straight surgical scissors between the glans and dorsal prepuce at 12 o\'clock (verify NOT inside the urethral meatus!).',
-        'Crush briefly then incise along the 12 o\'clock dorsal midline stopping ~5 mm proximal to the corona.',
-        'Retract the split flaps to inspect the glans fully, then trim the left & right preputial flaps circumferentially leaving a 5 mm mucosal cuff.',
-        'Control bleeders (frenular artery) and suture skin edge to mucosal cuff with absorbable interrupted stitches.',
+        'Clamp two mosquito hemostats at 10 & 2 o\'clock on preputial opening.',
+        'Advance blunt blade of straight scissors at 12 o\'clock (confirm NOT in urethral meatus!) stopping 5 mm from corona.',
+        'Retract split flaps, trim circumferentially leaving 5 mm mucosal cuff, secure bleeders, and place interrupted absorbable sutures.',
       ],
-      instruments: '2× Mosquito artery forceps, Straight Mayo/Metzenbaum scissors, Tissue forceps, Bipolar cautery, 4-0 absorbable sutures & sterile petrolatum gauze.',
     },
     plastibell: {
-      title: '04 · Plastibell Ring Clamp Technique (Figs 1–4)',
+      title: '04 · Plastibell Ring Clamp (NHS Pediatric / Figs 1–4)',
       steps: [
-        'Fig 1–2: Clean, anesthetize, separate adhesions, and perform a small dorsal slit so the correctly sized translucent Plastibell cone seats snugly over the glans.',
-        'Fig 3: Pull the foreskin over the Plastibell dome and tie a non-absorbable braided silk ligature tightly inside the circular groove of the bell.',
-        'Trim excess foreskin distal to the ligature and snap off the plastic handle — zero stitches required!',
-        'Fig 4 (Healing): The ligated tissue undergoes dry ischemic necrosis; both the ring and dried rim fall off spontaneously in 7–10 days leaving a clean healed corona.',
+        'Perform small dorsal slit so the correctly sized translucent Plastibell cone seats snugly over the glans.',
+        'Tie braided non-absorbable silk ligature tightly inside the bell groove, trim excess foreskin, and snap off handle.',
+        'Zero stitches required — ischemic rim & ring separate naturally in 7–10 days.',
       ],
-      instruments: 'Sized sterile Plastibell kit (1.1–1.7 cm), Braided silk ligature, 2× Mosquito hemostats, Straight surgical scissors, Sterile gauze.',
     },
     stapler_zsr: {
       title: '05 · Disposable Circular Stapler (ZSR — Malaysian Standard)',
       steps: [
-        'Measure glans diameter with sizing ring and select matching sterile stapler size.',
-        'Insert the metallic Inner Bell beneath the foreskin to completely shield the glans, and secure foreskin onto the bell rod.',
-        'Seat the Outer Bell / Host Shell over the stem and rotate the bottom Adjusting Knob clockwise until snugly aligned.',
-        'Remove the Red Safety Cap and firmly squeeze the twin ergonomic Handles (click "⚡ Fire Stapler" below!) — the internal Circular Blade excises the foreskin AND fires titanium micro-staples over a protective silicone ring simultaneously in < 30 seconds!',
+        'Measure glans with sizing ring & insert metallic Inner Bell over glans as a rigid protective shield.',
+        'Seat white Host Shell over center rod and twist bottom Adjusting Knob clockwise until flush.',
+        'Remove Red Safety Cap & squeeze Twin Handles firmly for 30s — Circular Blade cuts & titanium micro-staples seal simultaneously!',
       ],
-      instruments: 'Labeled 3D Parts: Inner & Outer Bell (glans shield), Circular Blade, Stapling Mechanism (titanium micro-staples), Red Protective Cap, Host Shell/Body, Twin Handles, Adjusting Knob.',
     },
   };
 
   const m = methodGuides[surgicalState.method];
 
   rightPanelBody.innerHTML = `
-    <span class="badge">UNIVERSITY SURGICAL SKILLS · EDUCATIONAL ONLY</span>
-    <div class="inspect-title" style="font-size:16px;margin-bottom:6px;">${m.title}</div>
+    ${pinFocusHtml()}
+    <span class="badge">NHS UK / BAUS CLINICAL PROTOCOL · EDUCATIONAL ONLY</span>
+    <div class="inspect-title" style="font-size:15.5px;margin-bottom:6px;">${m.title}</div>
+
+    <div class="info-box clinical-box">
+      <h4>🏥 NHS Clinical Indications</h4>
+      <ul>
+        <li><strong>Phimosis:</strong> Tight non-retractable foreskin causing pain or urinary obstruction.</li>
+        <li><strong>Paraphimosis:</strong> Surgical emergency — retracted foreskin trapped behind glans cutting off blood flow.</li>
+        <li><strong>Recurrent Balanoposthitis &amp; Lichen Sclerosus (BXO):</strong> Chronic scarring inflammation.</li>
+      </ul>
+    </div>
 
     <div class="info-box warn-box">
-      <h4>⚠️ Critical Hospital Exam Rule — Anesthesia (DPNB)</h4>
-      <p>Dorsal Penile Nerve Block is injected at <strong>10 o'clock &amp; 2 o'clock</strong> at the base using <strong>PLAIN 1% Lidocaine (WITHOUT Adrenaline/Epinephrine!)</strong>. Never use adrenaline on end-artery structures (penis, fingers, toes, nose, ears) due to ischemia/necrosis risk!</p>
+      <h4>⚠️ Anesthesia Safety Rule (DPNB — Exam Classic!)</h4>
+      <p>Inject <strong>PLAIN 1% Lidocaine (WITHOUT Adrenaline/Epinephrine!)</strong> at <strong>10 &amp; 2 o'clock</strong> at penile base. Adrenaline causes end-artery vasoconstriction &amp; necrosis!</p>
     </div>
 
     <div class="info-box">
-      <h4>📋 Operative Steps</h4>
+      <h4>📋 Step-by-Step Operative Technique (Click 3D Pins!)</h4>
       <ul>${m.steps.map((s) => `<li>${s}</li>`).join('')}</ul>
     </div>
 
-    <div class="info-box clinical-box">
-      <h4>🛠️ Sterile Instrument Tray / Device Anatomy</h4>
-      <p>${m.instruments}</p>
-    </div>
-
     <div class="info-box">
-      <h4>🔄 Clinical Comparison: Before vs. After</h4>
-      <table class="comp-table">
-        <thead><tr><th>Clinical Aspect</th><th>Pre-Op (Intact)</th><th>Post-Op (Healed)</th></tr></thead>
-        <tbody>
-          <tr><td><strong>Anatomy</strong></td><td>Double-layered prepuce covers glans</td><td>Prepuce excised; 5 mm mucosal cuff healed behind corona</td></tr>
-          <tr><td><strong>Key Vessels</strong></td><td>Superficial dorsal vein &amp; frenular artery (6 o'clock)</td><td>Frenular hemostasis secured (most common bleed site!)</td></tr>
-          <tr><td><strong>Indications</strong></td><td>Phimosis, paraphimosis, recurrent balanoposthitis, cultural/religious</td><td>Eliminates phimosis; reduces UTI &amp; STI transmission risk</td></tr>
-          <tr><td><strong>Recovery</strong></td><td>—</td><td>7–14 days healing; Vicryl Rapide dissolves spontaneously</td></tr>
-        </tbody>
-      </table>
+      <h4>📅 NHS Recovery Timeline &amp; Aftercare</h4>
+      <ul>
+        <li><strong>Days 1–3:</strong> Peak swelling &amp; bruising (normal); paracetamol/ibuprofen; rest 48 hours.</li>
+        <li><strong>After 24–48 h:</strong> Gentle shower OK (pat dry); <strong>avoid baths ≥ 2 weeks</strong>; apply Vaseline to sensitive glans.</li>
+        <li><strong>Weeks 2–6:</strong> Dissolvable stitches fall out; full tissue healing takes 4–6 weeks (abstain from sexual activity ≥ 4 weeks).</li>
+        <li><strong>🚨 Red Flags (Urgent Care):</strong> Persistent bleeding, inability to pass urine, worsening severe pain, spreading redness, pus, or fever.</li>
+      </ul>
     </div>
   `;
 }
 
 function renderSkinHandGuide() {
   if (skinHandState.subMode === 'skin_histology') {
-    rightPanelTitle.textContent = '🔬 Skin Histology & Burn Depth';
+    rightPanelTitle.textContent = '🔬 Skin Histology (Labeled in 3D)';
     rightPanelBody.innerHTML = `
-      <span class="badge">INTEGUMENTARY MICRO-ANATOMY</span>
-      <p class="inspect-summary">3D histological cross-section essential for surgical incision planning, suturing layers, and clinical burn depth assessment.</p>
-
-      <div class="info-box">
-        <h4>Anatomical Structures Shown in 3D</h4>
-        <ul>
-          <li><strong>Epidermis (Top beige):</strong> Stratified squamous keratinized epithelium; contains sweat gland pores.</li>
-          <li><strong>Dermis (Middle pink):</strong> Dense irregular collagen carrying <strong>Hair Follicles</strong>, <strong>Arrector Pili muscle</strong> (goosebumps), <strong>Sebaceous (oil) glands</strong>, coiled <strong>Eccrine sweat glands</strong>, &amp; <strong>Cutaneous vascular plexus</strong> (red/blue).</li>
-          <li><strong>Hypodermis (Bottom yellow):</strong> Lobulated <strong>Adipose tissue</strong>, deep sensory nerves, and onion-like <strong>Pacinian corpuscles</strong> (deep pressure &amp; vibration receptors).</li>
-        </ul>
-      </div>
-
+      ${pinFocusHtml()}
+      <span class="badge">CLICK ANY 3D LABEL TO SEE FUNCTION</span>
+      <p class="inspect-summary">Every skin layer &amp; appendage is pinned directly on the 3D cross-section block! Click any label to inspect its role.</p>
       <div class="info-box clinical-box">
-        <h4>🔥 Surgical Burn Classification (OSCE Must-Know!)</h4>
+        <h4>🔥 Clinical Burn Depth (OSCE Essential!)</h4>
         <ul>
           <li><strong>1st Degree (Superficial):</strong> Epidermis only — red, painful, no blisters.</li>
-          <li><strong>2nd Degree (Partial Thickness):</strong> Epidermis + Dermis — blisters, very painful, blanches on pressure.</li>
-          <li><strong>3rd Degree (Full Thickness):</strong> Extends into Hypodermis — painless/leathery (nerve endings destroyed!), requires skin grafting.</li>
+          <li><strong>2nd Degree (Partial Thickness):</strong> Epidermis + Dermis — blisters, blanches, intense pain.</li>
+          <li><strong>3rd Degree (Full Thickness):</strong> Down into Hypodermis — leathery/painless (nerves destroyed!), needs grafting.</li>
         </ul>
       </div>
     `;
-  } else {
+  } else if (skinHandState.subMode === 'hand_wrist') {
     rightPanelTitle.textContent = '✋ Hand Surgery & Carpal Tunnel';
     rightPanelBody.innerHTML = `
+      ${pinFocusHtml()}
       <span class="badge">PALMAR SURGICAL ANATOMY</span>
-      <p class="inspect-summary">Palmar view of the right hand and wrist showing the <strong>Carpal Tunnel</strong> — click <strong>"🔪 Release Carpal Ligament"</strong> below to simulate Carpal Tunnel Release surgery!</p>
-
-      <div class="info-box">
-        <h4>Key Surgical Structures in 3D</h4>
-        <ul>
-          <li><strong>Transverse Carpal Ligament (Flexor Retinaculum):</strong> Tough fibrous roof spanning the carpal arch.</li>
-          <li><strong>Median Nerve (Bright Yellow):</strong> Passes directly underneath the ligament to supply the thumb, index, middle, and radial half of ring finger + Thenar muscles.</li>
-          <li><strong>9 Flexor Tendons (White):</strong> 4 FDS + 4 FDP + 1 FPL tendons glide through the tunnel alongside the Median Nerve.</li>
-          <li><strong>Lumbrical Muscles (4 Red):</strong> Flex MCP joints &amp; extend IP joints (precision writing posture).</li>
-          <li><strong>Abductor Pollicis Brevis (Thenar) &amp; Flexor Carpi Ulnaris (Medial):</strong> Key surgical motor landmarks.</li>
-        </ul>
-      </div>
-
+      <p class="inspect-summary">Click any 3D label to read its function, or click <strong>🔪 Release Carpal Ligament</strong> below to simulate Carpal Tunnel decompression surgery!</p>
       <div class="info-box clinical-box">
-        <h4>🩺 Clinical Signs: Carpal Tunnel Syndrome</h4>
-        <p><strong>Tinel's Sign</strong> (tingling when tapping wrist) &amp; <strong>Phalen's Test</strong> (symptoms on 60s wrist flexion). Severe compression causes <strong>Thenar Eminence atrophy</strong> (wasting of Abductor Pollicis Brevis).</p>
+        <h4>🩺 Carpal Tunnel Syndrome Tests</h4>
+        <p><strong>Tinel's Sign</strong> (tingling tapping over ligament) &amp; <strong>Phalen's Test</strong> (60s wrist flexion). Severe median nerve compression causes <strong>Thenar Eminence</strong> wasting.</p>
+      </div>
+    `;
+  } else {
+    rightPanelTitle.textContent = '🦵 Surgical Leg, Knee & Foot';
+    rightPanelBody.innerHTML = `
+      ${pinFocusHtml()}
+      <span class="badge">LOWER LIMB SURGICAL ANATOMY</span>
+      <p class="inspect-summary">Rotate 360° and click any 3D label on the Leg &amp; Knee to inspect bones, ligaments, arteries, and surgical nerve danger zones!</p>
+      <div class="info-box warn-box">
+        <h4>⚠️ Classic Surgical Danger Zone</h4>
+        <p>The <strong>Common Fibular (Peroneal) Nerve</strong> wraps right around the lateral Fibular Neck — compression from tight plaster casts or trauma causes <strong>Foot Drop</strong> (loss of ankle dorsiflexion)!</p>
+      </div>
+      <div class="info-box clinical-box">
+        <h4>🩺 Knee Exam &amp; Unhappy Triad</h4>
+        <ul>
+          <li><strong>Unhappy Triad:</strong> ACL + MCL + Medial Meniscus tear.</li>
+          <li><strong>Popliteal Artery Check:</strong> Always palpate Dorsalis Pedis pulse after knee dislocation!</li>
+        </ul>
       </div>
     `;
   }
 }
 
 function renderBloodGuide() {
-  rightPanelTitle.textContent = '❤️ Cardiovascular Hemodynamics';
+  rightPanelTitle.textContent = '❤️ Full-Body Circulation';
   rightPanelBody.innerHTML = `
-    <span class="badge">DOUBLE CIRCULATION SIMULATOR</span>
-    <p class="inspect-summary">Adjust Heart Rate (BPM) to observe pulsatile systole/diastole flow and real-time Cardiac Output across the Pulmonary and Systemic circuits.</p>
-    <div class="info-box">
-      <h4>Hemodynamic Pathway</h4>
+    ${pinFocusHtml()}
+    <span class="badge">HEAD · ARMS/HANDS · HEART/LUNGS · LEGS/FEET</span>
+    <p class="inspect-summary">Now shows glowing <strong>RED (oxygenated arteries)</strong> and <strong>BLUE (deoxygenated veins)</strong> flowing across the <strong>entire human body</strong> — Brain, Arms/Hands, Organs, and Legs/Feet! Click any 3D vessel label to inspect its clinical role.</p>
+    <div class="info-box clinical-box">
+      <h4>🩺 Clinical Pulse Points Shown</h4>
       <ul>
-        <li><strong>Right Heart (Blue):</strong> SVC/IVC → Right Atrium → Tricuspid Valve → Right Ventricle → Pulmonary Valve → Pulmonary Artery → Lungs.</li>
-        <li><strong>Left Heart (Red):</strong> Pulmonary Veins → Left Atrium → Mitral Valve → Left Ventricle (3× thicker myocardium) → Aortic Valve → Aorta → Systemic Tissues.</li>
+        <li><strong>Carotid Artery (Neck)</strong> — emergency central pulse</li>
+        <li><strong>Brachial Artery (Arm)</strong> — blood pressure cuff site</li>
+        <li><strong>Radial Artery (Wrist/Hand)</strong> — routine pulse rate</li>
+        <li><strong>Femoral &amp; Dorsalis Pedis (Leg/Foot)</strong> — peripheral vascular assessment</li>
       </ul>
     </div>
-    <div class="info-box clinical-box">
-      <h4>📐 Cardiac Output (CO)</h4>
-      <p><strong>CO = HR × SV</strong> (Normal resting SV ≈ 70 mL → 72 × 70 mL ≈ <strong>5.0 L/min</strong>). Mean Arterial Pressure: <strong>MAP = CO × SVR</strong>.</p>
+    <div class="info-box">
+      <h4>📐 Hemodynamics Formula</h4>
+      <p><strong>CO = Heart Rate (HR) × Stroke Volume (SV)</strong>. Slide BPM from Sleep (55) to Exercise (140) to watch full-body blood velocity surge!</p>
     </div>
   `;
 }
 
 function renderPhysioGuide() {
   if (physioState.sub === 'muscle') {
-    rightPanelTitle.textContent = '💪 Musculoskeletal Biomechanics';
+    rightPanelTitle.textContent = '💪 Multi-Region Muscle & Bone';
     rightPanelBody.innerHTML = `
-      <span class="badge">ANTAGONISTIC PAIR · CLASS 3 LEVER</span>
-      <p class="inspect-summary">Muscles generate tension only by shortening. Observe the <strong>Biceps Brachii (Agonist)</strong> pulling the Radius while the <strong>Triceps (Antagonist)</strong> lengthens.</p>
+      ${pinFocusHtml()}
+      <span class="badge">4 BODY REGIONS · CLICK 3D LABELS</span>
+      <p class="inspect-summary">Switch between <strong>Arm/Elbow</strong>, <strong>Leg/Knee</strong>, <strong>Ankle/Foot</strong>, and <strong>Chest Breathing</strong> below! Every bone, muscle, and tendon is labeled directly in 3D.</p>
       <div class="info-box">
-        <h4>Class 3 Lever Mechanics</h4>
+        <h4>Key Biomechanics Across the Body</h4>
         <ul>
-          <li><strong style="color:#eab308;">Fulcrum:</strong> Humeroulnar elbow hinge joint</li>
-          <li><strong style="color:#16a34a;">Effort:</strong> Biceps tendon inserting on Radial Tuberosity</li>
-          <li><strong style="color:#0284c7;">Load:</strong> Forearm &amp; hand weight</li>
+          <li><strong>Arm/Elbow (Class 3 Lever):</strong> Biceps flexes &amp; supinates; Triceps extends.</li>
+          <li><strong>Leg/Knee:</strong> Quadriceps extends knee via Patella; Hamstrings flex knee.</li>
+          <li><strong>Ankle/Foot (Class 2 Lever):</strong> Calf + Achilles Tendon lift full body weight onto toes!</li>
+          <li><strong>Chest Breathing:</strong> Diaphragm flattens downward + External Intercostals lift ribs (Boyle's Law).</li>
         </ul>
       </div>
     `;
@@ -439,20 +491,20 @@ function renderPhysioGuide() {
     rightPanelTitle.textContent = '🧪 Alveolar Gas Exchange';
     rightPanelBody.innerHTML = `
       <span class="badge">RESPIRATORY BIOCHEMISTRY</span>
-      <p class="inspect-summary">Cyan <strong>O₂</strong> diffuses down its partial pressure gradient (104 → 40 mmHg) into RBCs while amber <strong>CO₂</strong> diffuses out (45 → 40 mmHg).</p>
+      <p class="inspect-summary">Cyan <strong>O₂</strong> diffuses into RBCs (turning venous purple-blue into bright arterial crimson) while amber <strong>CO₂</strong> diffuses into the alveolus to be exhaled.</p>
       <div class="info-box clinical-box">
         <h4>⚗️ Core Equations</h4>
         <p style="font-family:var(--font-mono);font-size:11.5px;">Hb + 4 O₂ ⇌ Hb(O₂)₄<br/>CO₂ + H₂O ⇌ H₂CO₃ ⇌ H⁺ + HCO₃⁻</p>
       </div>
     `;
   } else {
-    rightPanelTitle.textContent = '⚡ Excitation–Contraction Coupling';
+    rightPanelTitle.textContent = '⚡ Muscle Contraction Chemistry';
     rightPanelBody.innerHTML = `
-      <span class="badge">SLIDING FILAMENT BIOCHEMISTRY</span>
-      <p class="inspect-summary">Press <strong>⚡ Fire Nerve Impulse</strong> to watch Action Potential → ACh → green <strong>Ca²⁺</strong> flood → gold <strong>ATP</strong> hydrolysis powering red Myosin cross-bridges to slide cyan Actin &amp; Z-discs inward!</p>
+      <span class="badge">SLIDING FILAMENT (Ca²⁺ + ATP)</span>
+      <p class="inspect-summary">Press <strong>⚡ Fire Nerve Impulse</strong> to watch Action Potential → ACh → green <strong>Ca²⁺</strong> flood → gold <strong>ATP</strong> power stroke pulling Z-discs inward!</p>
       <div class="info-box mnemonic-box">
-        <h4>💡 Clinical Correlation: Myasthenia Gravis</h4>
-        <p>Autoantibodies block nicotinic <strong>ACh receptors</strong> at this neuromuscular junction, causing fatigable muscle weakness (ptosis/diplopia).</p>
+        <h4>💡 Clinical Link: Myasthenia Gravis</h4>
+        <p>Autoantibodies block nicotinic ACh receptors at this neuromuscular junction, causing fatigable weakness.</p>
       </div>
     `;
   }
@@ -471,32 +523,34 @@ function renderBottomDock() {
   if (currentMode === 'surgical') {
     const methods = [
       ['forceps_guided', '01 Forceps-Guided'],
-      ['sleeve_resection', '02 Sleeve Resection'],
+      ['sleeve_resection', '02 Sleeve'],
       ['dorsal_slit', '03 Dorsal Slit'],
-      ['plastibell', '04 Plastibell Clamp'],
+      ['plastibell', '04 Plastibell'],
       ['stapler_zsr', '05 ZSR Stapler'],
     ];
     const stages = [
-      [0, 'Before'],
-      [1, 'Anesthesia (DPNB)'],
-      [2, 'Active Procedure'],
-      [3, 'Sutures / Ring'],
-      [4, 'Post-Op Healed'],
+      [0, '1. Pre-Op'],
+      [1, '2. DPNB/Bell'],
+      [2, '3. Procedure'],
+      [3, '4. Suture/Fire'],
+      [4, '5. Healed'],
     ];
     bottomDock.innerHTML = `
       <div class="chip-grid">
         ${methods.map(([id, lbl]) => `<button class="chip-btn ${surgicalState.method === id ? 'active' : ''}" data-sm="${id}">${lbl}</button>`).join('')}
       </div>
-      ${
-        surgicalState.method === 'stapler_zsr'
-          ? `<button class="btn btn-primary" style="flex:0 0 auto;padding:6px 13px;" id="fireStaplerBtn">⚡ Fire ZSR Stapler (Animate)</button>`
-          : `<div class="chip-grid">${stages.map(([st, lbl]) => `<button class="chip-btn ${surgicalState.stage === st ? 'active' : ''}" data-st="${st}">${lbl}</button>`).join('')}</div>`
-      }
+      <div class="chip-grid">
+        <button class="btn btn-primary" style="flex:0 0 auto;padding:5px 11px;" id="playWalkBtn">${surgicalState.walkthroughPlaying ? '⏸ Stop Walkthrough' : '▶ Play Full Process'}</button>
+        ${stages.map(([st, lbl]) => `<button class="chip-btn ${surgicalState.stage === st ? 'active' : ''}" data-st="${st}">${lbl}</button>`).join('')}
+      </div>
     `;
     bottomDock.querySelectorAll('[data-sm]').forEach((b) => {
       b.addEventListener('click', () => {
         surgicalState.method = b.dataset.sm;
-        engine.surgicalMod.setParams({ method: surgicalState.method, stage: surgicalState.stage });
+        surgicalState.walkthroughPlaying = false;
+        surgicalState.stage = 0;
+        activePinCard = null;
+        engine.surgicalMod.setParams({ method: surgicalState.method, stage: 0, walkthroughPlaying: false });
         renderSurgicalCircumcisionGuide();
         renderBottomDock();
       });
@@ -504,27 +558,34 @@ function renderBottomDock() {
     bottomDock.querySelectorAll('[data-st]').forEach((b) => {
       b.addEventListener('click', () => {
         surgicalState.stage = parseInt(b.dataset.st, 10);
-        engine.surgicalMod.setParams({ stage: surgicalState.stage });
+        surgicalState.walkthroughPlaying = false;
+        engine.surgicalMod.setParams({ stage: surgicalState.stage, walkthroughPlaying: false });
         renderBottomDock();
       });
     });
-    const fireBtn = document.getElementById('fireStaplerBtn');
-    if (fireBtn) fireBtn.addEventListener('click', () => engine.surgicalMod.setParams({ fireStapler: true }));
+    document.getElementById('playWalkBtn').addEventListener('click', () => {
+      surgicalState.walkthroughPlaying = !surgicalState.walkthroughPlaying;
+      if (surgicalState.walkthroughPlaying) surgicalState.stage = 0;
+      engine.surgicalMod.setParams({ walkthroughPlaying: surgicalState.walkthroughPlaying, stage: surgicalState.stage });
+      renderBottomDock();
+    });
   } else if (currentMode === 'skin_hand') {
     bottomDock.innerHTML = `
       <div class="chip-grid">
-        <button class="chip-btn ${skinHandState.subMode === 'skin_histology' ? 'active' : ''}" data-sh="skin_histology">🔬 Skin Histology 3D Block</button>
-        <button class="chip-btn ${skinHandState.subMode === 'hand_wrist' ? 'active' : ''}" data-sh="hand_wrist">✋ Surgical Hand &amp; Carpal Tunnel</button>
+        <button class="chip-btn ${skinHandState.subMode === 'skin_histology' ? 'active' : ''}" data-sh="skin_histology">🔬 Skin Histology</button>
+        <button class="chip-btn ${skinHandState.subMode === 'hand_wrist' ? 'active' : ''}" data-sh="hand_wrist">✋ Surgical Hand</button>
+        <button class="chip-btn ${skinHandState.subMode === 'leg_knee' ? 'active' : ''}" data-sh="leg_knee">🦵 Surgical Leg &amp; Knee</button>
       </div>
       ${
         skinHandState.subMode === 'hand_wrist'
-          ? `<button class="btn btn-primary" style="flex:0 0 auto;padding:6px 12px;" id="carpalRelBtn">${skinHandState.carpalReleased ? '↩ Restore Ligament' : '🔪 Release Carpal Ligament (Surgery)'}</button>`
+          ? `<button class="btn btn-primary" style="flex:0 0 auto;padding:5px 11px;" id="carpalRelBtn">${skinHandState.carpalReleased ? '↩ Restore Ligament' : '🔪 Release Carpal Ligament'}</button>`
           : ''
       }
     `;
     bottomDock.querySelectorAll('[data-sh]').forEach((b) => {
       b.addEventListener('click', () => {
         skinHandState.subMode = b.dataset.sh;
+        activePinCard = null;
         engine.skinHandMod.setParams({ subMode: skinHandState.subMode });
         renderSkinHandGuide();
         renderBottomDock();
@@ -541,15 +602,16 @@ function renderBottomDock() {
   } else if (currentMode === 'blood') {
     bottomDock.innerHTML = `
       <span class="telemetry-pill" id="teleBlood">72 BPM · CO: 5.0 L/min</span>
-      <div class="slider-row" style="min-width:155px;margin-top:0;">
+      <div class="slider-row" style="min-width:130px;margin-top:0;">
         <span>BPM</span>
         <input type="range" id="bpmSlider" min="45" max="180" value="${bloodState.bpm}" />
       </div>
       <div class="chip-grid">
         <button class="chip-btn" data-bpm="55">Sleep 55</button>
         <button class="chip-btn" data-bpm="72">Rest 72</button>
-        <button class="chip-btn" data-bpm="140">Exercise 140</button>
-        <button class="chip-btn ${bloodState.cutaway ? 'active' : ''}" id="cutawayBtn">🩻 Cutaway</button>
+        <button class="chip-btn" data-bpm="140">Run 140</button>
+        <button class="chip-btn" id="bloodFullBtn">🧍 Full Body</button>
+        <button class="chip-btn" id="bloodHeartBtn">🔍 Heart Zoom</button>
       </div>
     `;
     const sl = document.getElementById('bpmSlider');
@@ -564,32 +626,36 @@ function renderBottomDock() {
         engine.bloodMod.setParams({ bpm: bloodState.bpm });
       });
     });
-    document.getElementById('cutawayBtn').addEventListener('click', (e) => {
-      bloodState.cutaway = !bloodState.cutaway;
-      e.target.classList.toggle('active', bloodState.cutaway);
-      engine.bloodMod.setParams({ cutaway: bloodState.cutaway });
-    });
+    document.getElementById('bloodFullBtn').addEventListener('click', () => engine.setCameraPreset('front'));
+    document.getElementById('bloodHeartBtn').addEventListener('click', () => engine.setCameraPreset('heart'));
   } else if (currentMode === 'physio') {
     bottomDock.innerHTML = `
       <div class="chip-grid">
-        <button class="chip-btn ${physioState.sub === 'muscle' ? 'active' : ''}" data-ps="muscle">💪 Elbow Lever</button>
-        <button class="chip-btn ${physioState.sub === 'chemical' && physioState.chemSub === 'gas_exchange' ? 'active' : ''}" data-ps="gas">🫁 Lung O₂/CO₂</button>
-        <button class="chip-btn ${physioState.sub === 'chemical' && physioState.chemSub === 'muscle_atp' ? 'active' : ''}" data-ps="atp">⚡ Muscle Ca²⁺ + ATP</button>
+        <button class="chip-btn ${physioState.sub === 'muscle' && physioState.region === 'arm' ? 'active' : ''}" data-ps="arm">💪 Arm/Elbow</button>
+        <button class="chip-btn ${physioState.sub === 'muscle' && physioState.region === 'knee' ? 'active' : ''}" data-ps="knee">🦵 Leg/Knee</button>
+        <button class="chip-btn ${physioState.sub === 'muscle' && physioState.region === 'ankle' ? 'active' : ''}" data-ps="ankle">🦶 Ankle/Foot</button>
+        <button class="chip-btn ${physioState.sub === 'muscle' && physioState.region === 'breathing' ? 'active' : ''}" data-ps="breathing">🫁 Breathing</button>
+        <button class="chip-btn ${physioState.sub === 'chemical' && physioState.chemSub === 'gas_exchange' ? 'active' : ''}" data-ps="gas">🧪 Lung O₂/CO₂</button>
+        <button class="chip-btn ${physioState.sub === 'chemical' && physioState.chemSub === 'muscle_atp' ? 'active' : ''}" data-ps="atp">⚡ Muscle ATP</button>
       </div>
       ${
         physioState.sub === 'muscle'
-          ? `<div class="slider-row" style="min-width:160px;margin-top:0;"><span>Flex</span><input type="range" id="flexSlider" min="5" max="132" value="${physioState.flexionDeg}" /></div><span class="telemetry-pill" id="telePhysio">45°</span>`
+          ? `<div class="slider-row" style="min-width:130px;margin-top:0;"><span>Move</span><input type="range" id="flexSlider" min="5" max="132" value="${physioState.flexionDeg}" /></div><span class="telemetry-pill" id="telePhysio">Active</span>`
           : physioState.chemSub === 'muscle_atp'
-          ? `<button class="btn btn-primary" style="flex:0 0 auto;padding:5px 12px;" id="fireImpBtn">⚡ Fire Nerve Impulse</button><span class="telemetry-pill" id="telePhysio">Ready</span>`
+          ? `<button class="btn btn-primary" style="flex:0 0 auto;padding:5px 11px;" id="fireImpBtn">⚡ Fire Impulse</button><span class="telemetry-pill" id="telePhysio">Ready</span>`
           : `<span class="telemetry-pill" id="telePhysio">Hb + 4 O₂ ⇌ Hb(O₂)₄</span>`
       }
     `;
     bottomDock.querySelectorAll('[data-ps]').forEach((b) => {
       b.addEventListener('click', () => {
         const v = b.dataset.ps;
-        if (v === 'muscle') {
+        activePinCard = null;
+        if (['arm', 'knee', 'ankle', 'breathing'].includes(v)) {
           physioState.sub = 'muscle';
+          physioState.region = v;
+          physioState.autoAnimate = true;
           engine.setPhysioSub('muscle');
+          engine.muscleMod.setParams({ region: v, autoAnimate: true });
         } else {
           physioState.sub = 'chemical';
           physioState.chemSub = v === 'gas' ? 'gas_exchange' : 'muscle_atp';
@@ -614,14 +680,21 @@ function renderBottomDock() {
 }
 
 function updateTelemetry(mode, data) {
-  if (mode === 'blood') {
+  if (mode === 'surgical') {
+    stepBanner.textContent = data.bannerText || '';
+    if (data.stage !== surgicalState.stage || data.walkthroughPlaying !== surgicalState.walkthroughPlaying) {
+      surgicalState.stage = data.stage;
+      surgicalState.walkthroughPlaying = data.walkthroughPlaying;
+      renderBottomDock();
+    }
+  } else if (mode === 'blood') {
     const el = document.getElementById('teleBlood');
     if (el) el.textContent = `${data.bpm} BPM · CO: ${data.cardiacOutput} · ${data.cyclePhase}`;
   } else if (mode === 'physio') {
     const el = document.getElementById('telePhysio');
     if (!el) return;
     if (physioState.sub === 'muscle' && data.flexionDeg !== undefined) {
-      el.textContent = `${data.flexionDeg}° · ${data.bicepsState}`;
+      el.textContent = `${data.bicepsState}`;
       const sl = document.getElementById('flexSlider');
       if (sl && physioState.autoAnimate) sl.value = data.flexionDeg;
     } else if (data.stepLabel) {
@@ -631,7 +704,7 @@ function updateTelemetry(mode, data) {
 }
 
 // =========================================================================
-// OSCE EXAM QUIZ ON REAL NIH 3D ORGANS
+// OSCE EXAM QUIZ
 // =========================================================================
 function loadOsceStation() {
   const q = OSCE_QUESTIONS[quizIndex];
@@ -665,7 +738,7 @@ function handleOsceAnswer(organId) {
     quizStreak = 0;
     quizScoreEl.textContent = `Score: ${quizScore} · Streak: ${quizStreak} 🔥`;
     quizFeedback.className = 'quiz-feedback err';
-    quizFeedback.innerHTML = `❌ You clicked <strong>${clicked ? clicked.name : 'another organ'}</strong>. Rotate or use Surgical Hint!`;
+    quizFeedback.innerHTML = `❌ You clicked <strong>${clicked ? clicked.name : 'another organ'}</strong>. Rotate 360° or use Surgical Hint!`;
   }
 }
 
@@ -679,7 +752,7 @@ document.getElementById('quizRevealBtn').addEventListener('click', () => {
   quizAnswered = true;
   quizStreak = 0;
   quizFeedback.className = 'quiz-feedback hint';
-  quizFeedback.innerHTML = `👁 Answer: <strong>${t.name}</strong> (<em>${t.latin}</em>) — zoomed &amp; highlighted on the NIH 3D Atlas!`;
+  quizFeedback.innerHTML = `👁 Answer: <strong>${t.name}</strong> (<em>${t.latin}</em>) — highlighted on the NIH 3D Atlas!`;
   engine.selectOrgan(q.targetId, null, true);
 });
 document.getElementById('quizNextBtn').addEventListener('click', () => {
@@ -692,8 +765,11 @@ document.getElementById('quizNextBtn').addEventListener('click', () => {
 // =========================================================================
 function switchMode(newMode) {
   currentMode = newMode;
+  activePinCard = null;
   document.querySelectorAll('.mode-btn').forEach((b) => b.classList.toggle('active', b.dataset.mode === newMode));
   hoverTooltip.style.display = 'none';
+  stepBanner.classList.toggle('active', newMode === 'surgical');
+
   engine.setMode(newMode);
 
   leftPanel.classList.toggle('hidden', newMode !== 'atlas');

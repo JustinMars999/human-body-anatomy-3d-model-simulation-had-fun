@@ -30,26 +30,31 @@
       <span id="loadText">Streaming NIH Visible Human 3D models from cloud...</span>
     </div>
 
+    <!-- Live Step Narration Banner (Surgical Walkthrough) -->
+    <div id="stepBanner" class="step-banner"></div>
+
     <!-- Top Clinical Studio Bar -->
     <header class="topbar">
       <div class="brand">
         <div class="brand-icon">MD</div>
         <div>
           <div class="brand-title">AnatoLab 3D Pro</div>
-          <div class="brand-sub">NIH Visible Human · Clinical &amp; Surgical</div>
+          <div class="brand-sub">NIH Visible Human · NHS Clinical</div>
         </div>
       </div>
 
       <nav class="mode-tabs" id="modeTabs">
         <button class="mode-btn active" data-mode="atlas">🧍 Real 3D Atlas</button>
         <button class="mode-btn" data-mode="surgical">🔪 Surgical: Circumcision</button>
-        <button class="mode-btn" data-mode="skin_hand">🔬 Skin &amp; Hand Lab</button>
+        <button class="mode-btn" data-mode="skin_hand">🔬 Skin, Hand &amp; Leg</button>
         <button class="mode-btn" data-mode="blood">❤️ Blood Flow</button>
-        <button class="mode-btn" data-mode="physio">🧪 Muscle &amp; Chem</button>
+        <button class="mode-btn" data-mode="physio">💪 Muscle &amp; Chem</button>
         <button class="mode-btn" data-mode="quiz">🎯 OSCE Quiz</button>
       </nav>
 
       <div class="top-actions">
+        <button class="chip-btn active" id="labelsToggleBtn" title="Show/Hide 3D Labels">🏷️ Labels</button>
+        <button class="chip-btn" id="spinToggleBtn" title="Auto-Rotate 360°">🔄 360°</button>
         <button class="chip-btn" id="themeToggleBtn" title="Switch Light / Dark Studio">🌙 Dark</button>
         <span class="edu-pill" title="For university medical education and fun only">Education Only</span>
       </div>
@@ -81,6 +86,21 @@
         <div class="sex-switch" id="sexSwitch">
           <button class="chip-btn active" data-sex="male">♂ Male Atlas</button>
           <button class="chip-btn" data-sex="female">♀ Female Atlas</button>
+        </div>
+
+        <div class="section-label">360° Rotation &amp; Camera Views</div>
+        <div class="slider-row" style="margin-bottom: 7px">
+          <span>0°</span>
+          <input type="range" id="rotate360Slider" min="0" max="360" step="1" value="0" />
+          <span id="rotate360Val">0°</span>
+        </div>
+        <div class="chip-grid" id="cameraPresets">
+          <button class="chip-btn" data-cam="front">Anterior</button>
+          <button class="chip-btn" data-cam="back">Posterior</button>
+          <button class="chip-btn" data-cam="left">Left Lat</button>
+          <button class="chip-btn" data-cam="right">Right Lat</button>
+          <button class="chip-btn" data-cam="pelvis">Pelvis/Repro</button>
+          <button class="chip-btn" data-cam="full">Full Height</button>
         </div>
 
         <div class="section-label">3D Surgical Slicing Planes (CT Cut)</div>
@@ -128,16 +148,6 @@
           <button class="chip-btn" id="xrayBtn">🩻 X-Ray Mode</button>
           <button class="chip-btn" id="loadVascBtn">🩸 + Full Vasculature</button>
           <button class="chip-btn" id="loadSkinBtn">👤 + Body Skin Shell</button>
-        </div>
-
-        <div class="section-label">Camera Views</div>
-        <div class="chip-grid" id="cameraPresets">
-          <button class="chip-btn" data-cam="front">Anterior</button>
-          <button class="chip-btn" data-cam="back">Posterior</button>
-          <button class="chip-btn" data-cam="left">Left Lat</button>
-          <button class="chip-btn" data-cam="right">Right Lat</button>
-          <button class="chip-btn" data-cam="pelvis">Pelvis/Repro</button>
-          <button class="chip-btn" data-cam="full">Full Height</button>
         </div>
 
         <div class="section-label">Organ Systems</div>
