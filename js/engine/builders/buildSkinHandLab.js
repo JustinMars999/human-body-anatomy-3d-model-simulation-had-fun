@@ -685,78 +685,152 @@ export function buildSkinHandLab(onLabelSelect = null) {
   addPin(eyeGroup, 'Optic Nerve (CN II)', [-1.18, -0.14, 0.12], '#eab308', 'Carries visual impulses to the occipital cortex; optic disc swelling (papilledema) signals raised intracranial pressure!');
 
   // =========================================================================
-  // SUB-MODE 7: HUMAN EAR 3D CROSS-SECTION (Outer, Middle & Inner Ear!)
+  // SUB-MODE 7: HUMAN EAR 3D CROSS-SECTION (Outer, Middle & Inner Ear inside Temporal Bone!)
+  // Sculpted to match clinical ENT textbook plate with animated sound waves!
   // =========================================================================
   const earGroup = new THREE.Group();
   earGroup.visible = false;
   root.add(earGroup);
 
-  const skinEarMat = new THREE.MeshStandardMaterial({ color: 0xf0c2a8, roughness: 0.48, side: THREE.DoubleSide });
-  const drumMat = new THREE.MeshPhysicalMaterial({ color: 0xe2e8f0, roughness: 0.25, transparent: true, opacity: 0.78, side: THREE.DoubleSide });
-  const cochleaMat = new THREE.MeshStandardMaterial({ color: 0xec4899, roughness: 0.35 });
+  const earSkinMat = new THREE.MeshStandardMaterial({ color: 0xd6967a, roughness: 0.48 });
+  const earFoldMat = new THREE.MeshStandardMaterial({ color: 0xb8765c, roughness: 0.52 });
+  const tempBoneMat = new THREE.MeshStandardMaterial({ color: 0xebe0c6, map: textures.bone, roughness: 0.62 });
+  const canalMat = new THREE.MeshStandardMaterial({ color: 0xc26e75, roughness: 0.45, side: THREE.DoubleSide });
+  const cavityMat = new THREE.MeshStandardMaterial({ color: 0x4c1d2b, roughness: 0.6 });
+  const drumMat = new THREE.MeshPhysicalMaterial({ color: 0xf4a8bc, roughness: 0.28, transparent: true, opacity: 0.85, side: THREE.DoubleSide });
+  const labyrinthMat = new THREE.MeshStandardMaterial({ color: 0xb794d4, roughness: 0.34, metalness: 0.08 });
 
-  // Outer Ear: Pinna (Auricle) + External Auditory Canal
-  const pinna = new THREE.Mesh(new THREE.TorusGeometry(0.46, 0.11, 14, 28, Math.PI * 1.4), skinEarMat);
-  pinna.position.set(-1.35, 0.08, 0);
-  pinna.rotation.z = Math.PI * 0.32;
-  const canal = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.13, 0.92, 18, 1, true), skinEarMat);
-  canal.rotation.z = Math.PI / 2;
-  canal.position.set(-0.78, 0, 0);
+  // 1. Sculpted Realistic Pinna (Auricle with Helix & Earlobe via ExtrudeGeometry!)
+  const pinnaShape = new THREE.Shape();
+  pinnaShape.moveTo(-1.12, 0.72);
+  pinnaShape.bezierCurveTo(-1.58, 0.96, -1.85, 0.52, -1.72, -0.12);
+  pinnaShape.bezierCurveTo(-1.62, -0.58, -1.45, -0.96, -1.18, -0.94); // soft earlobe!
+  pinnaShape.bezierCurveTo(-0.96, -0.90, -0.96, -0.52, -1.06, -0.34);
+  pinnaShape.lineTo(-1.06, 0.34);
+  pinnaShape.bezierCurveTo(-0.98, 0.48, -0.98, 0.64, -1.12, 0.72);
+  const pinnaMesh = new THREE.Mesh(
+    new THREE.ExtrudeGeometry(pinnaShape, { depth: 0.22, bevelEnabled: true, bevelThickness: 0.06, bevelSize: 0.05, bevelSegments: 4 }),
+    earSkinMat
+  );
+  pinnaMesh.position.set(0, 0, -0.14);
 
-  // Tympanic Membrane (Eardrum)
-  const eardrum = new THREE.Mesh(new THREE.CircleGeometry(0.19, 24), drumMat);
-  eardrum.rotation.y = Math.PI / 2;
-  eardrum.rotation.z = 0.22;
-  eardrum.position.set(-0.3, 0, 0);
+  // Inner antihelix cartilage ridge & concha hollow
+  const antihelix = new THREE.Mesh(new THREE.TorusGeometry(0.32, 0.075, 10, 22, Math.PI * 1.25), earFoldMat);
+  antihelix.position.set(-1.32, 0.08, 0.08);
+  antihelix.rotation.z = Math.PI * 0.4;
+  earGroup.add(pinnaMesh, antihelix);
 
-  // 3 Auditory Ossicles (Malleus, Incus, Stapes — smallest bones in the body!)
-  const malleus = new THREE.Mesh(new THREE.CapsuleGeometry(0.032, 0.18, 6, 8), boneMat);
-  malleus.position.set(-0.22, 0.06, 0);
-  malleus.rotation.z = -0.3;
-  const incus = new THREE.Mesh(new THREE.SphereGeometry(0.068, 12, 10), boneMat);
-  incus.position.set(-0.08, 0.12, 0);
-  const stapes = new THREE.Mesh(new THREE.TorusGeometry(0.055, 0.018, 8, 14), boneMat);
-  stapes.position.set(0.08, 0.08, 0);
+  // 2. Temporal Bone Cross-Section Block framing Ear Canal, Middle Ear & Inner Ear!
+  const boneShape = new THREE.Shape();
+  boneShape.moveTo(-1.05, 0.72);
+  boneShape.quadraticCurveTo(-0.85, 0.36, -0.45, 0.32);
+  boneShape.quadraticCurveTo(0.28, 0.78, 0.65, 0.64); // petrous ridge over semicircular canals!
+  boneShape.lineTo(1.52, 0.42);
+  boneShape.lineTo(1.52, -0.68);
+  boneShape.lineTo(-0.98, -0.62);
+  boneShape.quadraticCurveTo(-1.08, -0.32, -1.05, 0.72);
+  const temporalBone = new THREE.Mesh(
+    new THREE.ExtrudeGeometry(boneShape, { depth: 0.28, bevelEnabled: true, bevelThickness: 0.02, bevelSize: 0.02, bevelSegments: 2 }),
+    tempBoneMat
+  );
+  temporalBone.position.set(0, 0, -0.30);
+  earGroup.add(temporalBone);
 
-  // Eustachian Tube draining downward to Nasopharynx
-  const eustachian = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.075, 0.82, 12), skinEarMat);
-  eustachian.position.set(0.05, -0.45, 0);
-  eustachian.rotation.z = 0.55;
+  // 3. External Auditory Canal (Warm rose-pink curved passage!) + Middle Ear Cavity
+  const canalCurve = new THREE.CatmullRomCurve3([
+    new THREE.Vector3(-1.12, -0.04, 0.04),
+    new THREE.Vector3(-0.62, -0.02, 0.04),
+    new THREE.Vector3(-0.14, 0.02, 0.04),
+  ]);
+  const earCanal = new THREE.Mesh(new THREE.TubeGeometry(canalCurve, 20, 0.145, 16, false), canalMat);
 
-  // Inner Ear: 3 Orthogonal Semicircular Canals (Balance!) + Spiral Cochlea (Hearing!)
-  const sc1 = new THREE.Mesh(new THREE.TorusGeometry(0.22, 0.034, 10, 24), cochleaMat);
-  sc1.position.set(0.32, 0.34, 0);
-  const sc2 = new THREE.Mesh(new THREE.TorusGeometry(0.2, 0.034, 10, 24), cochleaMat);
-  sc2.rotation.y = Math.PI / 2;
-  sc2.position.set(0.32, 0.32, 0);
-  const sc3 = new THREE.Mesh(new THREE.TorusGeometry(0.19, 0.034, 10, 24), cochleaMat);
-  sc3.rotation.x = Math.PI / 2;
-  sc3.position.set(0.32, 0.16, 0.05);
+  const middleCavity = new THREE.Mesh(new THREE.SphereGeometry(0.28, 20, 16), cavityMat);
+  middleCavity.scale.set(0.95, 1.15, 0.55);
+  middleCavity.position.set(0.08, 0.02, -0.01);
 
-  // Snail-shell Spiral Cochlea
-  const cochPts = [];
-  for (let i = 0; i <= 40; i++) {
-    const t = i / 40;
-    const ang = t * Math.PI * 4.5;
-    const rad = 0.28 * (1 - t * 0.72);
-    cochPts.push(new THREE.Vector3(0.68 + Math.cos(ang) * rad, -0.05 + Math.sin(ang) * rad, t * 0.22));
+  // Eustachian Tube sloping cleanly downward-right into throat!
+  const eustCurve = new THREE.CatmullRomCurve3([
+    new THREE.Vector3(0.22, -0.18, 0.03),
+    new THREE.Vector3(0.62, -0.48, 0.03),
+    new THREE.Vector3(0.92, -0.72, 0.03),
+  ]);
+  const eustachian = new THREE.Mesh(new THREE.TubeGeometry(eustCurve, 16, 0.082, 12, false), canalMat);
+  earGroup.add(earCanal, middleCavity, eustachian);
+
+  // 4. Angled Oval Eardrum (Tympanic Membrane) + Sculpted Ossicles (Malleus, Incus, Stapes!)
+  const eardrum = new THREE.Mesh(new THREE.CircleGeometry(0.18, 24), drumMat);
+  eardrum.scale.set(0.72, 1.12, 1);
+  eardrum.rotation.y = Math.PI * 0.42;
+  eardrum.rotation.z = -0.34;
+  eardrum.position.set(-0.10, -0.02, 0.07);
+
+  const ossicleGroup = new THREE.Group();
+  ossicleGroup.position.set(0.02, 0.05, 0.08);
+  const malleus = new THREE.Mesh(new THREE.CapsuleGeometry(0.03, 0.18, 6, 8), boneMat);
+  malleus.position.set(-0.08, 0.04, 0);
+  malleus.rotation.z = -0.25;
+  const incus = new THREE.Mesh(new THREE.CapsuleGeometry(0.032, 0.14, 6, 8), boneMat);
+  incus.position.set(0.02, 0.06, 0);
+  incus.rotation.z = 0.42;
+  const stapes = new THREE.Mesh(new THREE.TorusGeometry(0.048, 0.014, 8, 14), boneMat);
+  stapes.position.set(0.14, 0.01, 0);
+  ossicleGroup.add(malleus, incus, stapes);
+  earGroup.add(eardrum, ossicleGroup);
+
+  // 5. Animated Sound Wave Rings traveling down the Ear Canal!
+  const soundWaves = [];
+  const waveMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.85, side: THREE.DoubleSide });
+  for (let i = 0; i < 4; i++) {
+    const wRing = new THREE.Mesh(new THREE.TorusGeometry(0.09, 0.012, 8, 20), waveMat.clone());
+    wRing.rotation.y = Math.PI / 2;
+    earGroup.add(wRing);
+    soundWaves.push({ mesh: wRing, phase: i / 4 });
   }
-  const cochlea = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(cochPts), 48, 0.052, 10, false), cochleaMat);
 
-  // Vestibulocochlear Nerve (CN VIII)
-  const cn8 = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.075, 0.56, 12), nerveMat);
-  cn8.rotation.z = Math.PI / 2;
-  cn8.position.set(1.18, 0.06, 0.05);
+  // 6. Lavender-Purple Inner Ear: Vestibule + 3 Semicircular Canals + Tight 2.5-Turn Spiral Cochlea!
+  const vestibule = new THREE.Mesh(new THREE.SphereGeometry(0.17, 18, 14), labyrinthMat);
+  vestibule.scale.set(1.15, 0.95, 0.85);
+  vestibule.position.set(0.36, 0.08, 0.06);
 
-  earGroup.add(pinna, canal, eardrum, malleus, incus, stapes, eustachian, sc1, sc2, sc3, cochlea, cn8);
+  const sc1 = new THREE.Mesh(new THREE.TorusGeometry(0.19, 0.032, 10, 26), labyrinthMat);
+  sc1.position.set(0.42, 0.36, 0.04);
+  const sc2 = new THREE.Mesh(new THREE.TorusGeometry(0.17, 0.03, 10, 24), labyrinthMat);
+  sc2.rotation.y = Math.PI * 0.45;
+  sc2.position.set(0.34, 0.34, 0.06);
+  const sc3 = new THREE.Mesh(new THREE.TorusGeometry(0.16, 0.03, 10, 24), labyrinthMat);
+  sc3.rotation.x = Math.PI * 0.42;
+  sc3.position.set(0.28, 0.18, 0.08);
 
-  addPin(earGroup, 'Pinna & Auditory Canal', [-1.25, 0.62, 0.1], '#d97706', 'Funnel-shaped elastic cartilage collecting sound waves into the external ear canal (lined with cerumen/wax glands).');
-  addPin(earGroup, 'Tympanic Membrane (Eardrum)', [-0.36, -0.35, 0.15], '#0284c7', 'Thin translucent pearly-gray membrane vibrating with sound waves; examined with an otoscope for Otitis Media.');
-  addPin(earGroup, 'Ossicles (Malleus · Incus · Stapes)', [-0.1, 0.42, 0.12], '#94a3b8', 'Smallest bones in the human body — amplify eardrum vibrations ~20× onto the oval window of the inner ear!');
-  addPin(earGroup, 'Semicircular Canals (Balance)', [0.35, 0.68, 0.1], '#ec4899', '3 fluid-filled loops in X/Y/Z axes detecting rotational head movement & balance (dysfunction causes Vertigo).');
-  addPin(earGroup, 'Cochlea (Organ of Corti)', [0.76, -0.45, 0.15], '#db2777', 'Snail-shaped fluid spiral with sensory hair cells converting mechanical vibration into electrical hearing signals.');
-  addPin(earGroup, 'Eustachian Tube', [0.1, -0.82, 0.1], '#64748b', 'Connects middle ear to nasopharynx to equalize air pressure (shorter & more horizontal in kids → more ear infections!).');
-  addPin(earGroup, 'Vestibulocochlear Nerve (CN VIII)', [1.26, 0.28, 0.1], '#eab308', 'Carries both hearing (cochlear) and balance (vestibular) impulses to the brainstem.');
+  // Tight 2.5-turn snail-shell Spiral Cochlea!
+  const cochPts = [];
+  for (let i = 0; i <= 56; i++) {
+    const t = i / 56;
+    const ang = t * Math.PI * 5.0;
+    const rad = 0.25 * (1 - t * 0.78);
+    cochPts.push(new THREE.Vector3(0.78 + Math.cos(ang) * rad, -0.02 + Math.sin(ang) * rad, 0.08 + t * 0.12));
+  }
+  const cochlea = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(cochPts), 64, 0.056, 12, false), labyrinthMat);
+
+  // 7. Yellow Branching Vestibular Nerve (upper) & Auditory Nerve (lower) -> CN VIII!
+  const vestNerve = new THREE.Mesh(
+    new THREE.TubeGeometry(new THREE.CatmullRomCurve3([new THREE.Vector3(0.48, 0.24, 0.09), new THREE.Vector3(0.95, 0.24, 0.09), new THREE.Vector3(1.38, 0.18, 0.08)]), 16, 0.024, 8, false),
+    nerveMat
+  );
+  const audNerve = new THREE.Mesh(
+    new THREE.TubeGeometry(new THREE.CatmullRomCurve3([new THREE.Vector3(0.78, 0.06, 0.12), new THREE.Vector3(1.08, 0.14, 0.09), new THREE.Vector3(1.38, 0.18, 0.08)]), 16, 0.028, 8, false),
+    nerveMat
+  );
+
+  earGroup.add(vestibule, sc1, sc2, sc3, cochlea, vestNerve, audNerve);
+
+  addPin(earGroup, 'Pinna (Outer Ear)', [-1.52, 0.56, 0.14], '#d97706', 'Cartilaginous funnel collecting & directing sound waves into the external ear canal.');
+  addPin(earGroup, 'Temporal Bone & Ear Canal', [-0.62, -0.34, 0.14], '#94a3b8', 'Dense skull bone housing the middle & inner ear; ear canal channels sound to the eardrum.');
+  addPin(earGroup, 'Eardrum (Tympanic Membrane)', [-0.14, -0.42, 0.16], '#ec4899', 'Translucent membrane vibrating with incoming sound waves; inspected via otoscope for Otitis Media.');
+  addPin(earGroup, 'Malleus · Incus · Stapes', [-0.04, 0.42, 0.14], '#eab308', '3 tiny middle-ear ossicles amplifying eardrum vibrations ~20× onto the oval window!');
+  addPin(earGroup, 'Semicircular Canals (Balance)', [0.42, 0.68, 0.12], '#9333ea', '3 fluid-filled loops sensing head rotation & equilibrium (inner-ear dysfunction causes Vertigo).');
+  addPin(earGroup, 'Cochlea (Hearing Organ)', [0.88, -0.44, 0.16], '#a855f7', '2.5-turn fluid spiral containing hair cells (Organ of Corti) that convert vibrations into nerve signals.');
+  addPin(earGroup, 'Vestibular & Auditory Nerves (CN VIII)', [1.34, 0.36, 0.14], '#eab308', 'Vestibular branch carries balance; Auditory (Cochlear) branch carries sound to the brainstem.');
+  addPin(earGroup, 'Eustachian Tube', [0.52, -0.78, 0.12], '#64748b', 'Drains middle ear to nasopharynx to equalize air pressure (shorter & flatter in children → more ear infections).');
 
   // =========================================================================
   // SUB-MODE 8: NOSE, SINUSES, MOUTH & THROAT — 3D HUMAN HEAD SAGITTAL CROSS-SECTION!
@@ -990,6 +1064,19 @@ export function buildSkinHandLab(onLabelSelect = null) {
       const targetVasc = isHot ? 1.18 : isCold ? 0.82 : 1.0;
       skinArtMesh.scale.set(1, targetVasc, targetVasc);
       skinVeinMesh.scale.set(1, targetVasc, targetVasc);
+    }
+
+    if (earGroup.visible) {
+      // Live sound waves traveling down Ear Canal & vibrating Eardrum + Ossicles!
+      soundWaves.forEach((w) => {
+        w.phase = (w.phase + dt * 0.65) % 1.0;
+        canalCurve.getPointAt(w.phase, w.mesh.position);
+        w.mesh.scale.setScalar(0.6 + w.phase * 0.7);
+        w.mesh.material.opacity = (1 - w.phase) * 0.85;
+      });
+      const vib = Math.sin(time * 22) * 0.012;
+      eardrum.position.x = -0.1 + vib;
+      ossicleGroup.rotation.z = vib * 2.5;
     }
 
     if (handGroup.visible) {
