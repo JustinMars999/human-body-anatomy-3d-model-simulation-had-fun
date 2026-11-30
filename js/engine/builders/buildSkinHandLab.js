@@ -709,80 +709,168 @@ export function buildSkinHandLab(onLabelSelect = null) {
   addPin(earGroup, 'Vestibulocochlear Nerve (CN VIII)', [1.26, 0.28, 0.1], '#eab308', 'Carries both hearing (cochlear) and balance (vestibular) impulses to the brainstem.');
 
   // =========================================================================
-  // SUB-MODE 8: NOSE, SINUSES & MOUTH / AIRWAY (ENT Sagittal Cutaway!)
+  // SUB-MODE 8: NOSE, SINUSES, MOUTH & THROAT — 3D HUMAN HEAD SAGITTAL CROSS-SECTION!
+  // Sculpted smooth face profile matching ENT medical sagittal plates!
   // =========================================================================
   const entGroup = new THREE.Group();
   entGroup.visible = false;
   root.add(entGroup);
 
-  const mucosaMat = new THREE.MeshStandardMaterial({ color: 0xe87d82, roughness: 0.45, side: THREE.DoubleSide });
-  const tongueMat = new THREE.MeshStandardMaterial({ color: 0xd9535f, roughness: 0.42 });
-  const toothMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.2 });
+  const headSkinMat = new THREE.MeshStandardMaterial({ color: 0xe8be9e, roughness: 0.48 });
+  const mucosaMat = new THREE.MeshStandardMaterial({ color: 0xd96b7c, roughness: 0.42, side: THREE.DoubleSide });
+  const deepCavMat = new THREE.MeshStandardMaterial({ color: 0x9f3b4c, roughness: 0.52 });
+  const tongueMat = new THREE.MeshStandardMaterial({ color: 0xd95866, roughness: 0.42 });
+  const toothMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.18 });
+  const sinusMat = new THREE.MeshPhysicalMaterial({ color: 0x7dd3fc, roughness: 0.2, transparent: true, opacity: 0.72 });
 
-  // Outer Facial Nose & Jaw Profile (Translucent sagittal frame)
-  const noseBridge = new THREE.Mesh(new THREE.ConeGeometry(0.28, 0.68, 12), skinEarMat);
-  noseBridge.position.set(0.88, 0.48, 0);
-  noseBridge.rotation.z = -0.52;
+  // 1. Sculpted 3D Human Head Sagittal Profile (Forehead -> Nose -> Lips -> Chin -> Neck!)
+  // Facing LEFT (-X) just like your textbook diagram!
+  const faceShape = new THREE.Shape();
+  faceShape.moveTo(0.85, 1.15); // top-back cranium
+  faceShape.lineTo(-0.22, 1.15); // upper forehead
+  faceShape.bezierCurveTo(-0.36, 0.92, -0.44, 0.78, -0.46, 0.68); // brow bridge
+  faceShape.bezierCurveTo(-0.56, 0.56, -0.78, 0.36, -0.84, 0.28); // nasal bridge to nose tip!
+  faceShape.bezierCurveTo(-0.86, 0.22, -0.72, 0.14, -0.58, 0.14); // under nose / nostril
+  faceShape.bezierCurveTo(-0.56, 0.04, -0.68, -0.02, -0.66, -0.08); // upper lip!
+  faceShape.lineTo(-0.54, -0.14); // mouth opening
+  faceShape.bezierCurveTo(-0.66, -0.18, -0.64, -0.28, -0.54, -0.32); // lower lip!
+  faceShape.bezierCurveTo(-0.62, -0.46, -0.58, -0.64, -0.42, -0.68); // chin!
+  faceShape.bezierCurveTo(-0.18, -0.72, 0.05, -0.74, 0.12, -0.92); // under jaw to anterior neck
+  faceShape.lineTo(0.16, -1.22); // lower front neck
+  faceShape.lineTo(0.85, -1.22); // lower back neck
+  faceShape.closePath();
 
-  // Nasal Cavity + 3 Nasal Conchae (Turbinates warming/humidifying air!)
-  const nasalCav = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.56, 0.42), new THREE.MeshPhysicalMaterial({ color: 0xfda4af, transparent: true, opacity: 0.35, side: THREE.DoubleSide }));
-  nasalCav.position.set(0.34, 0.46, 0);
-  [0.62, 0.46, 0.3].forEach((y, i) => {
-    const turb = new THREE.Mesh(new THREE.CapsuleGeometry(0.048, 0.48 - i * 0.04, 6, 10), mucosaMat);
-    turb.rotation.z = Math.PI / 2;
-    turb.position.set(0.32, y, 0.04);
+  const headSlab = new THREE.Mesh(
+    new THREE.ExtrudeGeometry(faceShape, { depth: 0.34, bevelEnabled: true, bevelThickness: 0.04, bevelSize: 0.03, bevelSegments: 4 }),
+    headSkinMat
+  );
+  headSlab.position.set(0, 0, -0.36);
+  entGroup.add(headSlab);
+
+  // 2. Sculpted Nasal Cavity & Nasopharynx Curved Chamber (carved on front sagittal face!)
+  const nasalShape = new THREE.Shape();
+  nasalShape.moveTo(-0.68, 0.26); // nostril interior
+  nasalShape.bezierCurveTo(-0.48, 0.52, -0.28, 0.68, -0.08, 0.70); // roof of nasal cavity
+  nasalShape.bezierCurveTo(0.18, 0.70, 0.36, 0.54, 0.44, 0.32); // nasopharynx curve
+  nasalShape.lineTo(0.48, -0.92); // posterior pharyngeal wall down into esophagus
+  nasalShape.lineTo(0.32, -0.92);
+  nasalShape.lineTo(0.28, 0.12); // anterior nasopharynx wall
+  nasalShape.bezierCurveTo(0.08, 0.18, -0.32, 0.18, -0.68, 0.22); // floor of nose (hard palate)
+  nasalShape.closePath();
+
+  const nasalCavMesh = new THREE.Mesh(new THREE.ExtrudeGeometry(nasalShape, { depth: 0.12, bevelEnabled: false }), deepCavMat);
+  nasalCavMesh.position.set(0, 0, -0.02);
+  entGroup.add(nasalCavMesh);
+
+  // 3 Curved Nasal Turbinates (Superior, Middle, Inferior Conchae) inside Nasal Cavity!
+  [
+    [-0.12, 0.56, 0.34],
+    [-0.14, 0.43, 0.44],
+    [-0.18, 0.30, 0.50],
+  ].forEach(([tx, ty, len]) => {
+    const turb = new THREE.Mesh(new THREE.CapsuleGeometry(0.042, len, 8, 12), mucosaMat);
+    turb.rotation.z = Math.PI / 2 - 0.08;
+    turb.position.set(tx, ty, 0.11);
     entGroup.add(turb);
   });
 
-  // Frontal & Sphenoid Paranasal Sinuses (Air cavities reducing skull weight!)
-  const frontSinus = new THREE.Mesh(new THREE.SphereGeometry(0.14, 14, 12), new THREE.MeshStandardMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.55 }));
-  frontSinus.position.set(0.62, 0.92, 0);
-  const sphenSinus = new THREE.Mesh(new THREE.SphereGeometry(0.16, 14, 12), new THREE.MeshStandardMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.55 }));
-  sphenSinus.position.set(-0.24, 0.68, 0);
+  // 3. Paranasal Sinuses (Frontal Sinus in forehead + Sphenoid Sinus behind nose!) & Olfactory Bulb
+  const frontalSinus = new THREE.Mesh(new THREE.SphereGeometry(0.11, 16, 12), sinusMat);
+  frontalSinus.scale.set(0.75, 1.35, 0.65);
+  frontalSinus.position.set(-0.32, 0.84, 0.04);
 
-  // Olfactory Bulb (CN I — Smell!) resting right above cribriform plate!
-  const olfBulb = new THREE.Mesh(new THREE.CapsuleGeometry(0.05, 0.36, 6, 10), nerveMat);
+  const sphenoidSinus = new THREE.Mesh(new THREE.SphereGeometry(0.13, 16, 12), sinusMat);
+  sphenoidSinus.scale.set(1.15, 0.9, 0.65);
+  sphenoidSinus.position.set(0.26, 0.68, 0.04);
+
+  const olfBulb = new THREE.Mesh(new THREE.CapsuleGeometry(0.032, 0.28, 6, 10), nerveMat);
   olfBulb.rotation.z = Math.PI / 2;
-  olfBulb.position.set(0.26, 0.82, 0);
+  olfBulb.position.set(-0.12, 0.76, 0.08);
 
-  // Hard & Soft Palate + Uvula separating Nose from Mouth!
-  const palate = new THREE.Mesh(new THREE.BoxGeometry(0.88, 0.075, 0.42), boneMat);
-  palate.position.set(0.32, 0.14, 0);
-  const uvula = new THREE.Mesh(new THREE.CapsuleGeometry(0.045, 0.14, 6, 8), mucosaMat);
-  uvula.position.set(-0.15, 0.02, 0);
-  uvula.rotation.z = -0.35;
+  // Adenoid (Pharyngeal Tonsil on upper posterior nasopharynx wall!)
+  const adenoid = new THREE.Mesh(new THREE.SphereGeometry(0.095, 14, 12), mucosaMat);
+  adenoid.scale.set(0.72, 1.35, 0.7);
+  adenoid.position.set(0.38, 0.36, 0.09);
 
-  // Muscular Tongue + Upper & Lower Teeth!
-  const tongue = new THREE.Mesh(new THREE.SphereGeometry(0.34, 22, 16), tongueMat);
-  tongue.scale.set(1.38, 0.65, 0.78);
-  tongue.position.set(0.32, -0.18, 0);
-  for (let z = -0.12; z <= 0.12; z += 0.08) {
-    const upT = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.11, 0.06), toothMat);
-    upT.position.set(0.82, 0.06, z);
-    const loT = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.11, 0.06), toothMat);
-    loT.position.set(0.8, -0.24, z);
-    entGroup.add(upT, loT);
+  entGroup.add(frontalSinus, sphenoidSinus, olfBulb, adenoid);
+
+  // 4. Hard Palate (Bone) + Curved Soft Palate & Uvula + Palatine Tonsil!
+  const hardPalate = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.072, 0.14), boneMat);
+  hardPalate.position.set(-0.22, 0.14, 0.06);
+
+  const softPalateCurve = new THREE.CatmullRomCurve3([
+    new THREE.Vector3(0.04, 0.14, 0.08),
+    new THREE.Vector3(0.20, 0.08, 0.08),
+    new THREE.Vector3(0.26, -0.06, 0.08), // Uvula tip hanging into oropharynx!
+  ]);
+  const softPalate = new THREE.Mesh(new THREE.TubeGeometry(softPalateCurve, 16, 0.045, 10, false), mucosaMat);
+
+  const palatineTonsil = new THREE.Mesh(new THREE.SphereGeometry(0.075, 14, 12), new THREE.MeshStandardMaterial({ color: 0xe11d48, roughness: 0.4 }));
+  palatineTonsil.scale.set(0.8, 1.25, 0.65);
+  palatineTonsil.position.set(0.28, -0.24, 0.11);
+
+  entGroup.add(hardPalate, softPalate, palatineTonsil);
+
+  // 5. Oral Cavity, Upper & Lower Teeth, Mandible Chin Bone & Sculpted Curved Tongue!
+  const oralBack = new THREE.Mesh(new THREE.BoxGeometry(0.74, 0.42, 0.12), deepCavMat);
+  oralBack.position.set(-0.14, -0.18, -0.02);
+  entGroup.add(oralBack);
+
+  // Row of upper & lower white teeth
+  for (let i = 0; i < 4; i++) {
+    const x = -0.48 + i * 0.085;
+    const upTooth = new THREE.Mesh(new THREE.BoxGeometry(0.065, 0.095, 0.08), toothMat);
+    upTooth.position.set(x, 0.04, 0.08);
+    const loTooth = new THREE.Mesh(new THREE.BoxGeometry(0.065, 0.085, 0.08), toothMat);
+    loTooth.position.set(x + 0.02, -0.26, 0.08);
+    entGroup.add(upTooth, loTooth);
   }
 
-  // Pharynx -> splits into Anterior Trachea (guarded by Epiglottis!) & Posterior Esophagus!
-  const epiglottis = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.28, 0.2), new THREE.MeshStandardMaterial({ color: 0xfde047 }));
-  epiglottis.position.set(-0.12, -0.45, 0);
-  epiglottis.rotation.z = 0.42;
+  // Mandible symphysis (chin bone cross-section)
+  const chinBone = new THREE.Mesh(new THREE.CapsuleGeometry(0.09, 0.18, 8, 12), boneMat);
+  chinBone.position.set(-0.42, -0.48, 0.06);
+  chinBone.rotation.z = 0.25;
 
-  const entTrachea = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.14, 0.78, 16), new THREE.MeshStandardMaterial({ color: 0xbae6fd }));
-  entTrachea.position.set(-0.08, -0.92, 0);
-  const entEsoph = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.92, 14), mucosaMat);
-  entEsoph.position.set(-0.38, -0.85, 0);
+  // Sculpted Curved Tongue (Tip -> Body -> Base of Tongue!)
+  const tongueShape = new THREE.Shape();
+  tongueShape.moveTo(-0.44, -0.16); // tongue tip behind teeth
+  tongueShape.bezierCurveTo(-0.22, -0.04, 0.10, -0.04, 0.22, -0.22); // dorsum & base of tongue
+  tongueShape.bezierCurveTo(0.24, -0.44, 0.02, -0.58, -0.24, -0.50); // muscular floor of mouth
+  tongueShape.bezierCurveTo(-0.32, -0.34, -0.38, -0.26, -0.44, -0.16);
+  const tongueMesh = new THREE.Mesh(
+    new THREE.ExtrudeGeometry(tongueShape, { depth: 0.14, bevelEnabled: true, bevelThickness: 0.025, bevelSize: 0.02, bevelSegments: 3 }),
+    tongueMat
+  );
+  tongueMesh.position.set(0, 0, 0.01);
+  entGroup.add(chinBone, tongueMesh);
 
-  entGroup.add(noseBridge, nasalCav, frontSinus, sphenSinus, olfBulb, palate, uvula, tongue, epiglottis, entTrachea, entEsoph);
+  // 6. Epiglottis + Anterior Ringed Trachea (Airway) vs. Posterior Esophagus!
+  const epiglottis = new THREE.Mesh(new THREE.CapsuleGeometry(0.032, 0.22, 6, 10), new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.35 }));
+  epiglottis.position.set(0.24, -0.56, 0.10);
+  epiglottis.rotation.z = 0.32;
 
-  addPin(entGroup, 'Frontal & Sphenoid Sinuses', [0.65, 1.05, 0.1], '#0284c7', 'Air-filled paranasal cavities lightening the skull & resonating voice; mucosal blockage causes Sinusitis.');
-  addPin(entGroup, 'Olfactory Bulb (CN I — Smell)', [0.12, 0.96, 0.1], '#eab308', 'Receives smell receptors passing through the cribriform plate of the ethmoid bone.');
-  addPin(entGroup, 'Nasal Turbinates (Conchae)', [0.92, 0.56, 0.14], '#ec4899', '3 curved shelves that warm, humidify & filter inhaled air. Anterior septum (Kiesselbach\'s plexus) = #1 nosebleed site!');
-  addPin(entGroup, 'Hard & Soft Palate + Uvula', [-0.22, 0.22, 0.14], '#94a3b8', 'Separates nasal & oral cavities; soft palate lifts during swallowing to prevent food entering the nose.');
-  addPin(entGroup, 'Oral Cavity, Teeth & Tongue', [0.94, -0.14, 0.15], '#dc2626', 'Mechanical chewing, salivary amylase starch digestion, taste (CN VII & IX), and tongue motor control (CN XII).');
-  addPin(entGroup, 'Epiglottis (Airway Valve)', [-0.04, -0.42, 0.16], '#f59e0b', 'Elastic cartilage flap folding over the larynx during swallowing so food goes down the Esophagus — NOT the Trachea!');
-  addPin(entGroup, 'Trachea (Front) vs. Esophagus (Back)', [-0.38, -0.98, 0.16], '#0284c7', 'Key intubation landmark: Trachea lies ANTERIOR (windpipe); Esophagus lies POSTERIOR (food pipe).');
+  const entTrachea = new THREE.Mesh(new THREE.CylinderGeometry(0.105, 0.105, 0.56, 16), new THREE.MeshStandardMaterial({ color: 0xbae6fd, roughness: 0.35 }));
+  entTrachea.position.set(0.22, -0.94, 0.06);
+  for (let r = 0; r < 5; r++) {
+    const trRing = new THREE.Mesh(new THREE.TorusGeometry(0.11, 0.016, 6, 16), boneMat);
+    trRing.rotation.x = Math.PI / 2;
+    trRing.position.set(0.22, -0.74 - r * 0.1, 0.06);
+    entGroup.add(trRing);
+  }
+
+  const entEsoph = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.075, 0.62, 14), mucosaMat);
+  entEsoph.position.set(0.45, -0.92, 0.06);
+
+  entGroup.add(epiglottis, entTrachea, entEsoph);
+
+  addPin(entGroup, 'Paranasal Sinuses (Frontal & Sphenoid)', [-0.36, 0.96, 0.12], '#0284c7', 'Air-filled skull cavities lightening head weight & resonating voice; blocked drainage causes Sinusitis.');
+  addPin(entGroup, 'Nasal Cavity & Turbinates', [-0.72, 0.44, 0.14], '#ec4899', '3 curved nasal conchae warm, humidify & filter air; anterior septum (Kiesselbach\'s plexus) is the #1 nosebleed site.');
+  addPin(entGroup, 'Adenoid & Nasopharynx', [0.56, 0.44, 0.14], '#dc2626', 'Lymphoid tissue in the upper throat behind the nose; enlarged adenoids can block nasal breathing in children.');
+  addPin(entGroup, 'Hard/Soft Palate & Uvula', [0.46, 0.06, 0.14], '#94a3b8', 'Separates nose & mouth; soft palate & uvula rise during swallowing to block food from entering the nose.');
+  addPin(entGroup, 'Tongue, Teeth & Floor of Mouth', [-0.66, -0.22, 0.16], '#dc2626', 'Chewing, taste (CN VII & IX), speech articulation, and tongue motor control (Hypoglossal Nerve CN XII).');
+  addPin(entGroup, 'Palatine Tonsil & Oropharynx', [0.54, -0.26, 0.16], '#e11d48', 'Paired immune lymphoid pads flanking the throat (inflamed & swollen in Tonsillitis).');
+  addPin(entGroup, 'Epiglottis (Airway Valve)', [0.12, -0.58, 0.18], '#f59e0b', 'Cartilage lid folding over the larynx when swallowing so food enters the Esophagus — NOT the Trachea!');
+  addPin(entGroup, 'Trachea (Front) vs. Esophagus (Back)', [0.48, -1.04, 0.16], '#0284c7', 'Essential intubation landmark: ringed Trachea (airway) sits ANTERIOR; muscular Esophagus (food) sits POSTERIOR.');
 
   const setParams = (params) => {
     if (params.subMode) {
