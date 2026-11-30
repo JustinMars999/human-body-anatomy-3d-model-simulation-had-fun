@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+    <title>Human Body Anatomy 3D Model Simulation — Had Fun</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Space+Grotesk:wght@600;700&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="./css/styles.css" />
+    <script type="importmap">
+      {
+        "imports": {
+          "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+          "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+        }
+      }
+    </script>
+  </head>
+  <body>
+    <!-- Fullscreen 3D WebGL Viewport -->
+    <div id="viewport"></div>
+
+    <!-- Hover Tooltip -->
+    <div id="hoverTooltip" class="hover-tooltip"></div>
+
+    <!-- Top Navigation Bar -->
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-icon">3D</div>
+        <div>
+          <div class="brand-title">AnatoLab 3D</div>
+          <div class="brand-sub">Human Body Simulation · Had Fun</div>
+        </div>
+      </div>
+
+      <nav class="mode-tabs" id="modeTabs">
+        <button class="mode-btn active" data-mode="body">🧍 Body Explorer</button>
+        <button class="mode-btn" data-mode="blood">❤️ Blood Flow</button>
+        <button class="mode-btn" data-mode="muscle">💪 Muscle &amp; Bone</button>
+        <button class="mode-btn" data-mode="chemical">🧪 Chemical Lab</button>
+        <button class="mode-btn" data-mode="clinical">🩺 Clinical: Circumcision</button>
+        <button class="mode-btn" data-mode="quiz">🎯 Exam Quiz</button>
+      </nav>
+
+      <span class="edu-pill" title="For educational study & fun only">Education Only</span>
+    </header>
+
+    <!-- Quiz Banner (Visible in Quiz Mode) -->
+    <section id="quizBanner" class="quiz-banner">
+      <div class="quiz-meta">
+        <span id="quizProgress">Question 1 / 10</span>
+        <span id="quizScore">Score: 0 · Streak: 0</span>
+      </div>
+      <div id="quizPrompt" class="quiz-prompt">Loading question...</div>
+      <div id="quizFeedback" class="quiz-feedback"></div>
+      <div class="action-row" style="margin-bottom: 0">
+        <button class="btn" id="quizHintBtn">💡 Show Hint</button>
+        <button class="btn" id="quizRevealBtn">👁 Reveal Answer</button>
+        <button class="btn btn-primary" id="quizNextBtn">Next Question →</button>
+      </div>
+    </section>
+
+    <!-- Left Sidebar: Layers & Dissection Controls -->
+    <aside id="leftPanel" class="side-panel side-left mobile-closed">
+      <div class="panel-header">
+        <div class="panel-title">🧬 Layers &amp; Dissection</div>
+        <button class="chip-btn" id="showAllBtn" title="Restore all hidden parts">Reset All</button>
+      </div>
+      <div class="panel-body">
+        <div class="search-wrap">
+          <input
+            type="text"
+            id="structureSearch"
+            class="search-input"
+            placeholder="Search bone, muscle, organ..."
+            autocomplete="off"
+          />
+          <div id="searchResults" class="search-results"></div>
+        </div>
+
+        <div class="section-label">Quick Presets</div>
+        <div class="chip-grid" id="presetGrid">
+          <button class="chip-btn active" data-preset="all">All Layers</button>
+          <button class="chip-btn" data-preset="skeleton">Skeleton Only</button>
+          <button class="chip-btn" data-preset="muscles">Muscles + Bones</button>
+          <button class="chip-btn" data-preset="organs">Organs Inside</button>
+          <button class="chip-btn" data-preset="nervous_circ">Nerves + Blood</button>
+        </div>
+
+        <div class="section-label">Exploded View ("Take Apart")</div>
+        <div class="slider-row">
+          <span>Normal</span>
+          <input type="range" id="explodeSlider" min="0" max="1" step="0.01" value="0" />
+          <span id="explodeVal">0%</span>
+        </div>
+
+        <div class="section-label">Camera Views</div>
+        <div class="chip-grid" id="cameraPresets">
+          <button class="chip-btn" data-cam="front">Front</button>
+          <button class="chip-btn" data-cam="back">Back</button>
+          <button class="chip-btn" data-cam="left">Left</button>
+          <button class="chip-btn" data-cam="right">Right</button>
+          <button class="chip-btn" data-cam="upper">Chest Zoom</button>
+        </div>
+
+        <div class="section-label">Body System Layers</div>
+        <div id="layerList"></div>
+      </div>
+    </aside>
+
+    <!-- Right Sidebar: Study Inspector & Lab Guides -->
+    <aside id="rightPanel" class="side-panel side-right mobile-closed">
+      <div class="panel-header">
+        <div class="panel-title" id="rightPanelTitle">📖 Anatomy Inspector</div>
+        <button class="chip-btn" id="closeRightBtn" style="display: none">✕</button>
+      </div>
+      <div class="panel-body" id="rightPanelBody"></div>
+    </aside>
+
+    <!-- Bottom Floating Simulation Controls -->
+    <div id="bottomDock" class="bottom-dock hidden"></div>
+
+    <!-- Mobile Toggle Buttons -->
+    <div class="mobile-bar">
+      <button class="btn btn-primary" id="mobileLayersBtn">Layers</button>
+      <button class="btn btn-primary" id="mobileInfoBtn">Study Notes</button>
+    </div>
+
+    <script type="module" src="./js/main.js"></script>
+  </body>
+</html>
