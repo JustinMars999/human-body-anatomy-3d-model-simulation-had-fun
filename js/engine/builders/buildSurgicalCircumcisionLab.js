@@ -274,22 +274,41 @@ export function buildSurgicalCircumcisionLab(onLabelSelect = null) {
   modelRoot.add(dorsalGroup);
 
   // =========================================================================
-  // METHOD 4: PLASTIBELL RING CLAMP (Figs 1–4 Accurate Clinical Progression!)
+  // METHOD 4: PLASTIBELL RING CLAMP (Exact Open-Ended Hollow Ring + Groove + Break-Off Paddle Handle!)
+  // Glans tip & urethral meatus stay OPEN at the front so urine passes freely; silk ligature ties foreskin in the groove!
   // =========================================================================
   const plastiGroup = new THREE.Group();
-  const pBell = new THREE.Mesh(new THREE.SphereGeometry(0.315, 24, 18, 0, Math.PI * 2, 0, Math.PI * 0.65), bellMat);
+  // Open-ended hollow clear plastic cylinder cuff (open front aperture so glans tip peeks right out!)
+  const pBell = new THREE.Mesh(new THREE.CylinderGeometry(0.285, 0.305, 0.36, 28, 1, true), bellMat);
   pBell.rotation.z = -Math.PI / 2;
-  pBell.position.set(0.58, 0.12, 0);
-  const pGroove = new THREE.Mesh(new THREE.TorusGeometry(0.305, 0.026, 10, 28), bellMat);
+  pBell.position.set(0.56, 0.12, 0);
+  // Front smooth rolled lip framing the open glans tip
+  const pFrontLip = new THREE.Mesh(new THREE.TorusGeometry(0.285, 0.022, 10, 28), bellMat);
+  pFrontLip.rotation.y = Math.PI / 2;
+  pFrontLip.position.set(0.74, 0.12, 0);
+  // Proximal rim + tying groove
+  const pGroove = new THREE.Mesh(new THREE.TorusGeometry(0.308, 0.024, 10, 28), bellMat);
   pGroove.rotation.y = Math.PI / 2;
-  pGroove.position.set(0.46, 0.12, 0);
-  const pTie = new THREE.Mesh(new THREE.TorusGeometry(0.33, 0.018, 8, 28), sutureMat);
+  pGroove.position.set(0.41, 0.12, 0);
+  // Braided black silk ligature tied tightly inside the Plastibell groove with visible top knot!
+  const pTie = new THREE.Mesh(new THREE.TorusGeometry(0.322, 0.018, 8, 28), sutureMat);
   pTie.rotation.y = Math.PI / 2;
-  pTie.position.set(0.46, 0.12, 0);
-  const pHandle = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.04, 0.06), bellMat);
-  pHandle.position.set(1.02, 0.12, 0);
-  plastiGroup.add(pBell, pGroove, pTie, pHandle);
-  addPin(plastiGroup, 'Plastibell Protective Dome & Silk Ligature', [0.52, 0.56, 0.12], '#0284c7', 'Bell shields glans while braided silk ligature tied in the groove cuts blood flow to excess skin; ring stays on & falls off naturally in 7–10 days.');
+  pTie.position.set(0.47, 0.12, 0);
+  const pKnot = new THREE.Mesh(new THREE.SphereGeometry(0.032, 10, 8), sutureMat);
+  pKnot.position.set(0.47, 0.44, 0);
+  // Realistic flat break-off paddle handle (snaps off cleanly at Stage 4 after tying silk!)
+  const pHandle = new THREE.Group();
+  const hArch = new THREE.Mesh(new THREE.TorusGeometry(0.14, 0.022, 8, 18, Math.PI), bellMat);
+  hArch.rotation.z = -Math.PI / 2;
+  hArch.position.set(0.76, 0.12, 0);
+  const hPaddle = new THREE.Mesh(new THREE.CapsuleGeometry(0.048, 0.34, 6, 12), bellMat);
+  hPaddle.rotation.z = -Math.PI / 2;
+  hPaddle.scale.set(1.0, 1.0, 0.35);
+  hPaddle.position.set(1.10, 0.12, 0);
+  pHandle.add(hArch, hPaddle);
+
+  plastiGroup.add(pBell, pFrontLip, pGroove, pTie, pKnot, pHandle);
+  addPin(plastiGroup, 'Open Plastibell Ring & Silk Tie (Glans Open for Urine!)', [0.56, 0.58, 0.12], '#0284c7', 'Open-ended clear plastic ring lets the glans tip & meatus stay completely open; silk suture tied in the groove cuts blood flow to excess skin, handle snaps off, and ring drops off in 3–10 days!');
   modelRoot.add(plastiGroup);
 
   // =========================================================================

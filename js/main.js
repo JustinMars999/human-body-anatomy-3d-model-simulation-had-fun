@@ -1,4 +1,4 @@
-import { AnatomyEngine } from './engine/AnatomyEngine.js?v=15';
+import { AnatomyEngine } from './engine/AnatomyEngine.js?v=16';
 import { NIH_ORGANS, NIH_ORGAN_LIST, NIH_SYSTEMS } from './data/nihCatalog.js?v=14';
 import { MEDICAL_EXAM_60 } from './data/medicalExamBank.js?v=14';
 import { SurgicalVideoPlayer } from './ui/surgicalVideoPlayer.js?v=14';
@@ -442,11 +442,11 @@ function renderSurgicalCircumcisionGuide() {
       ],
     },
     plastibell: {
-      title: '04 · Plastibell Ring Clamp (NHS Pediatric / Figs 1–4)',
+      title: '04 · Plastibell Open-Ring Clamp (Pediatric / Sutureless)',
       steps: [
-        'Perform small dorsal slit so the correctly sized translucent Plastibell cone seats snugly over the glans.',
-        'Tie braided non-absorbable silk ligature tightly inside the bell groove, trim excess foreskin, and snap off handle.',
-        'Zero stitches required — ischemic rim & ring separate naturally in 7–10 days.',
+        'Make a small dorsal slit so the correctly sized open-ended clear Plastibell ring slides over the glans (keeping the urethral meatus open for urination!).',
+        'Pull foreskin neatly over the Plastibell groove and tie a braided silk ligature tightly inside the groove.',
+        'Trim excess skin beyond the suture & snap off the flat paddle handle — zero stitches needed; the ring drops off naturally in 3–10 days. (Similar modern clamp devices for adults include the 2-piece ShangRing & SmartKlamp!)',
       ],
     },
     stapler_zsr: {
