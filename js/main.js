@@ -1,6 +1,7 @@
-import { AnatomyEngine } from './engine/AnatomyEngine.js';
-import { NIH_ORGANS, NIH_ORGAN_LIST, NIH_SYSTEMS, OSCE_QUESTIONS } from './data/nihCatalog.js';
-import { SurgicalVideoPlayer } from './ui/surgicalVideoPlayer.js';
+import { AnatomyEngine } from './engine/AnatomyEngine.js?v=14';
+import { NIH_ORGANS, NIH_ORGAN_LIST, NIH_SYSTEMS } from './data/nihCatalog.js?v=14';
+import { MEDICAL_EXAM_60 } from './data/medicalExamBank.js?v=14';
+import { SurgicalVideoPlayer } from './ui/surgicalVideoPlayer.js?v=14';
 
 // === DOM ===
 const viewport = document.getElementById('viewport');
@@ -19,11 +20,14 @@ const themeToggleBtn = document.getElementById('themeToggleBtn');
 const labelsToggleBtn = document.getElementById('labelsToggleBtn');
 const spinToggleBtn = document.getElementById('spinToggleBtn');
 
-// Quiz DOM
+// Quiz DOM (60-Question Oxbridge / Top-10 Medical School Exam)
 const quizBanner = document.getElementById('quizBanner');
 const quizProgress = document.getElementById('quizProgress');
 const quizScoreEl = document.getElementById('quizScore');
+const quizTimerEl = document.getElementById('quizTimer');
+const quizCategoryEl = document.getElementById('quizCategory');
 const quizPrompt = document.getElementById('quizPrompt');
+const quizOptionsEl = document.getElementById('quizOptions');
 const quizFeedback = document.getElementById('quizFeedback');
 
 // State
@@ -33,17 +37,29 @@ let labelMode = 'clean'; // 'clean' | 'dots' | 'off'
 let autoSpin = false;
 let activePinCard = null; // { title, fn } when user clicks ANY 3D pin label!
 
+let quizDeck = [...MEDICAL_EXAM_60];
+let quizFilter = 'all';
 let quizIndex = 0;
 let quizScore = 0;
+let quizAttempted = 0;
 let quizStreak = 0;
 let quizAnswered = false;
+let quizSeconds = 0;
+let quizTimerHandle = null;
 
-const surgicalState = { method: 'stapler_zsr', stage: 2, walkthroughPlaying: false };
+const boneState = { subMode: 'full_skeleton', showOutline: true, view: 'anterior' };
+const surgicalState = { method: 'stapler_zsr', stage: 2, walkthroughPlaying: false, videoOpen: false };
 const skinHandState = { subMode: 'female_repro', carpalReleased: false, maleCircumcised: false, skinTemp: 'hot' };
 const bloodState = { bpm: 72, cutaway: false, playing: true };
 const physioState = { sub: 'muscle', region: 'arm', flexionDeg: 50, autoAnimate: true, chemSub: 'gas_exchange' };
 
-const surgicalVideo = new SurgicalVideoPlayer(document.getElementById('surgicalVideoCard'));
+const surgicalVideo = new SurgicalVideoPlayer(document.getElementById('surgicalVideoCard'), () => {
+  surgicalState.videoOpen = false;
+  if (currentMode === 'surgical') {
+    renderSurgicalCircumcisionGuide();
+    renderBottomDock();
+  }
+});
 
 // === INIT MASTER 3D ENGINE ===
 const engine = new AnatomyEngine(viewport, {
@@ -94,6 +110,7 @@ function pinFocusHtml() {
 
 function refreshCurrentRightPanel() {
   if (currentMode === 'atlas') renderAtlasInspector(engine.selectedOrganId, engine.selectedSubmeshName);
+  else if (currentMode === 'skeleton') renderBoneSkeletonGuide();
   else if (currentMode === 'surgical') renderSurgicalCircumcisionGuide();
   else if (currentMode === 'skin_hand') renderSkinHandGuide();
   else if (currentMode === 'blood') renderBloodGuide();
@@ -334,6 +351,69 @@ function renderAtlasInspector(organId, submeshName = null) {
   document.getElementById('btnZoomOrgan').addEventListener('click', () => engine.focusOrgan(organId));
 }
 
+function renderBoneSkeletonGuide() {
+  if (boneState.subMode === 'full_skeleton') {
+    rightPanelTitle.textContent = '🦴 Human Skeletal System (206 Bones)';
+    rightPanelBody.innerHTML = `
+      ${pinFocusHtml()}
+      <span class="badge">AXIAL (80) + APPENDICULAR (126) = 206 BONES</span>
+      <p class="inspect-summary">Complete 3D articulated human skeleton! Switch between <strong>Anterior</strong> &amp; <strong>Posterior</strong> views below, toggle the body outline, or switch to <strong>Long Bone Cutaway</strong> &amp; <strong>Microscopic Osteon</strong>.</p>
+      <div class="info-box clinical-box">
+        <h4>📐 206-Bone Exam Breakdown</h4>
+        <ul>
+          <li><strong>Axial Skeleton (80):</strong> Skull (22) + Ear Ossicles (6) + Hyoid (1) + Vertebral Column (26: C7·T12·L5·Sacrum·Coccyx) + Sternum (1) + 12 Pairs of Ribs (24).</li>
+          <li><strong>Appendicular Skeleton (126):</strong> Shoulder Girdle (4: Clavicles + Scapulae) + Upper Limbs (60) + Pelvic Girdle (2) + Lower Limbs (60).</li>
+        </ul>
+      </div>
+      <div class="info-box mnemonic-box">
+        <h4>💡 High-Yield Osteology Mnemonics</h4>
+        <ul>
+          <li><strong>Spine Counts:</strong> <em>"Breakfast at 7 (C), Lunch at 12 (T), Dinner at 5 (L)"</em>.</li>
+          <li><strong>#1 Fractured Bone:</strong> Clavicle (collarbone — middle third).</li>
+          <li><strong>Longest &amp; Strongest Bone:</strong> Femur · <strong>Largest Sesamoid:</strong> Patella.</li>
+        </ul>
+      </div>
+    `;
+  } else if (boneState.subMode === 'long_bone') {
+    rightPanelTitle.textContent = '🦴 Long Bone Cutaway (Femur)';
+    rightPanelBody.innerHTML = `
+      ${pinFocusHtml()}
+      <span class="badge">EPIPHYSIS · METAPHYSIS · DIAPHYSIS</span>
+      <p class="inspect-summary">Longitudinal cutaway of a human <strong>Femur</strong> showing hyaline Articular Cartilage, Spongy Bone, Red &amp; Yellow Bone Marrow, Epiphyseal Growth Line, Endosteum, Periosteum &amp; Nutrient Artery!</p>
+      <div class="info-box clinical-box">
+        <h4>🩸 Red vs. Yellow Bone Marrow (Exam Favorite!)</h4>
+        <ul>
+          <li><strong>Red Bone Marrow (Spongy Bone):</strong> Active blood factory (hematopoiesis — produces RBCs, WBCs &amp; platelets in epiphyses, sternum, pelvis &amp; vertebrae).</li>
+          <li><strong>Yellow Bone Marrow (Medullary Cavity):</strong> Adipose fat reserve inside adult long-bone shafts (can convert back to red marrow in severe anemia!).</li>
+          <li><strong>Epiphyseal Plate → Line:</strong> Cartilage growth plate allows kids to grow taller; fractures here (Salter-Harris) can stunt growth!</li>
+        </ul>
+      </div>
+    `;
+  } else {
+    rightPanelTitle.textContent = '🔬 Microscopic Bone (Osteon / Haversian)';
+    rightPanelBody.innerHTML = `
+      ${pinFocusHtml()}
+      <span class="badge">COMPACT (CORTICAL) VS. SPONGY BONE</span>
+      <p class="inspect-summary">Magnified cortical bone wedge showing a telescoping <strong>Osteon (Haversian System)</strong> with concentric <strong>Lamellae</strong>, <strong>Osteocytes &amp; Canaliculi</strong>, central <strong>Haversian Canal</strong>, horizontal <strong>Volkmann's Canals</strong>, and inner <strong>Spongy Bone</strong>!</p>
+      <div class="info-box clinical-box">
+        <h4>🧫 3 Key Bone Cells (OSCE Classic!)</h4>
+        <ul>
+          <li><strong>OsteoBLASTS ("Build"):</strong> Lay down fresh collagen &amp; calcium hydroxyapatite matrix.</li>
+          <li><strong>OsteoCLASTS ("Chew / Crush"):</strong> Large multinucleated cells resorbing bone under PTH control to release Ca²⁺.</li>
+          <li><strong>OsteoCYTES ("Maintain"):</strong> Mature bone cells living in lacunae, talking via tiny <strong>Canaliculi</strong> tunnels!</li>
+        </ul>
+      </div>
+      <div class="info-box">
+        <h4>🏥 Clinical Links</h4>
+        <ul>
+          <li><strong>Osteoporosis:</strong> Osteoclast resorption &gt; Osteoblast building → porous fragile trabeculae (hip/spine fractures).</li>
+          <li><strong>Rickets / Osteomalacia:</strong> Vitamin D deficiency → soft poorly mineralized bone.</li>
+        </ul>
+      </div>
+    `;
+  }
+}
+
 function renderSurgicalCircumcisionGuide() {
   rightPanelTitle.textContent = '🔪 NHS Surgical Guide: Circumcision';
   const methodGuides = {
@@ -383,15 +463,32 @@ function renderSurgicalCircumcisionGuide() {
 
   rightPanelBody.innerHTML = `
     ${pinFocusHtml()}
-    <span class="badge">NHS UK / BAUS CLINICAL PROTOCOL · EDUCATIONAL ONLY</span>
+    <span class="badge">NHS UK / BAUS / WHO PROTOCOL · EDUCATIONAL ONLY</span>
     <div class="inspect-title" style="font-size:15.5px;margin-bottom:6px;">${m.title}</div>
 
+    <div class="action-row" style="margin-bottom:10px;">
+      <button class="btn btn-primary" id="panelToggleVidBtn">${surgicalState.videoOpen ? '✕ Close Animated Video' : '🎬 Watch Animated Video'}</button>
+    </div>
+
     <div class="info-box clinical-box">
-      <h4>🏥 NHS Clinical Indications</h4>
+      <h4>🩺 Why &amp; When Do You Need Circumcision?</h4>
       <ul>
-        <li><strong>Phimosis:</strong> Tight non-retractable foreskin causing pain or urinary obstruction.</li>
-        <li><strong>Paraphimosis:</strong> Surgical emergency — retracted foreskin trapped behind glans cutting off blood flow.</li>
-        <li><strong>Recurrent Balanoposthitis &amp; Lichen Sclerosus (BXO):</strong> Chronic scarring inflammation.</li>
+        <li><strong>✅ Medical Reasons (When Needed):</strong>
+          (1) <strong>Pathological Phimosis</strong> (tight scarred foreskin that won't retract, causing pain, ballooning on urination, or UTIs);
+          (2) <strong>Paraphimosis (Emergency!)</strong> (foreskin trapped behind glans cutting off blood flow);
+          (3) <strong>Recurrent Balanitis / Balanoposthitis</strong> (repeated painful infections);
+          (4) <strong>Lichen Sclerosus / BXO</strong> (chronic white scarring).</li>
+        <li><strong>❌ When You Do NOT Need It:</strong> A healthy, easily retractable foreskin with normal washing does <strong>NOT</strong> medically need circumcision. <em>(Note: tight foreskin in babies/young boys is normal physiological development!)</em></li>
+        <li><strong>🌍 Preventive &amp; Cultural:</strong> Performed culturally/religiously (e.g., <em>Sunat / Khatan</em> in Malaysia) or preventively (WHO notes lower HIV transmission risk in high-prevalence regions, lower HPV/HSV-2/infant UTI, and very low penile cancer risk).</li>
+      </ul>
+    </div>
+
+    <div class="info-box mnemonic-box">
+      <h4>⚡ Does Circumcision Affect Sensitivity? (Evidence-Based!)</h4>
+      <ul>
+        <li><strong>Short Answer — NO Significant Loss of Overall Pleasure:</strong> Large systematic reviews (&gt;40,000 men) and quantitative sensory testing (<em>Journal of Urology</em>, Bossio et al.) find <strong>no statistically significant drop in glans sensitivity, sexual satisfaction, orgasm, or erectile function</strong> once healed.</li>
+        <li><strong>Weeks 1–4 Temporary Hypersensitivity:</strong> Right after surgery, the uncovered glans feels <em>extra</em> sensitive against clothing — this naturally settles in 2–4 weeks as the outer surface gently adapts.</li>
+        <li><strong>Anatomical Nuance:</strong> The removed foreskin flap contains fine-touch Meissner's receptors &amp; gliding skin mobility, so that flap is gone, while glans sensation stays intact. Proper technique (preserving the <strong>5 mm mucosal cuff</strong> &amp; protecting the frenulum) prevents tightness or discomfort!</li>
       </ul>
     </div>
 
@@ -415,6 +512,23 @@ function renderSurgicalCircumcisionGuide() {
       </ul>
     </div>
   `;
+
+  const vBtn = document.getElementById('panelToggleVidBtn');
+  if (vBtn) {
+    vBtn.addEventListener('click', () => toggleSurgicalVideo());
+  }
+}
+
+function toggleSurgicalVideo(forceVal = null) {
+  surgicalState.videoOpen = forceVal === null ? !surgicalState.videoOpen : forceVal;
+  if (surgicalState.videoOpen) {
+    surgicalVideo.setMethod(surgicalState.method);
+  }
+  surgicalVideo.setVisible(surgicalState.videoOpen);
+  if (currentMode === 'surgical') {
+    renderSurgicalCircumcisionGuide();
+    renderBottomDock();
+  }
 }
 
 function renderSkinHandGuide() {
@@ -636,7 +750,52 @@ function renderBottomDock() {
   }
   bottomDock.classList.remove('hidden');
 
-  if (currentMode === 'surgical') {
+  if (currentMode === 'skeleton') {
+    bottomDock.innerHTML = `
+      <div class="chip-grid">
+        <button class="chip-btn ${boneState.subMode === 'full_skeleton' ? 'active' : ''}" data-bs="full_skeleton">🦴 Full Skeleton (206)</button>
+        <button class="chip-btn ${boneState.subMode === 'long_bone' ? 'active' : ''}" data-bs="long_bone">🦴 Long Bone (Femur)</button>
+        <button class="chip-btn ${boneState.subMode === 'osteon' ? 'active' : ''}" data-bs="osteon">🔬 Osteon (Haversian)</button>
+      </div>
+      ${
+        boneState.subMode === 'full_skeleton'
+          ? `<div class="chip-grid">
+              <button class="chip-btn ${boneState.view === 'anterior' ? 'active' : ''}" data-bv="anterior">Anterior</button>
+              <button class="chip-btn ${boneState.view === 'posterior' ? 'active' : ''}" data-bv="posterior">Posterior</button>
+              <button class="chip-btn ${boneState.showOutline ? 'active' : ''}" id="boneOutlineBtn">👻 Body Outline</button>
+            </div>`
+          : ''
+      }
+    `;
+    bottomDock.querySelectorAll('[data-bs]').forEach((b) => {
+      b.addEventListener('click', () => {
+        boneState.subMode = b.dataset.bs;
+        boneState.view = 'anterior';
+        activePinCard = null;
+        engine.boneMod.setParams({ subMode: boneState.subMode });
+        const cam = engine.boneMod.getCameraForSubMode(boneState.subMode, 'anterior');
+        if (cam) engine.flyTo(cam.pos, cam.target, 0.45);
+        renderBoneSkeletonGuide();
+        renderBottomDock();
+      });
+    });
+    bottomDock.querySelectorAll('[data-bv]').forEach((b) => {
+      b.addEventListener('click', () => {
+        boneState.view = b.dataset.bv;
+        const cam = engine.boneMod.getCameraForSubMode('full_skeleton', boneState.view);
+        if (cam) engine.flyTo(cam.pos, cam.target, 0.5);
+        renderBottomDock();
+      });
+    });
+    const outBtn = document.getElementById('boneOutlineBtn');
+    if (outBtn) {
+      outBtn.addEventListener('click', () => {
+        boneState.showOutline = !boneState.showOutline;
+        engine.boneMod.setParams({ showOutline: boneState.showOutline });
+        renderBottomDock();
+      });
+    }
+  } else if (currentMode === 'surgical') {
     const methods = [
       ['forceps_guided', '01 Forceps-Guided'],
       ['sleeve_resection', '02 Sleeve'],
@@ -654,9 +813,10 @@ function renderBottomDock() {
     bottomDock.innerHTML = `
       <div class="chip-grid">
         ${methods.map(([id, lbl]) => `<button class="chip-btn ${surgicalState.method === id ? 'active' : ''}" data-sm="${id}">${lbl}</button>`).join('')}
+        <button class="chip-btn ${surgicalState.videoOpen ? 'active' : ''}" id="dockVidBtn">${surgicalState.videoOpen ? '✕ Hide Video' : '🎬 Watch Video'}</button>
       </div>
       <div class="chip-grid">
-        <button class="btn btn-primary" style="flex:0 0 auto;padding:5px 11px;" id="playWalkBtn">${surgicalState.walkthroughPlaying ? '⏸ Stop Walkthrough' : '▶ Play Full Process'}</button>
+        <button class="btn btn-primary" style="flex:0 0 auto;padding:5px 11px;" id="playWalkBtn">${surgicalState.walkthroughPlaying ? '⏸ Stop Walkthrough' : '▶ Play 3D Steps'}</button>
         ${stages.map(([st, lbl]) => `<button class="chip-btn ${surgicalState.stage === st ? 'active' : ''}" data-st="${st}">${lbl}</button>`).join('')}
       </div>
     `;
@@ -666,7 +826,7 @@ function renderBottomDock() {
         surgicalState.walkthroughPlaying = false;
         surgicalState.stage = surgicalState.method === 'stapler_zsr' ? 2 : 0;
         activePinCard = null;
-        surgicalVideo.setMethod(surgicalState.method);
+        if (surgicalState.videoOpen) surgicalVideo.setMethod(surgicalState.method);
         engine.surgicalMod.setParams({ method: surgicalState.method, stage: surgicalState.stage, walkthroughPlaying: false });
         renderSurgicalCircumcisionGuide();
         renderBottomDock();
@@ -680,6 +840,7 @@ function renderBottomDock() {
         renderBottomDock();
       });
     });
+    document.getElementById('dockVidBtn').addEventListener('click', () => toggleSurgicalVideo());
     document.getElementById('playWalkBtn').addEventListener('click', () => {
       surgicalState.walkthroughPlaying = !surgicalState.walkthroughPlaying;
       if (surgicalState.walkthroughPlaying) surgicalState.stage = 0;
@@ -853,59 +1014,173 @@ function updateTelemetry(mode, data) {
 }
 
 // =========================================================================
-// OSCE EXAM QUIZ
+// 60-QUESTION OXBRIDGE / TOP-10 MEDICAL SCHOOL OSCE & SBA EXAM ENGINE
 // =========================================================================
+function updateQuizScoreLine() {
+  const pct = quizAttempted > 0 ? Math.round((quizScore / (quizAttempted * 10)) * 100) : 0;
+  quizScoreEl.textContent = `Score: ${quizScore} (${pct}%) · Streak: ${quizStreak} 🔥`;
+}
+
+function startQuizTimer() {
+  stopQuizTimer();
+  quizTimerHandle = setInterval(() => {
+    quizSeconds += 1;
+    const mm = String(Math.floor(quizSeconds / 60)).padStart(2, '0');
+    const ss = String(quizSeconds % 60).padStart(2, '0');
+    quizTimerEl.textContent = `⏱ ${mm}:${ss}`;
+  }, 1000);
+}
+
+function stopQuizTimer() {
+  if (quizTimerHandle) {
+    clearInterval(quizTimerHandle);
+    quizTimerHandle = null;
+  }
+}
+
+function rebuildQuizDeck(filter = quizFilter, doShuffle = false) {
+  quizFilter = filter;
+  quizDeck =
+    filter === 'spotter'
+      ? MEDICAL_EXAM_60.filter((q) => q.type === 'spotter')
+      : filter === 'sba'
+      ? MEDICAL_EXAM_60.filter((q) => q.type === 'sba')
+      : [...MEDICAL_EXAM_60];
+  if (doShuffle) {
+    for (let i = quizDeck.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [quizDeck[i], quizDeck[j]] = [quizDeck[j], quizDeck[i]];
+    }
+  }
+  quizIndex = 0;
+  loadOsceStation();
+}
+
 function loadOsceStation() {
-  const q = OSCE_QUESTIONS[quizIndex];
+  const q = quizDeck[quizIndex];
+  if (!q) return;
   quizAnswered = false;
-  quizProgress.textContent = `OSCE Station ${quizIndex + 1} / ${OSCE_QUESTIONS.length}`;
-  quizScoreEl.textContent = `Score: ${quizScore} · Streak: ${quizStreak} 🔥`;
-  quizPrompt.textContent = q.prompt;
+  quizProgress.textContent = `Question ${quizIndex + 1} / ${quizDeck.length}`;
+  updateQuizScoreLine();
+  quizCategoryEl.textContent =
+    q.type === 'spotter'
+      ? `${q.category.toUpperCase()} · 🎯 3D SPOTTER (CLICK ORGAN ON ATLAS!)`
+      : `${q.category.toUpperCase()} · 📝 OXBRIDGE CLINICAL SBA`;
+  quizPrompt.textContent = `Q${q.id}. ${q.prompt}`;
   quizFeedback.className = 'quiz-feedback';
   quizFeedback.textContent = '';
 
-  engine.selectOrgan(null);
-  engine.atlasMod.resetAll();
-  engine.setCameraPreset(q.targetId === 'spinal_cord' || q.targetId.includes('kidney') ? 'back' : 'front');
+  if (q.type === 'sba') {
+    const letters = ['A', 'B', 'C', 'D'];
+    quizOptionsEl.innerHTML = q.options
+      .map(
+        (opt, idx) =>
+          `<button class="quiz-opt-btn" data-qopt="${idx}"><strong>${letters[idx]}.</strong> ${opt}</button>`
+      )
+      .join('');
+    quizOptionsEl.querySelectorAll('[data-qopt]').forEach((btn) => {
+      btn.addEventListener('click', () => handleSbaAnswer(parseInt(btn.dataset.qopt, 10)));
+    });
+  } else {
+    quizOptionsEl.innerHTML = `<div class="info-box" style="margin-bottom:0;font-size:11.8px;">👆 Rotate the <strong>3D Human Body</strong> on the left and <strong>click the target organ directly</strong>!</div>`;
+    engine.selectOrgan(null);
+    engine.atlasMod.resetAll();
+    const isBack = q.targetId === 'spinal_cord' || q.targetId.includes('kidney');
+    engine.flyTo(isBack ? [-0.28, 0.25, -1.95] : [0.35, 0.25, 1.95], [0.22, 0.14, -0.02], 0.45);
+  }
+}
+
+function handleSbaAnswer(choiceIdx) {
+  if (quizAnswered) return;
+  const q = quizDeck[quizIndex];
+  if (!q || q.type !== 'sba') return;
+  quizAnswered = true;
+  quizAttempted += 1;
+  const btns = quizOptionsEl.querySelectorAll('[data-qopt]');
+  btns.forEach((b, i) => {
+    b.disabled = true;
+    if (i === q.answer) b.classList.add('correct');
+    else if (i === choiceIdx && choiceIdx !== q.answer) b.classList.add('wrong');
+  });
+
+  if (choiceIdx === q.answer) {
+    quizScore += 10;
+    quizStreak += 1;
+    quizFeedback.className = 'quiz-feedback ok';
+    quizFeedback.innerHTML = `✅ <strong>Correct!</strong> ${q.explanation}`;
+  } else {
+    quizStreak = 0;
+    quizFeedback.className = 'quiz-feedback err';
+    quizFeedback.innerHTML = `❌ <strong>Incorrect.</strong> ${q.explanation}`;
+  }
+  updateQuizScoreLine();
 }
 
 function handleOsceAnswer(organId) {
   if (quizAnswered) return;
-  const q = OSCE_QUESTIONS[quizIndex];
+  const q = quizDeck[quizIndex];
+  if (!q || q.type !== 'spotter') return;
   const target = NIH_ORGANS[q.targetId];
   const clicked = NIH_ORGANS[organId];
 
   if (organId === q.targetId) {
     quizAnswered = true;
+    quizAttempted += 1;
     quizScore += 10;
     quizStreak += 1;
-    quizScoreEl.textContent = `Score: ${quizScore} · Streak: ${quizStreak} 🔥`;
+    updateQuizScoreLine();
     quizFeedback.className = 'quiz-feedback ok';
-    quizFeedback.innerHTML = `✅ <strong>Correct! ${target.name}</strong> (<em>${target.latin}</em>). ${target.mnemonic}`;
+    quizFeedback.innerHTML = `✅ <strong>Correct! ${target.name}</strong> (<em>${target.latin}</em>). ${q.explanation}`;
     engine.selectOrgan(q.targetId, null, true);
   } else {
     quizStreak = 0;
-    quizScoreEl.textContent = `Score: ${quizScore} · Streak: ${quizStreak} 🔥`;
+    updateQuizScoreLine();
     quizFeedback.className = 'quiz-feedback err';
-    quizFeedback.innerHTML = `❌ You clicked <strong>${clicked ? clicked.name : 'another organ'}</strong>. Rotate 360° or use Surgical Hint!`;
+    quizFeedback.innerHTML = `❌ You clicked <strong>${clicked ? clicked.name : 'another organ'}</strong>. Rotate 360° or tap 💡 Hint!`;
   }
 }
 
+document.getElementById('quizFilterRow').addEventListener('click', (e) => {
+  const fBtn = e.target.closest('[data-qf]');
+  if (fBtn) {
+    document.querySelectorAll('#quizFilterRow [data-qf]').forEach((b) => b.classList.remove('active'));
+    fBtn.classList.add('active');
+    rebuildQuizDeck(fBtn.dataset.qf, false);
+  }
+});
+document.getElementById('quizShuffleBtn').addEventListener('click', () => rebuildQuizDeck(quizFilter, true));
+document.getElementById('quizPrevBtn').addEventListener('click', () => {
+  quizIndex = (quizIndex - 1 + quizDeck.length) % quizDeck.length;
+  loadOsceStation();
+});
 document.getElementById('quizHintBtn').addEventListener('click', () => {
+  const q = quizDeck[quizIndex];
+  if (!q) return;
   quizFeedback.className = 'quiz-feedback hint';
-  quizFeedback.textContent = `💡 Hint: ${OSCE_QUESTIONS[quizIndex].hint}`;
+  quizFeedback.textContent = `💡 Hint: ${q.hint}`;
 });
 document.getElementById('quizRevealBtn').addEventListener('click', () => {
-  const q = OSCE_QUESTIONS[quizIndex];
-  const t = NIH_ORGANS[q.targetId];
+  const q = quizDeck[quizIndex];
+  if (!q) return;
   quizAnswered = true;
   quizStreak = 0;
+  updateQuizScoreLine();
   quizFeedback.className = 'quiz-feedback hint';
-  quizFeedback.innerHTML = `👁 Answer: <strong>${t.name}</strong> (<em>${t.latin}</em>) — highlighted on the NIH 3D Atlas!`;
-  engine.selectOrgan(q.targetId, null, true);
+  if (q.type === 'spotter') {
+    const t = NIH_ORGANS[q.targetId];
+    quizFeedback.innerHTML = `👁 Answer: <strong>${t.name}</strong> (<em>${t.latin}</em>) — ${q.explanation}`;
+    engine.selectOrgan(q.targetId, null, true);
+  } else {
+    const letters = ['A', 'B', 'C', 'D'];
+    quizOptionsEl.querySelectorAll('[data-qopt]').forEach((b, i) => {
+      b.disabled = true;
+      if (i === q.answer) b.classList.add('correct');
+    });
+    quizFeedback.innerHTML = `👁 Correct Answer: <strong>${letters[q.answer]}</strong> — ${q.explanation}`;
+  }
 });
 document.getElementById('quizNextBtn').addEventListener('click', () => {
-  quizIndex = (quizIndex + 1) % OSCE_QUESTIONS.length;
+  quizIndex = (quizIndex + 1) % quizDeck.length;
   loadOsceStation();
 });
 
@@ -918,11 +1193,18 @@ function switchMode(newMode) {
   document.querySelectorAll('.mode-btn').forEach((b) => b.classList.toggle('active', b.dataset.mode === newMode));
   hoverTooltip.style.display = 'none';
   stepBanner.classList.toggle('active', false);
-  surgicalVideo.setVisible(newMode === 'surgical');
-  if (newMode === 'surgical') {
-    surgicalVideo.setMethod(surgicalState.method);
+
+  // Circumcision video stays CLOSED until the user clicks "Watch Video" (never pops up uninvited!)
+  if (newMode !== 'surgical') {
+    surgicalState.videoOpen = false;
+    surgicalVideo.setVisible(false);
+  } else {
+    surgicalState.videoOpen = false;
+    surgicalVideo.setVisible(false);
     engine.surgicalMod.setParams({ method: surgicalState.method, stage: surgicalState.stage });
   }
+
+  if (newMode !== 'quiz') stopQuizTimer();
 
   engine.setMode(newMode);
 
@@ -931,6 +1213,10 @@ function switchMode(newMode) {
   quizBanner.classList.toggle('active', newMode === 'quiz');
 
   if (newMode === 'atlas') renderAtlasInspector(engine.selectedOrganId, engine.selectedSubmeshName);
+  else if (newMode === 'skeleton') {
+    engine.boneMod.setParams({ subMode: boneState.subMode, showOutline: boneState.showOutline });
+    renderBoneSkeletonGuide();
+  }
   else if (newMode === 'surgical') renderSurgicalCircumcisionGuide();
   else if (newMode === 'skin_hand') {
     engine.skinHandMod.setParams({ subMode: skinHandState.subMode, maleCircumcised: skinHandState.maleCircumcised });
@@ -939,9 +1225,9 @@ function switchMode(newMode) {
   else if (newMode === 'blood') renderBloodGuide();
   else if (newMode === 'physio') renderPhysioGuide();
   else if (newMode === 'quiz') {
-    quizIndex = 0;
-    quizScore = 0;
-    quizStreak = 0;
+    quizSeconds = 0;
+    quizTimerEl.textContent = '⏱ 00:00';
+    startQuizTimer();
     loadOsceStation();
   }
   renderBottomDock();

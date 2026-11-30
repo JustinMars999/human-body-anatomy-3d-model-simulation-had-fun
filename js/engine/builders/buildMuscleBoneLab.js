@@ -118,28 +118,38 @@ export function buildMuscleBoneLab(onLabelSelect = null) {
   lowerLegPivot.position.set(0, -0.32, 0);
   kneeGroup.add(lowerLegPivot);
 
-  const tibia = makeShaft(1.28, 0.068, 0.105, boneMat);
-  tibia.position.set(0, -0.68, 0.02);
-  const fibula = makeShaft(1.22, 0.032, 0.048, boneMat);
-  fibula.position.set(-0.08, -0.7, -0.07);
+  const tibia = makeShaft(1.26, 0.068, 0.105, boneMat);
+  tibia.position.set(0, -0.66, 0.02);
+  const fibula = makeShaft(1.2, 0.032, 0.048, boneMat);
+  fibula.position.set(-0.08, -0.68, -0.07);
+  // Sculpted anatomical Foot pointing clearly FORWARD (+X = toes, -X = heel!)
+  const kneeHeel = new THREE.Mesh(new THREE.SphereGeometry(0.085, 14, 12), boneMat);
+  kneeHeel.scale.set(1.15, 0.85, 0.9);
+  kneeHeel.position.set(-0.04, -1.32, 0);
+  const kneeFoot = new THREE.Mesh(new THREE.CapsuleGeometry(0.065, 0.34, 8, 12), boneMat);
+  kneeFoot.rotation.z = Math.PI / 2;
+  kneeFoot.scale.set(0.82, 1.0, 1.15);
+  kneeFoot.position.set(0.16, -1.34, 0);
+  lowerLegPivot.add(tibia, fibula, kneeHeel, kneeFoot);
+
+  // Patella sits on the ANTERIOR (+X) front of the knee joint (never rotates under the knee!)
   const patella = new THREE.Mesh(new THREE.SphereGeometry(0.095, 16, 14), boneMat);
-  patella.scale.set(0.65, 1.05, 0.95);
-  patella.position.set(0.16, 0.02, 0);
-  const footBox = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.12, 0.18), boneMat);
-  footBox.position.set(0.14, -1.36, 0);
-  lowerLegPivot.add(tibia, fibula, patella, footBox);
+  patella.scale.set(0.62, 1.05, 0.92);
+  patella.position.set(0.18, -0.26, 0);
+  kneeGroup.add(patella);
 
   const quadBelly = new THREE.Mesh(new THREE.SphereGeometry(0.18, 20, 16), quadMat);
   const quadTendon = new THREE.Mesh(new THREE.CylinderGeometry(0.042, 0.038, 1, 10), tendonMat);
+  const patellarLig = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.034, 1, 10), tendonMat);
   const hamBelly = new THREE.Mesh(new THREE.SphereGeometry(0.16, 20, 16), hamMat);
   const hamTendon = new THREE.Mesh(new THREE.CylinderGeometry(0.038, 0.032, 1, 10), tendonMat);
-  kneeGroup.add(quadBelly, quadTendon, hamBelly, hamTendon);
+  kneeGroup.add(quadBelly, quadTendon, patellarLig, hamBelly, hamTendon);
 
   addPin(kneeGroup, 'Femur (Thigh Bone)', [0, 0.65, 0.15], '#94a3b8', 'Longest, strongest bone in the human body.');
-  addPin(kneeGroup, 'Quadriceps Femoris (Extensor)', [0.38, 0.42, 0.12], '#dc2626', '4 anterior thigh muscles (Femoral nerve) that straighten/extend the knee via the Patella.');
-  addPin(kneeGroup, 'Hamstrings (Flexor)', [-0.36, 0.35, 0.12], '#b91c1c', '3 posterior thigh muscles (Sciatic nerve) that bend/flex the knee and extend the hip.');
-  addPin(lowerLegPivot, 'Patella (Kneecap)', [0.24, 0.06, 0.12], '#f59e0b', 'Largest sesamoid bone — boosts Quadriceps mechanical leverage across the knee joint.');
-  addPin(lowerLegPivot, 'Tibia & Fibula', [0.12, -0.78, 0.14], '#94a3b8', 'Tibia bears ~88% of leg weight; Fibula stabilizes the lateral ankle.');
+  addPin(kneeGroup, 'Quadriceps Femoris (Front Extensor)', [0.38, 0.42, 0.12], '#dc2626', '4 anterior thigh muscles (Femoral nerve) pulling the Patella to straighten/extend the knee forward.');
+  addPin(kneeGroup, 'Hamstrings (Back Flexor)', [-0.36, 0.35, 0.12], '#b91c1c', '3 posterior thigh muscles (Sciatic nerve) pulling the shin backward to bend/flex the knee.');
+  addPin(kneeGroup, 'Patella (Anterior Kneecap)', [0.28, -0.24, 0.12], '#f59e0b', 'Largest sesamoid bone sitting in front of the knee — boosts Quadriceps leverage via the Patellar Ligament.');
+  addPin(lowerLegPivot, 'Tibia, Fibula & Foot (Toes Forward)', [0.16, -0.82, 0.14], '#94a3b8', 'Knee is a modified hinge joint: flexes smoothly backward (0°–135°) toward the Hamstrings while toes point forward!');
 
   // =========================================================================
   // REGION 3: ANKLE & FOOT (Gastrocnemius/Soleus + Achilles Tendon — Class 2 Lever!)
@@ -364,15 +374,24 @@ export function buildMuscleBoneLab(onLabelSelect = null) {
       alignCyl(triT1, tOrigin, tMid.clone().lerp(tOrigin, 0.55));
       alignCyl(triT2, tMid.clone().lerp(tIns, 0.55), tIns);
     } else if (state.region === 'knee') {
-      // 0 = straight (extended), 1 = bent backward 110°
-      lowerLegPivot.rotation.z = -ratio * 1.85;
+      // 0 = straight (extended), 1 = naturally bent BACKWARD 105° toward the Hamstrings!
+      lowerLegPivot.rotation.z = -ratio * 1.72;
+      lowerLegPivot.updateMatrixWorld(true);
+      const tibTubWorld = new THREE.Vector3(0.09, -0.24, 0).applyMatrix4(lowerLegPivot.matrixWorld);
+      const hamInsWorld = new THREE.Vector3(-0.08, -0.22, 0).applyMatrix4(lowerLegPivot.matrixWorld);
+
+      // Patella glides smoothly slightly downward/anterior over the femoral groove during flexion
+      const patPos = new THREE.Vector3(0.18 - ratio * 0.03, -0.26 - ratio * 0.06, 0);
+      patella.position.copy(patPos);
+
       quadBelly.position.set(0.18, 0.42, 0);
-      quadBelly.scale.set(1.22 - ratio * 0.35, 1.9 + ratio * 0.25, 1.1 - ratio * 0.25);
-      alignCyl(quadTendon, new THREE.Vector3(0.16, 0.12, 0), new THREE.Vector3(0.16, -0.32, 0));
+      quadBelly.scale.set(1.22 - ratio * 0.32, 1.85 + ratio * 0.22, 1.1 - ratio * 0.22);
+      alignCyl(quadTendon, new THREE.Vector3(0.18, 0.14, 0), patPos);
+      alignCyl(patellarLig, patPos, tibTubWorld);
 
       hamBelly.position.set(-0.18, 0.36, 0);
-      hamBelly.scale.set(0.85 + ratio * 0.45, 2.0 - ratio * 0.35, 0.85 + ratio * 0.35);
-      alignCyl(hamTendon, new THREE.Vector3(-0.15, 0.05, 0), new THREE.Vector3(-0.14, -0.48, 0));
+      hamBelly.scale.set(0.85 + ratio * 0.44, 1.95 - ratio * 0.35, 0.85 + ratio * 0.35);
+      alignCyl(hamTendon, new THREE.Vector3(-0.18, 0.04, 0), hamInsWorld);
     } else if (state.region === 'ankle') {
       // Plantarflexion: foot points downward as calf shortens & pulls heel upward!
       footPivot.rotation.z = -ratio * 0.65;

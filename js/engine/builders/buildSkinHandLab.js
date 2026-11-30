@@ -98,50 +98,104 @@ export function buildSkinHandLab(onLabelSelect = null) {
     hPivot.add(foll, hair, arrector);
   });
 
-  // Eccrine Sweat Gland (Semi-transparent golden duct so rising cyan sweat drops are visible INSIDE the duct!)
+  // =========================================================================
+  // ECCRINE SWEAT GLAND (Tightly Coiled Gland Knot in Dermis -> Wavy Duct -> Surface Sweat Pore!)
+  // + APOCRINE SWEAT GLAND (Coiled Knot draining into Hair Follicle — matching textbook plate!)
+  // =========================================================================
+  const eccrineCoilMat = new THREE.MeshStandardMaterial({ color: 0x0ea5e9, roughness: 0.34, transparent: true, opacity: 0.72 });
+  const apocrineCoilMat = new THREE.MeshStandardMaterial({ color: 0x6366f1, roughness: 0.36 });
+
+  // 1. Tightly Coiled Eccrine Secretory Gland Knot deep in the Dermis!
+  const eccCoilPts = [];
+  for (let i = 0; i <= 42; i++) {
+    const t = i / 42;
+    const ang = t * Math.PI * 6.5;
+    const r = 0.13 * Math.sin(t * Math.PI) + 0.04;
+    eccCoilPts.push(new THREE.Vector3(
+      0.16 + Math.cos(ang) * r,
+      -0.22 + t * 0.24 + Math.sin(ang * 2) * 0.025,
+      0.34 + Math.sin(ang) * r * 0.75
+    ));
+  }
+  const eccCoilMesh = new THREE.Mesh(
+    new THREE.TubeGeometry(new THREE.CatmullRomCurve3(eccCoilPts), 64, 0.026, 8, false),
+    eccrineCoilMat
+  );
+  skinGroup.add(eccCoilMesh);
+
+  // 2. Wavy Translucent Eccrine Excretory Duct rising from the Coiled Gland up to the Surface Sweat Pore!
   const ductCurve = new THREE.CatmullRomCurve3([
-    new THREE.Vector3(0.18, -0.15, 0.38),
-    new THREE.Vector3(0.28, -0.05, 0.32),
-    new THREE.Vector3(0.14, 0.08, 0.42),
-    new THREE.Vector3(0.24, 0.36, 0.36),
+    new THREE.Vector3(0.18, -0.02, 0.35),
+    new THREE.Vector3(0.24, 0.22, 0.37),
+    new THREE.Vector3(0.17, 0.48, 0.35),
+    new THREE.Vector3(0.24, 0.74, 0.36),
     new THREE.Vector3(0.22, 0.97, 0.34),
   ]);
   skinGroup.add(
     new THREE.Mesh(
-      new THREE.TubeGeometry(ductCurve, 32, 0.044, 10, false),
-      new THREE.MeshStandardMaterial({ color: 0xf59e0b, transparent: true, opacity: 0.38, depthWrite: false })
+      new THREE.TubeGeometry(ductCurve, 32, 0.036, 10, false),
+      new THREE.MeshStandardMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.44, depthWrite: false })
     )
   );
 
-  // Vivid Blue Sweat Pore rim on Epidermis
+  // 3. Coiled Apocrine Sweat Gland deep on the right emptying directly into the Hair Follicle!
+  const apoCoilPts = [];
+  for (let i = 0; i <= 36; i++) {
+    const t = i / 36;
+    const ang = t * Math.PI * 5.5;
+    const r = 0.12 * Math.sin(t * Math.PI) + 0.035;
+    apoCoilPts.push(new THREE.Vector3(
+      0.74 + Math.cos(ang) * r,
+      -0.28 + t * 0.28,
+      -0.06 + Math.sin(ang) * r * 0.7
+    ));
+  }
+  const apoDuctCurve = new THREE.CatmullRomCurve3([
+    new THREE.Vector3(0.74, 0.0, -0.06),
+    new THREE.Vector3(0.72, 0.32, -0.08),
+    new THREE.Vector3(0.56, 0.56, -0.14), // drains straight into right hair follicle!
+  ]);
+  skinGroup.add(
+    new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(apoCoilPts), 54, 0.025, 8, false), apocrineCoilMat),
+    new THREE.Mesh(new THREE.TubeGeometry(apoDuctCurve, 22, 0.022, 8, false), apocrineCoilMat)
+  );
+
+  // Glossy Sweat Pore & Surface Pool Ring on Epidermis
   const poreRim = new THREE.Mesh(
-    new THREE.TorusGeometry(0.052, 0.014, 8, 18),
+    new THREE.TorusGeometry(0.056, 0.015, 8, 18),
     new THREE.MeshBasicMaterial({ color: 0x0284c7 })
   );
   poreRim.rotation.x = Math.PI / 2;
-  poreRim.position.set(0.22, 0.965, 0.34);
-  skinGroup.add(poreRim);
+  poreRim.position.set(0.22, 0.966, 0.34);
+  const surfaceSweatPool = new THREE.Mesh(
+    new THREE.CircleGeometry(0.14, 24),
+    new THREE.MeshPhysicalMaterial({ color: 0x38bdf8, roughness: 0.08, transparent: true, opacity: 0.52 })
+  );
+  surfaceSweatPool.rotation.x = -Math.PI / 2;
+  surfaceSweatPool.position.set(0.22, 0.968, 0.34);
+  skinGroup.add(poreRim, surfaceSweatPool);
 
-  // Vivid High-Contrast Cyan Sweat Droplets traveling up INSIDE the Eccrine Duct!
-  const sweatMat = new THREE.MeshStandardMaterial({ color: 0x0284c7, emissive: 0x0369a1, emissiveIntensity: 0.45, roughness: 0.15 });
+  // Sweat Droplets secreted FROM the coiled Eccrine gland & rising smoothly up INSIDE the duct to the pore!
+  const sweatMat = new THREE.MeshStandardMaterial({ color: 0x0284c7, emissive: 0x0369a1, emissiveIntensity: 0.45, roughness: 0.12 });
   const sweatDrops = [];
   for (let i = 0; i < 6; i++) {
-    const drop = new THREE.Mesh(new THREE.SphereGeometry(0.036, 12, 10), sweatMat);
+    const drop = new THREE.Mesh(new THREE.SphereGeometry(0.032, 12, 10), sweatMat);
     skinGroup.add(drop);
     sweatDrops.push({ mesh: drop, phase: i / 6 });
   }
 
-  // Vivid Blue Surface Sweat Beads + Rising Cooling Vapor Droplets above Epidermis (clear on light & dark!)
+  // Realistic Surface Sweat Beads spreading out across the Epidermis from the pore (plus gentle cooling shimmer!)
   const vaporDrops = [];
-  const vaporMat = new THREE.MeshBasicMaterial({ color: 0x0284c7, transparent: true, opacity: 0.88 });
-  for (let i = 0; i < 10; i++) {
-    const bead = new THREE.Mesh(new THREE.SphereGeometry(0.046, 12, 10), vaporMat.clone());
+  const vaporMat = new THREE.MeshPhysicalMaterial({ color: 0x0ea5e9, roughness: 0.08, transparent: true, opacity: 0.85 });
+  for (let i = 0; i < 8; i++) {
+    const bead = new THREE.Mesh(new THREE.SphereGeometry(0.044, 12, 10), vaporMat.clone());
+    bead.scale.set(1.15, 0.55, 1.15); // flattened glossy water droplet resting ON the skin surface!
     skinGroup.add(bead);
     vaporDrops.push({
       mesh: bead,
-      phase: i / 10,
-      angle: (i / 10) * Math.PI * 2,
-      spread: 0.14 + (i % 3) * 0.12,
+      phase: i / 8,
+      angle: (i / 8) * Math.PI * 2,
+      spread: 0.14 + (i % 3) * 0.11,
     });
   }
 
@@ -173,7 +227,8 @@ export function buildSkinHandLab(onLabelSelect = null) {
   addPin(skinGroup, 'Hypodermis (Adipose Fat)', [0.98, -0.48, 0.5], '#eab308', 'Subcutaneous fat layer for energy storage, shock absorption, insulation, and subcutaneous injection site (e.g., insulin).');
   addPin(skinGroup, 'Sebaceous (Oil) Gland', [-0.74, 0.48, 0.25], '#f59e0b', 'Secretes sebum (natural oil) into hair follicle to lubricate hair and waterproof skin.');
   addPin(skinGroup, 'Arrector Pili Muscle', [-0.22, 0.52, 0.25], '#dc2626', 'Tiny smooth muscle (sympathetic control) that contracts in cold/fear to pull hair upright ("goosebumps").');
-  addPin(skinGroup, 'Eccrine Sweat Gland', [0.3, 0.85, 0.42], '#ca8a04', 'Coiled tubular gland secreting watery sweat onto skin pores for evaporative body cooling.');
+  addPin(skinGroup, 'Eccrine Sweat Gland (Coiled -> Pore)', [0.16, -0.14, 0.44], '#0284c7', 'Tightly coiled tubular gland in the Dermis that produces watery sweat & pumps it up the wavy duct to the Epidermis Sweat Pore for evaporative cooling!');
+  addPin(skinGroup, 'Apocrine Sweat Gland (To Hair Follicle)', [0.78, -0.14, -0.02], '#6366f1', 'Larger coiled gland (axilla/groin) draining into the Hair Follicle; becomes active at puberty.');
   addPin(skinGroup, 'Pacinian Corpuscle', [-0.08, -0.16, 0.62], '#eab308', 'Onion-like deep mechanoreceptor detecting high-frequency vibration and firm pressure.');
   addPin(skinGroup, 'Cutaneous Artery & Vein', [0.55, -0.25, 0.68], '#e11d48', 'Dermal vascular plexus delivering oxygen/nutrients and dilating/constricting for thermoregulation.');
 
@@ -574,61 +629,72 @@ export function buildSkinHandLab(onLabelSelect = null) {
 
   shaftGroup.add(mShaft, mGlans, mPrepuce);
 
-  // 6. Smooth Scrotal Sac enclosing Testicle (Testis) & Epididymis!
-  const mScrotum = new THREE.Mesh(new THREE.SphereGeometry(0.42, 26, 20), scrotumMat);
-  mScrotum.scale.set(0.95, 1.15, 0.88);
-  mScrotum.position.set(-0.22, -0.74, 0);
+  // 6. Paired 3D Scrotal Sac enclosing BOTH Left & Right Testicles + Paired Epididymis!
+  // Classic medical anatomy detail: the Left testicle naturally hangs slightly lower than the Right!
+  const mScrotum = new THREE.Mesh(new THREE.SphereGeometry(0.46, 28, 22), scrotumMat);
+  mScrotum.scale.set(0.92, 1.15, 1.18);
+  mScrotum.position.set(-0.22, -0.76, 0);
+  maleReproGroup.add(mScrotum);
 
-  const mTestis = new THREE.Mesh(new THREE.SphereGeometry(0.24, 24, 18), testisMat);
-  mTestis.scale.set(0.84, 1.16, 0.84);
-  mTestis.position.set(-0.24, -0.78, 0);
+  [-1, 1].forEach((side) => {
+    const zPos = side * 0.22; // Left (+0.22) and Right (-0.22) side-by-side in 3D!
+    const yDrop = side > 0 ? -0.05 : 0.02; // Left testicle hangs slightly lower!
 
-  const mEpi = new THREE.Mesh(
-    new THREE.TubeGeometry(
-      new THREE.CatmullRomCurve3([
-        new THREE.Vector3(-0.22, -0.52, 0),
-        new THREE.Vector3(-0.02, -0.68, 0),
-        new THREE.Vector3(-0.08, -0.96, 0),
-      ]),
-      18,
-      0.062,
-      12,
-      false
-    ),
-    prostMat
-  );
+    const tMesh = new THREE.Mesh(new THREE.SphereGeometry(0.21, 24, 18), testisMat);
+    tMesh.scale.set(0.86, 1.14, 0.78);
+    tMesh.position.set(-0.22, -0.78 + yDrop, zPos);
 
-  // 7. Looping Vas Deferens arching gracefully UP over Pubic Bone & OVER Bladder -> Ejaculatory Duct!
-  const mVas = new THREE.Mesh(
-    new THREE.TubeGeometry(
-      new THREE.CatmullRomCurve3([
-        new THREE.Vector3(-0.08, -0.96, 0.04),
-        new THREE.Vector3(-0.18, -0.25, 0.08),
-        new THREE.Vector3(-0.46, 0.56, 0.08),
-        new THREE.Vector3(-0.18, 1.04, 0.05),
-        new THREE.Vector3(0.36, 0.96, 0.02),
-        new THREE.Vector3(0.46, 0.44, 0.0),
-        new THREE.Vector3(0.20, 0.16, 0.0),
-      ]),
-      40,
-      0.028,
-      10,
-      false
-    ),
-    artMat
-  );
+    const epiMesh = new THREE.Mesh(
+      new THREE.TubeGeometry(
+        new THREE.CatmullRomCurve3([
+          new THREE.Vector3(-0.20, -0.54 + yDrop, zPos),
+          new THREE.Vector3(-0.02, -0.68 + yDrop, zPos),
+          new THREE.Vector3(-0.08, -0.94 + yDrop, zPos),
+        ]),
+        18,
+        0.054,
+        12,
+        false
+      ),
+      prostMat
+    );
 
-  // 8. Smooth Anatomical S-Curved Urethra (Bladder -> Prostate -> Bulbous Urethra -> Penile Shaft -> Glans Tip!)
+    // Paired Vas Deferens looping symmetrically up from EACH Epididymis over the Bladder -> Prostate!
+    const vasMesh = new THREE.Mesh(
+      new THREE.TubeGeometry(
+        new THREE.CatmullRomCurve3([
+          new THREE.Vector3(-0.08, -0.94 + yDrop, zPos),
+          new THREE.Vector3(-0.18, -0.25, zPos * 0.85),
+          new THREE.Vector3(-0.44, 0.50, zPos * 0.65),
+          new THREE.Vector3(-0.16, 0.96, zPos * 0.5),
+          new THREE.Vector3(0.36, 0.88, zPos * 0.35),
+          new THREE.Vector3(0.45, 0.38, zPos * 0.2),
+          new THREE.Vector3(0.18, 0.14, zPos * 0.1),
+        ]),
+        40,
+        0.025,
+        10,
+        false
+      ),
+      artMat
+    );
+
+    maleReproGroup.add(tMesh, epiMesh, vasMesh);
+  });
+
+  // 8. Smooth Anatomical S-Curved Urethra (Centered internally at z = 0 with subtle translucency on shaft skin!)
+  shaftSkinMat.transparent = true;
+  shaftSkinMat.opacity = 0.84;
   const mUrethra = new THREE.Mesh(
     new THREE.TubeGeometry(
       new THREE.CatmullRomCurve3([
-        new THREE.Vector3(0.14, 0.36, 0.08),
-        new THREE.Vector3(0.15, 0.12, 0.08),
-        new THREE.Vector3(0.04, -0.08, 0.08),
-        new THREE.Vector3(-0.26, -0.04, 0.08),
-        new THREE.Vector3(-0.52, -0.14, 0.08),
-        new THREE.Vector3(-0.70, -0.52, 0.08),
-        new THREE.Vector3(-0.84, -0.92, 0.08),
+        new THREE.Vector3(0.14, 0.36, 0),
+        new THREE.Vector3(0.15, 0.12, 0),
+        new THREE.Vector3(0.04, -0.08, 0),
+        new THREE.Vector3(-0.26, -0.04, 0),
+        new THREE.Vector3(-0.52, -0.14, 0),
+        new THREE.Vector3(-0.70, -0.52, 0),
+        new THREE.Vector3(-0.84, -0.92, 0),
       ]),
       36,
       0.026,
@@ -638,7 +704,7 @@ export function buildSkinHandLab(onLabelSelect = null) {
     new THREE.MeshStandardMaterial({ color: 0x0284c7, roughness: 0.28 })
   );
 
-  maleReproGroup.add(pubicBone, mBlad, mProst, bulbBridge, mSemVes, mRectum, shaftGroup, mScrotum, mTestis, mEpi, mVas, mUrethra);
+  maleReproGroup.add(pubicBone, mBlad, mProst, bulbBridge, mSemVes, mRectum, shaftGroup, mUrethra);
 
   addPin(maleReproGroup, 'Vas Deferens', [-0.48, 0.96, 0.1], '#dc2626', 'Muscular duct looping up over the pubic bone & bladder to carry sperm from epididymis to the ejaculatory duct.');
   addPin(maleReproGroup, 'Urinary Bladder', [0.12, 0.98, 0.1], '#d97706', 'Muscular urine reservoir sitting directly behind the Pubic Bone and above the Prostate.');
@@ -646,7 +712,7 @@ export function buildSkinHandLab(onLabelSelect = null) {
   addPin(maleReproGroup, 'Prostate Gland & Rectum', [0.64, 0.1, 0.12], '#e11d48', 'Encircles the prostatic urethra directly anterior to the Rectum (allowing Digital Rectal Examination of the posterior peripheral zone).');
   addPin(maleReproGroup, 'Pubic Bone', [-0.56, 0.42, 0.12], '#94a3b8', 'Anterior pelvic symphysis landmark directly in front of the bladder.');
   addPin(maleReproGroup, 'Urethra & Glans (Before / After)', [-0.96, -0.82, 0.16], '#0284c7', 'Shared urinary & reproductive canal; toggle Before vs. After Circumcision below to compare intact foreskin vs. uncovered glans!');
-  addPin(maleReproGroup, 'Testicle, Epididymis & Scrotum', [0.16, -0.96, 0.14], '#b91c1c', 'Testis produces sperm & testosterone; Epididymis stores & matures sperm; Scrotum regulates temperature ~2°C cooler than core body.');
+  addPin(maleReproGroup, 'Paired Testes (Left & Right), Epididymis & Scrotum', [0.16, -0.96, 0.26], '#b91c1c', 'Paired male gonads (Left normally hangs slightly lower than Right!) producing sperm & testosterone; Epididymis matures sperm; Scrotum keeps testes ~2°C cooler than core body.');
 
   // =========================================================================
   // SUB-MODE 6: HUMAN EYE 3D CUTAWAY (Ophthalmology / Special Senses!)
@@ -1065,11 +1131,16 @@ export function buildSkinHandLab(onLabelSelect = null) {
       const isHot = state.skinTemp === 'hot';
       const isCold = state.skinTemp === 'cold';
 
-      // 1. Sweat droplets rising up Eccrine Duct & Evaporating off surface pore!
+      // 1. Sweat droplets produced INSIDE coiled Eccrine Gland -> travel up duct -> bead ON the skin surface & evaporate!
+      surfaceSweatPool.visible = isHot;
+      if (isHot) {
+        const pulse = 0.85 + Math.sin(time * 2.5) * 0.15;
+        surfaceSweatPool.scale.setScalar(pulse);
+      }
       sweatDrops.forEach((d) => {
         d.mesh.visible = isHot;
         if (isHot) {
-          d.phase = (d.phase + dt * 0.48) % 1.0;
+          d.phase = (d.phase + dt * 0.42) % 1.0;
           ductCurve.getPointAt(d.phase, d.mesh.position);
           d.mesh.scale.setScalar(0.85 + Math.sin(d.phase * Math.PI) * 0.35);
         }
@@ -1078,15 +1149,17 @@ export function buildSkinHandLab(onLabelSelect = null) {
       vaporDrops.forEach((v) => {
         v.mesh.visible = isHot;
         if (isHot) {
-          v.phase = (v.phase + dt * 0.38) % 1.0;
-          const rise = v.phase * 0.78;
-          const r = v.spread * (0.3 + v.phase * 0.9);
+          v.phase = (v.phase + dt * 0.34) % 1.0;
+          // Spread outward across the Epidermis surface as glossy sweat beads, then evaporate gently off the skin!
+          const r = v.spread * (0.25 + v.phase * 1.15);
+          const lift = v.phase > 0.65 ? (v.phase - 0.65) * 0.38 : 0.012;
           v.mesh.position.set(
-            0.22 + Math.cos(v.angle + time * 0.6) * r,
-            0.98 + rise,
-            0.34 + Math.sin(v.angle + time * 0.6) * r * 0.6
+            0.22 + Math.cos(v.angle) * r,
+            0.97 + lift,
+            0.34 + Math.sin(v.angle) * r * 0.72
           );
-          v.mesh.scale.setScalar(1.0 - v.phase * 0.55);
+          const sc = v.phase < 0.2 ? v.phase * 5 : 1.0 - (v.phase - 0.2) * 0.75;
+          v.mesh.scale.set(sc * 1.15, sc * 0.55, sc * 1.15);
           v.mesh.material.opacity = (1 - v.phase) * 0.85;
         }
       });
@@ -1134,7 +1207,7 @@ export function buildSkinHandLab(onLabelSelect = null) {
     const map = {
       skin_histology: { pos: [0.68, 0.55, 4.65], target: [0.46, 0.34, 0] },
       ear_3d: { pos: [0.62, 0.12, 4.85], target: [0.50, -0.04, 0] },
-      male_repro: { pos: [0.42, 0.08, 4.35], target: [0.36, -0.06, 0] },
+      male_repro: { pos: [0.58, 0.14, 4.35], target: [0.36, -0.06, 0] },
       nose_mouth_3d: { pos: [0.48, 0.05, 4.35], target: [0.40, -0.08, 0] },
       female_repro: { pos: [0.48, 0.15, 4.25], target: [0.40, 0.04, 0] },
       eye_3d: { pos: [0.48, 0.15, 4.15], target: [0.40, 0.0, 0] },

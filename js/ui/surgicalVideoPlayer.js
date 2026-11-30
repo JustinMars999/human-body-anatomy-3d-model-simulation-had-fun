@@ -51,10 +51,11 @@ const GENERAL_STEPS = [
 ];
 
 export class SurgicalVideoPlayer {
-  constructor(mountEl) {
+  constructor(mountEl, onClose = null) {
     this.mountEl = mountEl;
+    this.onClose = onClose;
     this.method = 'stapler_zsr';
-    this.playing = true;
+    this.playing = false;
     this.time = 0;
     this.rafId = null;
     this.lastTs = 0;
@@ -95,7 +96,11 @@ export class SurgicalVideoPlayer {
 
   setVisible(vis) {
     this.mountEl.style.display = vis ? 'block' : 'none';
+    this.playing = vis;
+    this._updatePlayBtn();
     if (vis) {
+      this.minimized = false;
+      this.bodyEl.style.display = 'block';
       this.lastTs = performance.now();
     }
   }
@@ -107,7 +112,7 @@ export class SurgicalVideoPlayer {
           <span class="vid-badge">ORIGINAL ANIMATION</span>
           <span id="vidHeaderTitle" class="vid-title">ZSR Circular Stapler — Step-by-Step Clinical Video</span>
         </div>
-        <button class="chip-btn" id="vidMinBtn" title="Minimize/Expand Video">▾ Hide Video</button>
+        <button class="chip-btn" id="vidMinBtn" title="Close Video">✕ Close</button>
       </div>
       <div id="vidBody" class="vid-body">
         <canvas id="vidCanvas" width="640" height="250"></canvas>
@@ -143,9 +148,8 @@ export class SurgicalVideoPlayer {
     });
 
     this.minBtn.addEventListener('click', () => {
-      this.minimized = !this.minimized;
-      this.bodyEl.style.display = this.minimized ? 'none' : 'block';
-      this.minBtn.textContent = this.minimized ? '▸ Show Video' : '▾ Hide Video';
+      this.setVisible(false);
+      if (this.onClose) this.onClose();
     });
 
     this._renderChapterButtons();

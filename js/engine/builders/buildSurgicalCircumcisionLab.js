@@ -76,15 +76,20 @@ export function buildSurgicalCircumcisionLab(onLabelSelect = null) {
   glans.scale.set(1.22, 0.94, 0.94);
   glans.position.set(0.57, 0.12, 0);
 
-  // Intact Prepuce (slides back when retracted or shrinks cleanly once excised)
+  // Intact Smooth Tapered Prepuce (LatheGeometry — zero flat hollow cylinder edges!)
   const prepuceGroup = new THREE.Group();
-  const prepBody = new THREE.Mesh(new THREE.CylinderGeometry(0.245, 0.305, 0.68, 28, 1, true), prepuceMat);
+  const prepLathePts = [
+    new THREE.Vector2(0.285, 0.28),
+    new THREE.Vector2(0.295, 0.45),
+    new THREE.Vector2(0.292, 0.68),
+    new THREE.Vector2(0.245, 0.88),
+    new THREE.Vector2(0.165, 1.02),
+    new THREE.Vector2(0.115, 1.07),
+  ];
+  const prepBody = new THREE.Mesh(new THREE.LatheGeometry(prepLathePts, 32), prepuceMat);
   prepBody.rotation.z = -Math.PI / 2;
-  prepBody.position.set(0.66, 0.12, 0);
-  const prepRim = new THREE.Mesh(new THREE.TorusGeometry(0.21, 0.044, 12, 24), prepuceMat);
-  prepRim.rotation.y = Math.PI / 2;
-  prepRim.position.set(0.98, 0.12, 0);
-  prepuceGroup.add(prepBody, prepRim);
+  prepBody.position.set(0, 0.12, 0);
+  prepuceGroup.add(prepBody);
 
   // Excised Foreskin Cuff (visibly lifts off & away when cut so students SEE what was removed!)
   const excisedRing = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.285, 0.34, 24, 1, true), excisedMat);
@@ -152,42 +157,76 @@ export function buildSurgicalCircumcisionLab(onLabelSelect = null) {
   modelRoot.add(sutureGroup);
 
   // =========================================================================
-  // METHOD 1: FORCEPS-GUIDED (Clamp distal to glans + Scalpel slices flush!)
+  // METHOD 1: FORCEPS-GUIDED (Clean Angled Kocher Clamp + Distal #15 Scalpel!)
+  // Zero floating purple hula hoop, zero sideways clamp poking toward camera!
   // =========================================================================
   const forcepsGroup = new THREE.Group();
-  const guideClamp = makeForceps(1.02);
-  guideClamp.position.set(0.92, 0.12, -0.45);
-  guideClamp.rotation.y = -Math.PI / 2;
-  guideClamp.rotation.z = 0.2;
-  const fgScalpel = makeScalpel();
-  fgScalpel.position.set(0.96, 0.44, 0);
-  fgScalpel.rotation.z = Math.PI / 2 + 0.2;
-  const gLine = new THREE.Mesh(new THREE.TorusGeometry(0.28, 0.014, 8, 28), inkMat);
+  // Flush thin surgical ink line hugging the distal foreskin cleanly past the glans
+  const gLine = new THREE.Mesh(new THREE.TorusGeometry(0.215, 0.006, 8, 28), inkMat);
   gLine.rotation.y = Math.PI / 2;
-  gLine.rotation.z = 0.2;
-  gLine.position.set(0.92, 0.12, 0);
-  forcepsGroup.add(guideClamp, fgScalpel, gLine);
-  addPin(forcepsGroup, 'Kocher Clamp + Distal Scalpel Cut', [0.95, 0.65, -0.1], '#6366f1', 'Glans is palpated safely proximal behind the angled clamp; scalpel excises foreskin cleanly along the distal face.');
+  gLine.position.set(0.93, 0.12, 0);
+
+  // Realistic Vertical-Oblique Stainless-Steel Kocher Hemostat clamping across the pulled-forward foreskin!
+  const guideClamp = new THREE.Group();
+  guideClamp.position.set(0.97, 0.12, 0);
+  guideClamp.rotation.z = -0.18; // classic oblique angle protecting ventral frenulum!
+  const jawFront = new THREE.Mesh(new THREE.BoxGeometry(0.028, 0.56, 0.042), steelMat);
+  jawFront.position.set(0, 0.02, 0.028);
+  const jawBack = new THREE.Mesh(new THREE.BoxGeometry(0.028, 0.56, 0.042), steelMat);
+  jawBack.position.set(0, 0.02, -0.028);
+  const clampPivot = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.032, 0.09, 12), steelMat);
+  clampPivot.rotation.x = Math.PI / 2;
+  clampPivot.position.set(0, 0.34, 0);
+  const shankL = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.016, 0.42, 10), steelMat);
+  shankL.position.set(-0.04, 0.56, 0);
+  shankL.rotation.z = 0.1;
+  const shankR = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.016, 0.42, 10), steelMat);
+  shankR.position.set(0.04, 0.56, 0);
+  shankR.rotation.z = -0.1;
+  const ringL = new THREE.Mesh(new THREE.TorusGeometry(0.068, 0.014, 8, 18), steelMat);
+  ringL.position.set(-0.075, 0.81, 0);
+  const ringR = new THREE.Mesh(new THREE.TorusGeometry(0.068, 0.014, 8, 18), steelMat);
+  ringR.position.set(0.075, 0.81, 0);
+  guideClamp.add(jawFront, jawBack, clampPivot, shankL, shankR, ringL, ringR);
+
+  // Clean #15 Surgical Scalpel gliding smoothly downward along the DISTAL face of the Kocher clamp!
+  const fgScalpel = makeScalpel();
+  fgScalpel.position.set(1.06, 0.28, 0.14);
+  fgScalpel.rotation.z = -0.35;
+  fgScalpel.rotation.y = -0.25;
+
+  forcepsGroup.add(gLine, guideClamp, fgScalpel);
+  addPin(forcepsGroup, 'Angled Kocher Clamp + Distal #15 Scalpel', [1.14, 0.78, 0.08], '#6366f1', 'Glans is palpated safely proximal behind the oblique Kocher clamp; scalpel glides flush along the distal jaw face.');
   modelRoot.add(forcepsGroup);
 
   // =========================================================================
-  // METHOD 2: SLEEVE RESECTION (Dual marks + Circumferential Scalpel Trace!)
+  // METHOD 2: SLEEVE RESECTION (Skin-Hugging Dual Ink Marks + Highlighted Sleeve + Smooth Tangential Scalpel!)
   // =========================================================================
   const sleeveGroup = new THREE.Group();
-  const outerM = new THREE.Mesh(new THREE.TorusGeometry(0.305, 0.014, 8, 28), inkMat);
+  // Flush surgical marker rings hugging the exact foreskin surface (zero floating hoops!)
+  const outerM = new THREE.Mesh(new THREE.TorusGeometry(0.292, 0.006, 8, 32), inkMat);
   outerM.rotation.y = Math.PI / 2;
-  outerM.position.set(0.34, 0.12, 0);
-  const innerM = new THREE.Mesh(new THREE.TorusGeometry(0.295, 0.014, 8, 28), inkMat);
+  outerM.position.set(0.36, 0.12, 0);
+  const innerM = new THREE.Mesh(new THREE.TorusGeometry(0.294, 0.006, 8, 32), inkMat);
   innerM.rotation.y = Math.PI / 2;
-  innerM.position.set(0.66, 0.12, 0);
+  innerM.position.set(0.64, 0.12, 0);
+  // Subtle translucent highlighted band marking the EXACT skin sleeve being resected!
+  const sleeveZone = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.296, 0.294, 0.28, 28, 1, true),
+    new THREE.MeshBasicMaterial({ color: 0x6366f1, transparent: true, opacity: 0.22, side: THREE.DoubleSide })
+  );
+  sleeveZone.rotation.z = -Math.PI / 2;
+  sleeveZone.position.set(0.50, 0.12, 0);
+
+  // Smooth tangential #15 Scalpel tracing the upper-front coronal incision cleanly (never spinning upside-down!)
   const sleevePivot = new THREE.Group();
-  sleevePivot.position.set(0.48, 0.12, 0);
+  sleevePivot.position.set(0.50, 0.12, 0);
   const slScalpel = makeScalpel();
-  slScalpel.position.set(0, 0.34, 0);
-  slScalpel.rotation.z = 0.65;
+  slScalpel.position.set(0.14, 0.36, 0.04);
+  slScalpel.rotation.z = Math.PI * 0.36;
   sleevePivot.add(slScalpel);
-  sleeveGroup.add(outerM, innerM, sleevePivot);
-  addPin(sleeveGroup, '#15 Scalpel Tracing Dual Circumferential Sleeve', [0.5, 0.72, 0.1], '#6366f1', 'Two circular incisions (outer skin + inner mucosal cuff) allow direct-vision sleeve excision with maximum glans safety.');
+  sleeveGroup.add(outerM, innerM, sleeveZone, sleevePivot);
+  addPin(sleeveGroup, '#15 Scalpel Tracing Dual Sleeve Incisions', [0.52, 0.72, 0.1], '#6366f1', 'Two parallel circular skin markings (outer coronal + inner 5 mm cuff) allow direct-vision sleeve excision with maximum glans safety.');
   modelRoot.add(sleeveGroup);
 
   // =========================================================================
@@ -459,12 +498,13 @@ export function buildSurgicalCircumcisionLab(onLabelSelect = null) {
 
     // Method-specific accurate clinical tool motion
     if (forcepsGroup.visible) {
-      // Scalpel glides smoothly down along the distal clamp face!
-      fgScalpel.position.y = 0.44 - ((time * 0.45) % 0.65);
+      // Scalpel glides smoothly down along the distal Kocher clamp jaw face!
+      fgScalpel.position.y = 0.30 - ((time * 0.34) % 0.44);
     }
     if (sleeveGroup.visible) {
-      // #15 Scalpel smoothly orbits circumferentially around the sleeve marking!
-      sleevePivot.rotation.x = time * 1.4;
+      // #15 Scalpel smoothly traces back-and-forth along the upper-front sleeve incision arc!
+      sleevePivot.rotation.x = Math.sin(time * 1.5) * 0.68;
+      slScalpel.position.x = Math.sin(time * 0.75) > 0 ? 0.14 : -0.14;
     }
     if (dorsalGroup.visible) {
       // Scissors open & snip cleanly along the 12 o'clock dorsal line!

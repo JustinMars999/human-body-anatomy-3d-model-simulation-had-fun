@@ -10,7 +10,7 @@
       href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Space+Grotesk:wght@600;700&display=swap"
       rel="stylesheet"
     />
-    <link rel="stylesheet" href="./css/styles.css?v=7" />
+    <link rel="stylesheet" href="./css/styles.css?v=8" />
     <script type="importmap">
       {
         "imports": {
@@ -48,6 +48,7 @@
 
       <nav class="mode-tabs" id="modeTabs">
         <button class="mode-btn active" data-mode="atlas">🧍 3D Atlas</button>
+        <button class="mode-btn" data-mode="skeleton">🦴 Skeleton</button>
         <button class="mode-btn" data-mode="surgical">🔪 Circumcision</button>
         <button class="mode-btn" data-mode="skin_hand">🔬 Organs &amp; ENT</button>
         <button class="mode-btn" data-mode="blood">❤️ Blood</button>
@@ -63,18 +64,31 @@
       </div>
     </header>
 
-    <!-- OSCE Quiz Banner -->
+    <!-- 60-Question Oxbridge / Top-10 Medical School OSCE & SBA Exam Panel (Right Side — Never Blocks 3D Body!) -->
     <section id="quizBanner" class="quiz-banner">
+      <div class="quiz-header-row">
+        <span class="vid-badge">OXBRIDGE · USMLE STYLE (60 Qs)</span>
+        <span id="quizTimer" class="vid-clock">⏱ 00:00</span>
+      </div>
+      <div class="chip-grid" id="quizFilterRow" style="margin: 8px 0 9px">
+        <button class="chip-btn active" data-qf="all">All 60 Qs</button>
+        <button class="chip-btn" data-qf="spotter">🎯 3D Spotter (12)</button>
+        <button class="chip-btn" data-qf="sba">📝 Oxbridge SBA (48)</button>
+        <button class="chip-btn" id="quizShuffleBtn">🔀 Shuffle</button>
+      </div>
       <div class="quiz-meta">
-        <span id="quizProgress">OSCE Station 1 / 10</span>
+        <span id="quizProgress">Station 1 / 60</span>
         <span id="quizScore">Score: 0 · Streak: 0 🔥</span>
       </div>
-      <div id="quizPrompt" class="quiz-prompt">Loading OSCE station...</div>
+      <div id="quizCategory" class="badge" style="margin-bottom: 8px">Cardiovascular · 3D Spotter</div>
+      <div id="quizPrompt" class="quiz-prompt">Loading Oxbridge Medical Exam...</div>
+      <div id="quizOptions" class="quiz-options"></div>
       <div id="quizFeedback" class="quiz-feedback"></div>
       <div class="action-row" style="margin-bottom: 0">
-        <button class="btn" id="quizHintBtn">💡 Surgical Hint</button>
-        <button class="btn" id="quizRevealBtn">👁 Reveal Organ</button>
-        <button class="btn btn-primary" id="quizNextBtn">Next Station →</button>
+        <button class="btn" id="quizPrevBtn" style="flex: 0.6">← Prev</button>
+        <button class="btn" id="quizHintBtn">💡 Hint</button>
+        <button class="btn" id="quizRevealBtn">👁 Reveal</button>
+        <button class="btn btn-primary" id="quizNextBtn">Next →</button>
       </div>
     </section>
 
@@ -175,6 +189,6 @@
       <button class="btn btn-primary" id="mobileInfoBtn">Clinical Guide</button>
     </div>
 
-    <script type="module" src="./js/main.js?v=13"></script>
+    <script type="module" src="./js/main.js?v=14"></script>
   </body>
 </html>
