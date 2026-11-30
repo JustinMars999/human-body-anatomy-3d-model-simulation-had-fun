@@ -112,16 +112,15 @@ export function buildBloodFlowLab() {
 
   // === SYSTEMIC CIRCUIT (BOTTOM: Body Organs / Tissues Capillary Bed) ===
   const bodyBed = new THREE.Mesh(
-    new THREE.RoundedBoxGeometry
-      ? new THREE.BoxGeometry(1.7, 0.32, 0.5)
-      : new THREE.CylinderGeometry(0.75, 0.75, 0.24, 24),
+    new THREE.SphereGeometry(0.55, 22, 16),
     new THREE.MeshPhysicalMaterial({
       color: 0x8b5cf6,
       roughness: 0.45,
       transparent: true,
-      opacity: 0.22,
+      opacity: 0.24,
     })
   );
+  bodyBed.scale.set(1.55, 0.42, 0.55);
   bodyBed.position.set(0, -1.25, 0);
   root.add(bodyBed);
 
