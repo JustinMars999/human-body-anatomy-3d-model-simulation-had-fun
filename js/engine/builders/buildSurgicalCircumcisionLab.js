@@ -2,19 +2,25 @@ import * as THREE from 'three';
 import { makePinLabel } from '../labels.js';
 
 /**
- * Step-by-Step Animated & Fully Labeled Hospital Surgical Circumcision Trainer
- * Includes clickable 3D labels on EVERY anatomical structure, instrument, and ZSR Stapler part,
- * plus an automatic "▶ Play Full Step-by-Step Walkthrough" (Stages 0 → 1 → 2 → 3 → 4)!
+ * Clinically Accurate, Step-by-Step 3D Surgical Circumcision Trainer (NHS / WHO Standard)
+ * All 5 methods are animated directly on the medical silicone anatomical trainer:
+ *  1) forceps_guided  - WHO Forceps-Guided (DPNB → Clamp distal to glans + scalpel cut → Removed cuff + 4-0 sutures → Healed)
+ *  2) sleeve_resection - Dual-cuff Sleeve Resection (Markings → Circumferential #15 scalpel → Sleeve excised + sutures → Healed)
+ *  3) dorsal_slit     - Phimosis Dorsal Slit (10 & 2 o'clock hemostats → 12 o'clock scissors slit → Circumferential trim + sutures → Healed)
+ *  4) plastibell      - Plastibell Ring Clamp (Figs 1–4: Intact → Retract/Slit → Seat Bell + Silk Tie → Ring stays on healing → Ring falls off)
+ *  5) stapler_zsr     - ZSR Disposable Circular Stapler MOUNTED directly on the anatomical trainer!
+ *                       (Sizing → Insert Inner Bell over glans → Slide Host Shell & twist Adjusting Knob → Remove Safety Cap & Squeeze Handles → Withdraw stapler leaving silicone staple ring!)
  */
 export function buildSurgicalCircumcisionLab(onLabelSelect = null) {
   const root = new THREE.Group();
   root.name = 'SurgicalCircumcisionRoot';
 
   const state = {
-    method: 'forceps_guided', // 'forceps_guided' | 'sleeve_resection' | 'dorsal_slit' | 'plastibell' | 'stapler_zsr'
-    stage: 0, // 0=Pre-Op Intact, 1=DPNB Anesthesia, 2=Active Technique, 3=Closure/Stapling/Ring, 4=Post-Op Healed
+    method: 'forceps_guided',
+    stage: 0, // 0, 1, 2, 3, 4
     walkthroughPlaying: false,
     walkthroughTimer: 0,
+    stageElapsed: 0,
   };
 
   const addPin = (parent, text, pos, color, fn) => {
@@ -24,298 +30,414 @@ export function buildSurgicalCircumcisionLab(onLabelSelect = null) {
     return p;
   };
 
+  // Materials
   const trayMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.35, metalness: 0.15 });
   const padMat = new THREE.MeshStandardMaterial({ color: 0xf0c2a8, roughness: 0.52 });
   const glansMat = new THREE.MeshStandardMaterial({ color: 0xd98a92, roughness: 0.42 });
-  const prepuceMat = new THREE.MeshPhysicalMaterial({ color: 0xeeb99c, roughness: 0.48, transparent: true, opacity: 0.95, side: THREE.DoubleSide });
+  const cuffMat = new THREE.MeshStandardMaterial({ color: 0xe2989e, roughness: 0.44 });
+  const prepuceMat = new THREE.MeshPhysicalMaterial({ color: 0xeeb99c, roughness: 0.48, transparent: true, opacity: 0.96, side: THREE.DoubleSide });
+  const excisedMat = new THREE.MeshPhysicalMaterial({ color: 0xe5a98b, roughness: 0.52, transparent: true, opacity: 0.85, side: THREE.DoubleSide });
   const steelMat = new THREE.MeshStandardMaterial({ color: 0xdbe4ee, roughness: 0.22, metalness: 0.85 });
   const inkMat = new THREE.MeshBasicMaterial({ color: 0x6366f1 });
-  const bellMat = new THREE.MeshPhysicalMaterial({ color: 0xbae6fd, roughness: 0.15, transparent: true, opacity: 0.76 });
+  const bellMat = new THREE.MeshPhysicalMaterial({ color: 0xbae6fd, roughness: 0.15, transparent: true, opacity: 0.78 });
   const sutureMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.4 });
   const blockMat = new THREE.MeshBasicMaterial({ color: 0x06b6d4, transparent: true, opacity: 0.34 });
   const stWhite = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.28, metalness: 0.08 });
   const stRed = new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.32, metalness: 0.12 });
+  const siliconeRingMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.3 });
 
   // =========================================================================
-  // A. SILICONE SURGICAL SKILLS TRAINER PAD (Methods 1-4)
+  // ANATOMICAL SILICONE SURGICAL SKILLS TRAINER (Shared by ALL 5 Methods!)
   // =========================================================================
-  const trainerGroup = new THREE.Group();
-  root.add(trainerGroup);
-
-  const board = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.12, 1.9), trayMat);
-  board.position.set(0, -0.45, 0);
-  const pad = new THREE.Mesh(new THREE.BoxGeometry(2.15, 0.16, 1.55), padMat);
-  pad.position.set(0, -0.32, 0);
-  trainerGroup.add(board, pad);
+  const board = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.12, 1.85), trayMat);
+  board.position.set(-0.2, -0.46, 0);
+  const pad = new THREE.Mesh(new THREE.BoxGeometry(2.15, 0.16, 1.5), padMat);
+  pad.position.set(-0.2, -0.33, 0);
+  root.add(board, pad);
 
   const modelRoot = new THREE.Group();
-  modelRoot.position.set(-0.25, -0.1, 0);
-  trainerGroup.add(modelRoot);
+  modelRoot.position.set(-0.55, -0.1, 0);
+  root.add(modelRoot);
 
-  const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.29, 1.05, 28), padMat);
+  // Shaft + Mucosal Cuff (5mm preserved behind corona) + Corona + Glans
+  const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.29, 1.0, 28), padMat);
   shaft.rotation.z = -Math.PI / 2;
-  shaft.position.set(-0.15, 0.12, 0);
+  shaft.position.set(-0.18, 0.12, 0);
 
-  const glans = new THREE.Mesh(new THREE.SphereGeometry(0.28, 28, 22), glansMat);
-  glans.scale.set(1.22, 0.94, 0.94);
-  glans.position.set(0.54, 0.12, 0);
+  const mucosalCuff = new THREE.Mesh(new THREE.CylinderGeometry(0.258, 0.262, 0.11, 28), cuffMat);
+  mucosalCuff.rotation.z = -Math.PI / 2;
+  mucosalCuff.position.set(0.32, 0.12, 0);
 
-  const corona = new THREE.Mesh(new THREE.TorusGeometry(0.268, 0.032, 12, 28), glansMat);
+  const corona = new THREE.Mesh(new THREE.TorusGeometry(0.266, 0.032, 12, 28), glansMat);
   corona.rotation.y = Math.PI / 2;
-  corona.position.set(0.35, 0.12, 0);
+  corona.position.set(0.38, 0.12, 0);
 
+  const glans = new THREE.Mesh(new THREE.SphereGeometry(0.275, 28, 22), glansMat);
+  glans.scale.set(1.22, 0.94, 0.94);
+  glans.position.set(0.57, 0.12, 0);
+
+  // Intact Prepuce (slides back when retracted or shrinks cleanly once excised)
   const prepuceGroup = new THREE.Group();
-  const prepBody = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.305, 0.68, 28, 1, true), prepuceMat);
+  const prepBody = new THREE.Mesh(new THREE.CylinderGeometry(0.245, 0.305, 0.68, 28, 1, true), prepuceMat);
   prepBody.rotation.z = -Math.PI / 2;
-  prepBody.position.set(0.64, 0.12, 0);
-  const prepRim = new THREE.Mesh(new THREE.TorusGeometry(0.21, 0.045, 12, 24), prepuceMat);
+  prepBody.position.set(0.66, 0.12, 0);
+  const prepRim = new THREE.Mesh(new THREE.TorusGeometry(0.21, 0.044, 12, 24), prepuceMat);
   prepRim.rotation.y = Math.PI / 2;
-  prepRim.position.set(0.96, 0.12, 0);
+  prepRim.position.set(0.98, 0.12, 0);
   prepuceGroup.add(prepBody, prepRim);
 
-  modelRoot.add(shaft, glans, corona, prepuceGroup);
+  // Excised Foreskin Cuff (visibly lifts off & away when cut so students SEE what was removed!)
+  const excisedRing = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.285, 0.34, 24, 1, true), excisedMat);
+  excisedRing.rotation.z = -Math.PI / 2;
+  excisedRing.position.set(0.95, 0.12, 0);
+  excisedRing.visible = false;
 
-  // Core Anatomical 3D Labels (always helpful!)
-  addPin(modelRoot, 'Shaft Skin', [-0.35, 0.44, 0.0], '#94a3b8', 'Intact proximal shaft skin preserved during circumcision.');
-  addPin(modelRoot, 'Corona (Landmark)', [0.35, 0.44, 0.12], '#ec4899', 'Coronal sulcus ridge — surgical marking guide for symmetrical resection (~5 mm mucosal cuff left intact).');
-  addPin(modelRoot, 'Glans (Always Protected!)', [0.62, -0.22, 0.18], '#e11d48', 'Distal glans must be carefully palpated & shielded before any clamp, slit, or blade incision.');
-  const pinPrepuce = addPin(prepuceGroup, 'Prepuce (Foreskin)', [0.85, 0.44, -0.06], '#d97706', 'Double-layered fold of skin covering the glans prior to surgical excision.');
+  modelRoot.add(shaft, mucosalCuff, corona, glans, prepuceGroup, excisedRing);
 
-  // Stage 1: DPNB Local Anesthesia at 10 & 2 o'clock
-  const dpnbGroup = new THREE.Group();
-  [-0.14, 0.14].forEach((z) => {
-    const aura = new THREE.Mesh(new THREE.SphereGeometry(0.18, 16, 14), blockMat);
-    aura.position.set(-0.45, 0.36, z);
-    const needle = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.008, 0.55, 8), steelMat);
-    needle.position.set(-0.45, 0.68, z * 1.4);
-    needle.rotation.x = -Math.sign(z) * 0.25;
-    dpnbGroup.add(aura, needle);
-  });
-  addPin(dpnbGroup, 'DPNB Block (10 & 2 o\'clock — Plain Lidocaine!)', [-0.45, 0.96, 0], '#06b6d4', 'Dorsal Penile Nerve Block using PLAIN 1% Lidocaine (NEVER with adrenaline/epinephrine due to end-artery necrosis risk!).');
-  modelRoot.add(dpnbGroup);
+  // Core Anatomical Pins
+  addPin(modelRoot, 'Shaft Skin', [-0.42, 0.44, 0], '#94a3b8', 'Intact proximal shaft skin preserved during circumcision.');
+  addPin(modelRoot, 'Corona & 5mm Mucosal Cuff', [0.35, 0.44, 0.14], '#ec4899', 'Surgical landmark: leaving ~5 mm of inner mucosal cuff behind the corona allows tension-free closure.');
+  addPin(modelRoot, 'Glans (Protected)', [0.64, -0.22, 0.16], '#e11d48', 'Must always be palpated or shielded by a bell/clamp before any incision.');
+  const pinPrepuce = addPin(prepuceGroup, 'Prepuce (Foreskin)', [0.88, 0.44, -0.06], '#d97706', 'Double-layered fold of skin covering the glans prior to resection.');
 
-  function makeForceps(len = 1.0) {
+  // --- HELPER: Stainless Steel Forceps & #15 Scalpel ---
+  function makeForceps(len = 0.95) {
     const g = new THREE.Group();
-    const b1 = new THREE.Mesh(new THREE.BoxGeometry(len, 0.024, 0.032), steelMat);
-    b1.position.set(len * 0.5, 0.016, 0);
-    const b2 = new THREE.Mesh(new THREE.BoxGeometry(len, 0.024, 0.032), steelMat);
-    b2.position.set(len * 0.5, -0.016, 0);
-    const r1 = new THREE.Mesh(new THREE.TorusGeometry(0.08, 0.016, 8, 16), steelMat);
-    r1.position.set(len + 0.08, 0.075, 0);
-    const r2 = new THREE.Mesh(new THREE.TorusGeometry(0.08, 0.016, 8, 16), steelMat);
-    r2.position.set(len + 0.08, -0.075, 0);
+    const b1 = new THREE.Mesh(new THREE.BoxGeometry(len, 0.022, 0.03), steelMat);
+    b1.position.set(len * 0.5, 0.015, 0);
+    const b2 = new THREE.Mesh(new THREE.BoxGeometry(len, 0.022, 0.03), steelMat);
+    b2.position.set(len * 0.5, -0.015, 0);
+    const r1 = new THREE.Mesh(new THREE.TorusGeometry(0.075, 0.015, 8, 16), steelMat);
+    r1.position.set(len + 0.075, 0.072, 0);
+    const r2 = new THREE.Mesh(new THREE.TorusGeometry(0.075, 0.015, 8, 16), steelMat);
+    r2.position.set(len + 0.075, -0.072, 0);
     g.add(b1, b2, r1, r2);
     return g;
   }
 
-  // Method 1: Forceps-Guided
-  const forcepsGroup = new THREE.Group();
-  const guideClamp = makeForceps(1.05);
-  guideClamp.position.set(0.86, 0.12, -0.45);
-  guideClamp.rotation.y = -Math.PI / 2;
-  guideClamp.rotation.z = 0.22;
-  const tracF = makeForceps(0.82);
-  tracF.position.set(1.0, 0.12, 0);
-  const gLine = new THREE.Mesh(new THREE.TorusGeometry(0.28, 0.015, 8, 28), inkMat);
-  gLine.rotation.y = Math.PI / 2;
-  gLine.rotation.z = 0.22;
-  gLine.position.set(0.87, 0.12, 0);
-  forcepsGroup.add(guideClamp, tracF, gLine);
-  addPin(forcepsGroup, 'Angled Kocher Clamp (Distal to Glans)', [0.92, 0.56, -0.2], '#6366f1', 'Clamped obliquely parallel to corona AFTER palpating glans safely behind the jaws; scalpel cuts cleanly along distal edge.');
-  modelRoot.add(forcepsGroup);
+  function makeScalpel() {
+    const g = new THREE.Group();
+    const handle = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.04, 0.02), steelMat);
+    handle.position.set(0.38, 0, 0);
+    const blade = new THREE.Mesh(new THREE.ConeGeometry(0.04, 0.19, 4), steelMat);
+    blade.rotation.z = Math.PI / 2;
+    blade.scale.set(0.8, 1, 0.18);
+    g.add(handle, blade);
+    return g;
+  }
 
-  // Method 2: Sleeve Resection
-  const sleeveGroup = new THREE.Group();
-  const outerM = new THREE.Mesh(new THREE.TorusGeometry(0.31, 0.015, 8, 28), inkMat);
-  outerM.rotation.y = Math.PI / 2;
-  outerM.position.set(0.34, 0.12, 0);
-  const innerM = new THREE.Mesh(new THREE.TorusGeometry(0.295, 0.015, 8, 28), inkMat);
-  innerM.rotation.y = Math.PI / 2;
-  innerM.position.set(0.68, 0.12, 0);
-  const scalpel = new THREE.Group();
-  const sh = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.042, 0.022), steelMat);
-  sh.position.set(0.38, 0, 0);
-  const sb = new THREE.Mesh(new THREE.ConeGeometry(0.042, 0.2, 4), steelMat);
-  sb.rotation.z = Math.PI / 2;
-  sb.scale.set(0.8, 1, 0.18);
-  scalpel.add(sh, sb);
-  scalpel.position.set(0.45, 0.48, 0.1);
-  scalpel.rotation.z = 0.55;
-  sleeveGroup.add(outerM, innerM, scalpel);
-  addPin(sleeveGroup, '#15 Scalpel & Dual Sleeve Markings', [0.52, 0.72, 0.1], '#6366f1', 'Two circumferential skin markings allow precise sleeve excision under direct vision with minimal risk to glans.');
-  modelRoot.add(sleeveGroup);
+  // --- STAGE 1 SHARED: DPNB ANESTHESIA AT 10 & 2 O'CLOCK ---
+  const dpnbGroup = new THREE.Group();
+  [-0.14, 0.14].forEach((z) => {
+    const aura = new THREE.Mesh(new THREE.SphereGeometry(0.18, 16, 14), blockMat);
+    aura.position.set(-0.46, 0.35, z);
+    const needle = new THREE.Mesh(new THREE.CylinderGeometry(0.011, 0.007, 0.52, 8), steelMat);
+    needle.position.set(-0.46, 0.66, z * 1.35);
+    needle.rotation.x = -Math.sign(z) * 0.25;
+    dpnbGroup.add(aura, needle);
+  });
+  addPin(dpnbGroup, 'DPNB (10 & 2 o\'clock — Plain 1% Lidocaine!)', [-0.46, 0.94, 0], '#06b6d4', 'Dorsal Penile Nerve Block using PLAIN 1% Lidocaine WITHOUT adrenaline/epinephrine (prevents ischemia!).');
+  modelRoot.add(dpnbGroup);
 
-  // Method 3: Dorsal Slit
-  const dorsalGroup = new THREE.Group();
-  const f10 = makeForceps(0.82);
-  f10.position.set(0.92, 0.24, 0.16);
-  f10.rotation.y = -0.35;
-  const f2 = makeForceps(0.82);
-  f2.position.set(0.92, 0.24, -0.16);
-  f2.rotation.y = 0.35;
-  const scissors = makeForceps(0.9);
-  scissors.position.set(0.52, 0.44, 0);
-  scissors.rotation.z = 0.25;
-  const slitLine = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.025, 0.025), inkMat);
-  slitLine.position.set(0.68, 0.41, 0);
-  dorsalGroup.add(f10, f2, scissors, slitLine);
-  addPin(dorsalGroup, '12 o\'clock Dorsal Slit Scissors', [0.75, 0.7, 0], '#6366f1', 'Blunt blade advances safely between glans & prepuce at 12 o\'clock (confirm NOT in urethra!) to open tight phimosis before circumferential trim.');
-  modelRoot.add(dorsalGroup);
-
-  // Method 4: Plastibell Ring Clamp
-  const plastiGroup = new THREE.Group();
-  const pBell = new THREE.Mesh(new THREE.SphereGeometry(0.32, 24, 18, 0, Math.PI * 2, 0, Math.PI * 0.65), bellMat);
-  pBell.rotation.z = -Math.PI / 2;
-  pBell.position.set(0.56, 0.12, 0);
-  const pGroove = new THREE.Mesh(new THREE.TorusGeometry(0.31, 0.028, 10, 28), bellMat);
-  pGroove.rotation.y = Math.PI / 2;
-  pGroove.position.set(0.45, 0.12, 0);
-  const pTie = new THREE.Mesh(new THREE.TorusGeometry(0.335, 0.018, 8, 28), sutureMat);
-  pTie.rotation.y = Math.PI / 2;
-  pTie.position.set(0.45, 0.12, 0);
-  plastiGroup.add(pBell, pGroove, pTie);
-  addPin(plastiGroup, 'Plastibell Protective Bell & Silk Ligature', [0.48, 0.56, 0.12], '#0284c7', 'Bell shields the glans while tight silk tie cuts blood supply to excess foreskin — zero stitches; ring falls off naturally in 7–10 days.');
-  modelRoot.add(plastiGroup);
-
-  // Stage 3: Absorbable Sutures
+  // --- STAGE 3 SHARED: 4-0 ABSORBABLE SUTURES ---
   const sutureGroup = new THREE.Group();
   for (let i = 0; i < 12; i++) {
     const a = (i / 12) * Math.PI * 2;
-    const st = new THREE.Mesh(new THREE.BoxGeometry(0.065, 0.016, 0.016), sutureMat);
-    st.position.set(0.3, 0.12 + Math.cos(a) * 0.285, Math.sin(a) * 0.285);
+    const st = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.015, 0.015), sutureMat);
+    st.position.set(0.3, 0.12 + Math.cos(a) * 0.275, Math.sin(a) * 0.275);
     st.rotation.x = a;
     sutureGroup.add(st);
   }
-  addPin(sutureGroup, '4-0 Vicryl Rapide Absorbable Sutures', [0.3, 0.56, 0.05], '#16a34a', 'Self-dissolving sutures approximate outer skin to mucosal cuff with special attention to the 6 o\'clock frenular mattress stitch.');
+  addPin(sutureGroup, '4-0 Vicryl Rapide Dissolvable Stitches', [0.3, 0.55, 0.05], '#16a34a', 'Interrupted absorbable sutures join outer shaft skin to the 5 mm mucosal cuff (dissolve naturally in 2–4 weeks).');
   modelRoot.add(sutureGroup);
 
   // =========================================================================
-  // B. METHOD 5: DISPOSABLE CIRCULAR STAPLER (ZSR — PROPERLY FRAMED + LABELED!)
+  // METHOD 1: FORCEPS-GUIDED (Clamp distal to glans + Scalpel slices flush!)
   // =========================================================================
-  const staplerGroup = new THREE.Group();
-  staplerGroup.visible = false;
-  root.add(staplerGroup);
+  const forcepsGroup = new THREE.Group();
+  const guideClamp = makeForceps(1.02);
+  guideClamp.position.set(0.92, 0.12, -0.45);
+  guideClamp.rotation.y = -Math.PI / 2;
+  guideClamp.rotation.z = 0.2;
+  const fgScalpel = makeScalpel();
+  fgScalpel.position.set(0.96, 0.44, 0);
+  fgScalpel.rotation.z = Math.PI / 2 + 0.2;
+  const gLine = new THREE.Mesh(new THREE.TorusGeometry(0.28, 0.014, 8, 28), inkMat);
+  gLine.rotation.y = Math.PI / 2;
+  gLine.rotation.z = 0.2;
+  gLine.position.set(0.92, 0.12, 0);
+  forcepsGroup.add(guideClamp, fgScalpel, gLine);
+  addPin(forcepsGroup, 'Kocher Clamp + Distal Scalpel Cut', [0.95, 0.65, -0.1], '#6366f1', 'Glans is palpated safely proximal behind the angled clamp; scalpel excises foreskin cleanly along the distal face.');
+  modelRoot.add(forcepsGroup);
 
-  const stBody = new THREE.Group();
-  stBody.scale.setScalar(0.85);
-  stBody.rotation.z = 0.26;
-  stBody.position.set(0, -0.05, 0);
-  staplerGroup.add(stBody);
+  // =========================================================================
+  // METHOD 2: SLEEVE RESECTION (Dual marks + Circumferential Scalpel Trace!)
+  // =========================================================================
+  const sleeveGroup = new THREE.Group();
+  const outerM = new THREE.Mesh(new THREE.TorusGeometry(0.305, 0.014, 8, 28), inkMat);
+  outerM.rotation.y = Math.PI / 2;
+  outerM.position.set(0.34, 0.12, 0);
+  const innerM = new THREE.Mesh(new THREE.TorusGeometry(0.295, 0.014, 8, 28), inkMat);
+  innerM.rotation.y = Math.PI / 2;
+  innerM.position.set(0.66, 0.12, 0);
+  const sleevePivot = new THREE.Group();
+  sleevePivot.position.set(0.48, 0.12, 0);
+  const slScalpel = makeScalpel();
+  slScalpel.position.set(0, 0.34, 0);
+  slScalpel.rotation.z = 0.65;
+  sleevePivot.add(slScalpel);
+  sleeveGroup.add(outerM, innerM, sleevePivot);
+  addPin(sleeveGroup, '#15 Scalpel Tracing Dual Circumferential Sleeve', [0.5, 0.72, 0.1], '#6366f1', 'Two circular incisions (outer skin + inner mucosal cuff) allow direct-vision sleeve excision with maximum glans safety.');
+  modelRoot.add(sleeveGroup);
 
-  const hostShell = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.23, 0.82, 28), stWhite);
-  hostShell.position.set(0, 0.4, 0);
-  const outerRim = new THREE.Mesh(new THREE.CylinderGeometry(0.37, 0.35, 0.11, 28), stRed);
-  outerRim.position.set(0, 0.82, 0);
-  const innerBell = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.21, 0.26, 24), steelMat);
-  innerBell.position.set(0, 0.96, 0);
-  const bladeRing = new THREE.Mesh(new THREE.TorusGeometry(0.295, 0.022, 10, 32), steelMat);
+  // =========================================================================
+  // METHOD 3: DORSAL SLIT (10 & 2 o'clock Forceps + Animated 12 o'clock Scissors!)
+  // =========================================================================
+  const dorsalGroup = new THREE.Group();
+  const f10 = makeForceps(0.75);
+  f10.position.set(0.94, 0.24, 0.16);
+  f10.rotation.y = -0.38;
+  const f2 = makeForceps(0.75);
+  f2.position.set(0.94, 0.24, -0.16);
+  f2.rotation.y = 0.38;
+  const scisPivot = new THREE.Group();
+  scisPivot.position.set(0.56, 0.42, 0);
+  const scisBladeTop = new THREE.Mesh(new THREE.BoxGeometry(0.78, 0.022, 0.025), steelMat);
+  scisBladeTop.position.set(0.32, 0.02, 0);
+  const scisBladeBot = new THREE.Mesh(new THREE.BoxGeometry(0.78, 0.022, 0.025), steelMat);
+  scisBladeBot.position.set(0.32, -0.02, 0);
+  scisPivot.add(scisBladeTop, scisBladeBot);
+  const slitInk = new THREE.Mesh(new THREE.BoxGeometry(0.52, 0.022, 0.022), inkMat);
+  slitInk.position.set(0.68, 0.39, 0);
+  dorsalGroup.add(f10, f2, scisPivot, slitInk);
+  addPin(dorsalGroup, '12 o\'clock Dorsal Slit Scissors (Avoid Urethra!)', [0.76, 0.7, 0], '#6366f1', 'Blunt blade slides between glans & dorsal prepuce at 12 o\'clock to open tight phimosis before circumferential trimming.');
+  modelRoot.add(dorsalGroup);
+
+  // =========================================================================
+  // METHOD 4: PLASTIBELL RING CLAMP (Figs 1–4 Accurate Clinical Progression!)
+  // =========================================================================
+  const plastiGroup = new THREE.Group();
+  const pBell = new THREE.Mesh(new THREE.SphereGeometry(0.315, 24, 18, 0, Math.PI * 2, 0, Math.PI * 0.65), bellMat);
+  pBell.rotation.z = -Math.PI / 2;
+  pBell.position.set(0.58, 0.12, 0);
+  const pGroove = new THREE.Mesh(new THREE.TorusGeometry(0.305, 0.026, 10, 28), bellMat);
+  pGroove.rotation.y = Math.PI / 2;
+  pGroove.position.set(0.46, 0.12, 0);
+  const pTie = new THREE.Mesh(new THREE.TorusGeometry(0.33, 0.018, 8, 28), sutureMat);
+  pTie.rotation.y = Math.PI / 2;
+  pTie.position.set(0.46, 0.12, 0);
+  const pHandle = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.04, 0.06), bellMat);
+  pHandle.position.set(1.02, 0.12, 0);
+  plastiGroup.add(pBell, pGroove, pTie, pHandle);
+  addPin(plastiGroup, 'Plastibell Protective Dome & Silk Ligature', [0.52, 0.56, 0.12], '#0284c7', 'Bell shields glans while braided silk ligature tied in the groove cuts blood flow to excess skin; ring stays on & falls off naturally in 7–10 days.');
+  modelRoot.add(plastiGroup);
+
+  // =========================================================================
+  // METHOD 5: ZSR CIRCULAR STAPLER MOUNTED DIRECTLY ON THE ANATOMICAL TRAINER!
+  // =========================================================================
+  // Oriented horizontally along +X so it literally fits RIGHT OVER THE GLANS!
+  const zsrInnerGroup = new THREE.Group(); // Metallic Inner Bell + Rod that goes over glans first!
+  const zsrInnerDome = new THREE.Mesh(new THREE.SphereGeometry(0.30, 24, 18, 0, Math.PI * 2, 0, Math.PI * 0.65), steelMat);
+  zsrInnerDome.rotation.z = -Math.PI / 2;
+  zsrInnerDome.position.set(0.58, 0.12, 0);
+  const zsrCenterRod = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.036, 1.35, 14), steelMat);
+  zsrCenterRod.rotation.z = -Math.PI / 2;
+  zsrCenterRod.position.set(1.25, 0.12, 0);
+  zsrInnerGroup.add(zsrInnerDome, zsrCenterRod);
+  addPin(zsrInnerGroup, 'Inner Bell (Glans Shield)', [0.62, 0.55, 0.12], '#0284c7', 'Metallic bell placed beneath foreskin directly over the glans to guarantee 100% glans protection.');
+  modelRoot.add(zsrInnerGroup);
+
+  // Outer Host Shell + Circular Blade + Red Safety Cap + Twin Handles + Adjusting Knob!
+  const zsrOuterGroup = new THREE.Group();
+  zsrOuterGroup.position.set(1.25, 0.12, 0);
+  const stAlign = new THREE.Group();
+  stAlign.rotation.z = -Math.PI / 2; // rotates vertical stapler cylinder to point -X directly onto the glans!
+  zsrOuterGroup.add(stAlign);
+
+  const hostShell = new THREE.Mesh(new THREE.CylinderGeometry(0.33, 0.22, 0.78, 28), stWhite);
+  hostShell.position.set(0, -0.35, 0);
+  const outerRim = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.34, 0.1, 28), stRed);
+  outerRim.position.set(0, -0.75, 0);
+  const bladeRing = new THREE.Mesh(new THREE.TorusGeometry(0.28, 0.02, 10, 32), steelMat);
   bladeRing.rotation.x = Math.PI / 2;
-  bladeRing.position.set(0, 0.88, 0);
-  const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 0.24, 20), steelMat);
-  neck.position.set(0, -0.1, 0);
-  const safetyCap = new THREE.Mesh(new THREE.CylinderGeometry(0.21, 0.21, 0.2, 20), stRed);
-  safetyCap.position.set(0, -0.3, 0);
-  const adjKnob = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.26, 0.42, 18), stWhite);
-  adjKnob.position.set(0, -0.62, 0);
+  bladeRing.position.set(0, -0.79, 0);
+  const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.15, 0.22, 20), steelMat);
+  neck.position.set(0, 0.12, 0);
+  const safetyCap = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.2, 0.18, 20), stRed);
+  safetyCap.position.set(0, 0.31, 0);
+  const adjKnob = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.14, 0.38, 18), stWhite);
+  adjKnob.position.set(0, 0.62, 0);
 
   const hLPivot = new THREE.Group();
-  hLPivot.position.set(-0.2, -0.1, 0);
-  const hL = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.9, 0.11), stWhite);
-  hL.position.set(-0.18, -0.42, 0);
-  hL.rotation.z = -0.34;
+  hLPivot.position.set(-0.18, 0.1, 0);
+  const hL = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.85, 0.1), stWhite);
+  hL.position.set(-0.18, 0.4, 0);
+  hL.rotation.z = 0.36;
   hLPivot.add(hL);
 
   const hRPivot = new THREE.Group();
-  hRPivot.position.set(0.2, -0.1, 0);
-  const hR = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.9, 0.11), stWhite);
-  hR.position.set(0.18, -0.42, 0);
-  hR.rotation.z = 0.34;
+  hRPivot.position.set(0.18, 0.1, 0);
+  const hR = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.85, 0.1), stWhite);
+  hR.position.set(0.18, 0.4, 0);
+  hR.rotation.z = -0.36;
   hRPivot.add(hR);
 
-  stBody.add(hostShell, outerRim, innerBell, bladeRing, neck, safetyCap, adjKnob, hLPivot, hRPivot);
+  stAlign.add(hostShell, outerRim, bladeRing, neck, safetyCap, adjKnob, hLPivot, hRPivot);
 
-  // EVERY ZSR Stapler Part Labeled in 3D (matching Reference Image 11!)
-  addPin(stBody, 'Inner Bell (Glans Shield)', [-0.26, 1.06, 0.15], '#0284c7', 'Placed inside foreskin directly over the glans to shield it completely during circular blade firing.');
-  addPin(stBody, 'Outer Bell & Circular Blade', [-0.46, 0.82, 0.15], '#dc2626', 'Houses the sterile stainless circular blade & titanium micro-staple ring that cut and seal tissue in one squeeze.');
-  addPin(stBody, 'Host Shell / Body', [0.42, 0.45, 0.15], '#64748b', 'Main sterile outer body aligning the inner bell stem and circular firing chamber.');
-  addPin(stBody, 'Red Protective Safety Cap', [-0.32, -0.3, 0.18], '#dc2626', 'Safety interlock preventing accidental firing — removed ONLY after tightening the adjusting knob and verifying alignment.');
-  addPin(stBody, 'Twin Ergonomic Handles', [0.54, -0.52, 0.15], '#0284c7', 'Squeezed firmly together for 30 seconds to fire circular blade + hemostatic micro-staples cleanly.');
-  addPin(stBody, 'Adjusting Knob', [0.0, -0.92, 0.15], '#eab308', 'Rotated clockwise until flush to seat the inner bell snugly against the circular blade before firing.');
+  addPin(zsrOuterGroup, 'Outer Bell & Circular Blade', [-0.75, 0.45, 0.12], '#dc2626', 'Circular blade cuts foreskin & fires titanium micro-staples over a silicone ring simultaneously!');
+  addPin(zsrOuterGroup, 'Host Shell / Body', [-0.3, -0.45, 0.12], '#64748b', 'Sterile stapler body aligned snugly over the inner bell rod.');
+  addPin(zsrOuterGroup, 'Red Protective Cap', [0.32, 0.36, 0.16], '#dc2626', 'Safety lock removed right before squeezing the handles.');
+  addPin(zsrOuterGroup, 'Twin Handles (Squeeze)', [0.55, -0.5, 0.12], '#0284c7', 'Firmly squeezed for 30s to cut & staple with minimal bleeding.');
+  addPin(zsrOuterGroup, 'Adjusting Knob', [0.76, 0.25, 0.12], '#eab308', 'Twisted clockwise until inner bell seats tightly against blade.');
+  modelRoot.add(zsrOuterGroup);
 
-  const STAGE_TEXTS = {
-    0: 'Stage 0 · Pre-Op (Intact): Sterile scrub with Chlorhexidine; prepuce covers glans; adhesions gently checked.',
-    1: 'Stage 1 · Anesthesia (DPNB): Plain 1% Lidocaine injected at 10 & 2 o\'clock (NO adrenaline!). Area is numb.',
-    2: 'Stage 2 · Active Surgical Technique: Instrument/Clamp shields glans and performs controlled foreskin resection.',
-    3: 'Stage 3 · Closure / Hemostasis: Bleeding checked (frenular artery at 6 o\'clock); absorbable sutures or ring applied.',
-    4: 'Stage 4 · Post-Op Healed (7–14 Days): Clean symmetrical margin behind corona; glans uncovered; sutures dissolved.',
-  };
+  // Post-ZSR White Silicone Hemostatic Staple Ring remaining cleanly around corona!
+  const zsrStapleRing = new THREE.Group();
+  const sRing = new THREE.Mesh(new THREE.TorusGeometry(0.285, 0.032, 12, 28), siliconeRingMat);
+  sRing.rotation.y = Math.PI / 2;
+  sRing.position.set(0.32, 0.12, 0);
+  zsrStapleRing.add(sRing);
+  for (let i = 0; i < 16; i++) {
+    const a = (i / 16) * Math.PI * 2;
+    const staple = new THREE.Mesh(new THREE.BoxGeometry(0.025, 0.012, 0.012), steelMat);
+    staple.position.set(0.32, 0.12 + Math.cos(a) * 0.31, Math.sin(a) * 0.31);
+    zsrStapleRing.add(staple);
+  }
+  addPin(zsrStapleRing, 'Silicone Ring & Titanium Micro-Staples', [0.32, 0.56, 0.05], '#16a34a', 'Hemostatic ring & tiny staples hold the wound closed neatly and detach spontaneously in 10–14 days!');
+  modelRoot.add(zsrStapleRing);
 
-  const STAPLER_TEXTS = {
-    0: 'ZSR Step 1 · Glans Sizing & DPNB Anesthesia: Measure glans diameter and pick matching sterile ZSR stapler.',
-    1: 'ZSR Step 2 · Seat Inner Bell: Metallic Inner Bell slides over glans as a rigid shield; foreskin tied to center rod.',
-    2: 'ZSR Step 3 · Tighten Adjusting Knob: Seat Host Shell over rod and twist bottom Adjusting Knob until flush.',
-    3: 'ZSR Step 4 · Remove Red Safety Cap & Squeeze Handles: Circular blade cuts & titanium staples seal in < 30s!',
-    4: 'ZSR Step 5 · Post-Op Healing: Silicone staple ring detaches naturally in 10–14 days with minimal bleeding.',
+  // =========================================================================
+  // ACCURATE STEP DESCRIPTIONS PER METHOD
+  // =========================================================================
+  const BANNERS = {
+    forceps_guided: [
+      'Step 1 · Pre-Op Prep (NHS): Sterile Chlorhexidine scrub; foreskin intact covering glans; mark coronal line.',
+      'Step 2 · Anesthesia (DPNB): Plain 1% Lidocaine (NO adrenaline!) injected at 10 & 2 o\'clock at penile base.',
+      'Step 3 · Forceps-Guided Cut: Glans palpated safely proximal behind angled Kocher clamp; scalpel cuts distal edge.',
+      'Step 4 · Excised Cuff & Suturing: Foreskin cuff removed; frenular hemostasis checked; 4-0 Vicryl Rapide sutures placed.',
+      'Step 5 · Post-Op Healed (4–6 Weeks): Clean healed margin behind corona; dissolvable stitches gone; glans uncovered.',
+    ],
+    sleeve_resection: [
+      'Step 1 · Pre-Op Prep: Sterile drape & marking of outer coronal skin line and inner 5 mm mucosal cuff.',
+      'Step 2 · Anesthesia (DPNB): Plain 1% Lidocaine at 10 & 2 o\'clock (never with adrenaline!).',
+      'Step 3 · Dual Sleeve Incision: #15 scalpel traces both circumferential lines cleanly under direct vision.',
+      'Step 4 · Sleeve Excised & Sutured: Intervening skin sleeve lifted off; edges closed with absorbable 4-0 sutures.',
+      'Step 5 · Post-Op Healed (4–6 Weeks): Symmetrical cosmetic margin behind corona; glans cleanly uncovered.',
+    ],
+    dorsal_slit: [
+      'Step 1 · Pre-Op (Phimosis): Tight foreskin cleaned; adhesions gently separated.',
+      'Step 2 · Anesthesia (DPNB): Plain 1% Lidocaine nerve block at 10 & 2 o\'clock.',
+      'Step 3 · 12 o\'clock Dorsal Slit: Two hemostats at 10 & 2 o\'clock; blunt scissors open dorsal midline (avoiding urethra!).',
+      'Step 4 · Circumferential Trim & Suture: Split flaps trimmed leaving 5 mm cuff; 4-0 Vicryl Rapide sutures placed.',
+      'Step 5 · Post-Op Healed (4–6 Weeks): Full recovery with uncovered glans and dissolved stitches.',
+    ],
+    plastibell: [
+      'Fig 1 · Pre-Op (Intact): Foreskin covers glans; glans diameter measured for matching Plastibell size.',
+      'Fig 2 · Anesthesia & Retraction: DPNB block + gentle dorsal slit/retraction exposing the glans & corona.',
+      'Fig 3 · Seat Plastibell & Tie Silk Ligature: Translucent bell shields glans; braided silk tied tightly in bell groove.',
+      'Fig 4a · Excess Trimmed & Healing (Days 1–7): Excess foreskin trimmed & handle snapped off — bell stays on cleanly (no stitches!).',
+      'Fig 4b · Healed (Days 7–10): Plastibell ring drops off spontaneously, leaving a clean healed corona.',
+    ],
+    stapler_zsr: [
+      'ZSR Step 1 · Prep & Anesthesia: Glans sized for matching sterile stapler; DPNB with plain 1% Lidocaine.',
+      'ZSR Step 2 · Seat Metallic Inner Bell: Inner Bell slides over glans underneath foreskin — 100% glans protection!',
+      'ZSR Step 3 · Mount Host Shell & Tighten Knob: White stapler body slides onto rod; Adjusting Knob twists snug.',
+      'ZSR Step 4 · Remove Safety Cap & Squeeze Handles: Circular blade cuts & fires titanium staples simultaneously (< 30s)!',
+      'ZSR Step 5 · Stapler Withdrawn (Post-Op): Stapler slides away leaving neat silicone staple ring (detaches in 10–14 days).',
+    ],
   };
 
   let targetPrepScale = 1.0;
-  let targetPrepOpacity = 0.95;
+  let targetPrepX = 0;
+  let targetPrepOp = 0.96;
+  let targetZsrOuterX = 1.65;
+  let targetZsrInnerX = 0.0;
 
   const refreshVisibility = () => {
-    const isSt = state.method === 'stapler_zsr';
-    trainerGroup.visible = !isSt;
-    staplerGroup.visible = isSt;
+    const m = state.method;
+    const s = state.stage;
+    const isZsr = m === 'stapler_zsr';
+    const isPlasti = m === 'plastibell';
 
-    dpnbGroup.visible = !isSt && state.stage === 1;
-    forcepsGroup.visible = !isSt && state.method === 'forceps_guided' && state.stage === 2;
-    sleeveGroup.visible = !isSt && state.method === 'sleeve_resection' && state.stage === 2;
-    dorsalGroup.visible = !isSt && state.method === 'dorsal_slit' && state.stage === 2;
-    plastiGroup.visible = !isSt && state.method === 'plastibell' && (state.stage === 2 || state.stage === 3);
-    sutureGroup.visible = !isSt && state.method !== 'plastibell' && state.stage === 3;
+    dpnbGroup.visible = s === 1 && !isZsr;
+    forcepsGroup.visible = m === 'forceps_guided' && s === 2;
+    sleeveGroup.visible = m === 'sleeve_resection' && s === 2;
+    dorsalGroup.visible = m === 'dorsal_slit' && s === 2;
 
-    if (state.stage <= 1) {
-      targetPrepScale = 1.0;
-      targetPrepOpacity = 0.95;
-    } else if (state.stage === 2) {
-      targetPrepScale = state.method === 'dorsal_slit' ? 0.65 : 0.85;
-      targetPrepOpacity = 0.78;
-    } else {
-      targetPrepScale = 0.02;
-      targetPrepOpacity = 0.0;
-    }
-    pinPrepuce.visible = state.stage <= 2;
+    // Plastibell stays visible across Stage 2 (with handle) AND Stage 3 (handle snapped off, healing!)
+    plastiGroup.visible = isPlasti && (s === 2 || s === 3);
+    pHandle.visible = isPlasti && s === 2;
 
-    // ZSR Stapler stage visuals!
-    if (isSt) {
-      safetyCap.visible = state.stage < 3;
-      innerBell.position.y = state.stage <= 1 ? 1.12 : state.stage === 2 ? 0.96 : 0.86;
-      const sq = state.stage >= 3 ? 0.34 : 0;
+    // Standard sutures in Stage 3 for Forceps, Sleeve, Dorsal Slit
+    sutureGroup.visible = !isPlasti && !isZsr && s === 3;
+
+    // Excised foreskin cuff visibly separates in Stage 3 for Forceps / Sleeve / Dorsal Slit
+    excisedRing.visible = !isPlasti && !isZsr && s === 3;
+
+    // ZSR Stapler mounted directly over the anatomical trainer!
+    zsrInnerGroup.visible = isZsr && (s === 1 || s === 2 || s === 3);
+    zsrOuterGroup.visible = isZsr && (s === 2 || s === 3 || s === 4);
+    zsrStapleRing.visible = isZsr && s === 4;
+    safetyCap.visible = isZsr && s < 3;
+
+    if (isZsr) {
+      targetZsrInnerX = s === 1 ? 0.0 : 0.0;
+      targetZsrOuterX = s === 2 ? 1.28 : s === 3 ? 1.15 : 2.35; // slides in at 2, locks at 3, withdraws cleanly at 4!
+      const sq = s === 3 ? 0.34 : 0;
       hLPivot.rotation.z = sq;
       hRPivot.rotation.z = -sq;
     }
+
+    // Prepuce visual progression
+    if (s === 0) {
+      targetPrepScale = 1.0;
+      targetPrepX = 0;
+      targetPrepOp = 0.96;
+    } else if (s === 1) {
+      targetPrepScale = isPlasti ? 0.55 : 0.95;
+      targetPrepX = isPlasti ? -0.18 : 0;
+      targetPrepOp = isZsr ? 0.45 : 0.9; // translucent during ZSR Inner Bell insertion so student sees bell shielding glans!
+    } else if (s === 2) {
+      targetPrepScale = m === 'dorsal_slit' ? 0.65 : 0.88;
+      targetPrepX = 0;
+      targetPrepOp = isPlasti || isZsr ? 0.42 : 0.82;
+    } else {
+      targetPrepScale = 0.02;
+      targetPrepX = 0;
+      targetPrepOp = 0.0;
+    }
+    pinPrepuce.visible = s <= 2;
   };
 
   refreshVisibility();
 
   const setParams = (params) => {
     if (params.method) state.method = params.method;
-    if (typeof params.stage === 'number') state.stage = params.stage;
+    if (typeof params.stage === 'number') {
+      state.stage = params.stage;
+      state.stageElapsed = 0;
+    }
     if (typeof params.walkthroughPlaying === 'boolean') {
       state.walkthroughPlaying = params.walkthroughPlaying;
       state.walkthroughTimer = 0;
-      if (state.walkthroughPlaying) state.stage = 0;
+      if (state.walkthroughPlaying) {
+        state.stage = 0;
+        state.stageElapsed = 0;
+      }
     }
     refreshVisibility();
   };
 
   const update = (time, dt) => {
-    // Auto-step full clinical walkthrough every 2.8 seconds when playing!
+    state.stageElapsed += dt;
+
     if (state.walkthroughPlaying) {
       state.walkthroughTimer += dt;
-      if (state.walkthroughTimer >= 2.8) {
+      if (state.walkthroughTimer >= 3.2) {
         state.walkthroughTimer = 0;
         if (state.stage < 4) {
           state.stage += 1;
+          state.stageElapsed = 0;
           refreshVisibility();
         } else {
           state.walkthroughPlaying = false;
@@ -325,19 +447,45 @@ export function buildSurgicalCircumcisionLab(onLabelSelect = null) {
 
     const k = Math.min(1, dt * 6);
     prepuceGroup.scale.x = THREE.MathUtils.lerp(prepuceGroup.scale.x, targetPrepScale, k);
-    prepuceMat.opacity = THREE.MathUtils.lerp(prepuceMat.opacity, targetPrepOpacity, k);
+    prepuceGroup.position.x = THREE.MathUtils.lerp(prepuceGroup.position.x, targetPrepX, k);
+    prepuceMat.opacity = THREE.MathUtils.lerp(prepuceMat.opacity, targetPrepOp, k);
     prepuceGroup.visible = prepuceMat.opacity > 0.03;
 
-    if (sleeveGroup.visible) scalpel.position.z = Math.sin(time * 2.2) * 0.24;
-    if (dorsalGroup.visible) scissors.position.x = 0.56 - Math.abs(Math.sin(time * 1.8)) * 0.14;
-    if (staplerGroup.visible && state.stage === 2) adjKnob.rotation.y += dt * 3.0;
+    // Smooth excised cuff floating gently up & distal so student clearly sees removed tissue
+    if (excisedRing.visible) {
+      const lift = Math.min(1, state.stageElapsed * 0.85);
+      excisedRing.position.set(0.95 + lift * 0.42, 0.12 + lift * 0.35, 0);
+    }
+
+    // Method-specific accurate clinical tool motion
+    if (forcepsGroup.visible) {
+      // Scalpel glides smoothly down along the distal clamp face!
+      fgScalpel.position.y = 0.44 - ((time * 0.45) % 0.65);
+    }
+    if (sleeveGroup.visible) {
+      // #15 Scalpel smoothly orbits circumferentially around the sleeve marking!
+      sleevePivot.rotation.x = time * 1.4;
+    }
+    if (dorsalGroup.visible) {
+      // Scissors open & snip cleanly along the 12 o'clock dorsal line!
+      const snip = Math.abs(Math.sin(time * 3.2)) * 0.18;
+      scisBladeTop.rotation.z = snip;
+      scisBladeBot.rotation.z = -snip;
+    }
+    if (zsrOuterGroup.visible) {
+      zsrOuterGroup.position.x = THREE.MathUtils.lerp(zsrOuterGroup.position.x, targetZsrOuterX, k);
+      if (state.stage === 2) adjKnob.rotation.y += dt * 3.5;
+    }
+    if (zsrInnerGroup.visible) {
+      zsrInnerGroup.position.x = THREE.MathUtils.lerp(zsrInnerGroup.position.x, targetZsrInnerX, k);
+    }
   };
 
   const getTelemetry = () => ({
     method: state.method,
     stage: state.stage,
     walkthroughPlaying: state.walkthroughPlaying,
-    bannerText: state.method === 'stapler_zsr' ? STAPLER_TEXTS[state.stage] : STAGE_TEXTS[state.stage],
+    bannerText: (BANNERS[state.method] || BANNERS.forceps_guided)[state.stage],
   });
 
   return {
@@ -345,6 +493,6 @@ export function buildSurgicalCircumcisionLab(onLabelSelect = null) {
     update,
     setParams,
     getTelemetry,
-    defaultCamera: { pos: [0.35, 1.35, 3.6], target: [0.05, 0.0, 0] },
+    defaultCamera: { pos: [0.35, 1.35, 3.85], target: [0.15, 0.05, 0] },
   };
 }
