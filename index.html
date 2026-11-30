@@ -10,7 +10,7 @@
       href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Space+Grotesk:wght@600;700&display=swap"
       rel="stylesheet"
     />
-    <link rel="stylesheet" href="./css/styles.css" />
+    <link rel="stylesheet" href="./css/styles.css?v=4" />
     <script type="importmap">
       {
         "imports": {
@@ -32,6 +32,9 @@
 
     <!-- Live Step Narration Banner (Surgical Walkthrough) -->
     <div id="stepBanner" class="step-banner"></div>
+
+    <!-- Original 60fps Clinical Animation Video Player (Visible in Surgical Mode) -->
+    <section id="surgicalVideoCard" class="video-theater" style="display: none"></section>
 
     <!-- Top Clinical Studio Bar -->
     <header class="topbar">
@@ -172,6 +175,6 @@
       <button class="btn btn-primary" id="mobileInfoBtn">Clinical Guide</button>
     </div>
 
-    <script type="module" src="./js/main.js"></script>
+    <script type="module" src="./js/main.js?v=4"></script>
   </body>
 </html>

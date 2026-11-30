@@ -1,5 +1,6 @@
 import { AnatomyEngine } from './engine/AnatomyEngine.js';
 import { NIH_ORGANS, NIH_ORGAN_LIST, NIH_SYSTEMS, OSCE_QUESTIONS } from './data/nihCatalog.js';
+import { SurgicalVideoPlayer } from './ui/surgicalVideoPlayer.js';
 
 // === DOM ===
 const viewport = document.getElementById('viewport');
@@ -37,10 +38,12 @@ let quizScore = 0;
 let quizStreak = 0;
 let quizAnswered = false;
 
-const surgicalState = { method: 'forceps_guided', stage: 0, walkthroughPlaying: false };
+const surgicalState = { method: 'stapler_zsr', stage: 2, walkthroughPlaying: false };
 const skinHandState = { subMode: 'skin_histology', carpalReleased: false };
 const bloodState = { bpm: 72, cutaway: false, playing: true };
 const physioState = { sub: 'muscle', region: 'arm', flexionDeg: 50, autoAnimate: true, chemSub: 'gas_exchange' };
+
+const surgicalVideo = new SurgicalVideoPlayer(document.getElementById('surgicalVideoCard'));
 
 // === INIT MASTER 3D ENGINE ===
 const engine = new AnatomyEngine(viewport, {
@@ -548,9 +551,10 @@ function renderBottomDock() {
       b.addEventListener('click', () => {
         surgicalState.method = b.dataset.sm;
         surgicalState.walkthroughPlaying = false;
-        surgicalState.stage = 0;
+        surgicalState.stage = surgicalState.method === 'stapler_zsr' ? 2 : 0;
         activePinCard = null;
-        engine.surgicalMod.setParams({ method: surgicalState.method, stage: 0, walkthroughPlaying: false });
+        surgicalVideo.setMethod(surgicalState.method);
+        engine.surgicalMod.setParams({ method: surgicalState.method, stage: surgicalState.stage, walkthroughPlaying: false });
         renderSurgicalCircumcisionGuide();
         renderBottomDock();
       });
@@ -768,7 +772,12 @@ function switchMode(newMode) {
   activePinCard = null;
   document.querySelectorAll('.mode-btn').forEach((b) => b.classList.toggle('active', b.dataset.mode === newMode));
   hoverTooltip.style.display = 'none';
-  stepBanner.classList.toggle('active', newMode === 'surgical');
+  stepBanner.classList.toggle('active', false);
+  surgicalVideo.setVisible(newMode === 'surgical');
+  if (newMode === 'surgical') {
+    surgicalVideo.setMethod(surgicalState.method);
+    engine.surgicalMod.setParams({ method: surgicalState.method, stage: surgicalState.stage });
+  }
 
   engine.setMode(newMode);
 

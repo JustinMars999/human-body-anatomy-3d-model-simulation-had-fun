@@ -493,6 +493,6 @@ export function buildSurgicalCircumcisionLab(onLabelSelect = null) {
     update,
     setParams,
     getTelemetry,
-    defaultCamera: { pos: [0.35, 1.35, 3.85], target: [0.15, 0.05, 0] },
+    defaultCamera: { pos: [0.35, 1.35, 4.45], target: [0.22, 0.72, 0] },
   };
 }

@@ -841,6 +841,113 @@ body.dark-mode .pin-sub {
   line-height: 1.5;
 }
 
+/* === ORIGINAL SURGICAL ANIMATION VIDEO THEATER (TOP-CENTER ABOVE 3D TOOL) === */
+.video-theater {
+  position: fixed;
+  top: 68px;
+  left: 16px;
+  width: min(560px, calc(100vw - 384px));
+  z-index: 21;
+  background: var(--panel-bg);
+  border: 1px solid var(--accent-border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  backdrop-filter: blur(18px);
+  overflow: hidden;
+}
+
+.vid-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--panel-border);
+}
+
+.vid-title-wrap {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.vid-badge {
+  font-size: 9.5px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, #0284c7, #2563eb);
+  color: #fff;
+  flex-shrink: 0;
+}
+
+.vid-title {
+  font-family: var(--font-display);
+  font-size: 12.5px;
+  font-weight: 700;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.vid-body {
+  padding: 8px 10px 10px;
+}
+
+#vidCanvas {
+  width: 100%;
+  height: auto;
+  display: block;
+  border-radius: 10px;
+  border: 1px solid var(--panel-border);
+}
+
+.vid-subtitle {
+  margin-top: 7px;
+  padding: 6px 9px;
+  border-radius: 8px;
+  background: var(--panel-card);
+  font-size: 11.8px;
+  line-height: 1.42;
+  color: var(--text-main);
+}
+
+.vid-controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 7px;
+}
+
+.vid-clock {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.vid-chapters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 7px;
+}
+
+.vid-ch-btn {
+  padding: 3px 8px;
+  font-size: 10.8px;
+}
+
+@media (max-width: 1024px) {
+  .video-theater {
+    left: 12px;
+    right: 12px;
+    width: auto;
+  }
+}
+
 /* === MOBILE === */
 .mobile-bar {
   display: none;
