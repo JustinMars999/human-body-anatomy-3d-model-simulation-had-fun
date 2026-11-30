@@ -98,7 +98,7 @@ export function buildSkinHandLab(onLabelSelect = null) {
     hPivot.add(foll, hair, arrector);
   });
 
-  // Eccrine Sweat Gland + Animated Sweat Droplets rising up duct & evaporating off pore!
+  // Eccrine Sweat Gland (Semi-transparent golden duct so rising cyan sweat drops are visible INSIDE the duct!)
   const ductCurve = new THREE.CatmullRomCurve3([
     new THREE.Vector3(0.18, -0.15, 0.38),
     new THREE.Vector3(0.28, -0.05, 0.32),
@@ -106,37 +106,42 @@ export function buildSkinHandLab(onLabelSelect = null) {
     new THREE.Vector3(0.24, 0.36, 0.36),
     new THREE.Vector3(0.22, 0.97, 0.34),
   ]);
-  skinGroup.add(new THREE.Mesh(new THREE.TubeGeometry(ductCurve, 32, 0.034, 10, false), new THREE.MeshStandardMaterial({ color: 0xfcd34d })));
+  skinGroup.add(
+    new THREE.Mesh(
+      new THREE.TubeGeometry(ductCurve, 32, 0.044, 10, false),
+      new THREE.MeshStandardMaterial({ color: 0xf59e0b, transparent: true, opacity: 0.38, depthWrite: false })
+    )
+  );
 
-  // Glowing Sweat Pore rim on Epidermis
+  // Vivid Blue Sweat Pore rim on Epidermis
   const poreRim = new THREE.Mesh(
-    new THREE.TorusGeometry(0.045, 0.012, 8, 18),
-    new THREE.MeshBasicMaterial({ color: 0x38bdf8 })
+    new THREE.TorusGeometry(0.052, 0.014, 8, 18),
+    new THREE.MeshBasicMaterial({ color: 0x0284c7 })
   );
   poreRim.rotation.x = Math.PI / 2;
   poreRim.position.set(0.22, 0.965, 0.34);
   skinGroup.add(poreRim);
 
-  // Sweat droplets traveling up the Eccrine Duct!
-  const sweatMat = new THREE.MeshPhysicalMaterial({ color: 0x38bdf8, emissive: 0x0284c7, roughness: 0.1, transparent: true, opacity: 0.92 });
+  // Vivid High-Contrast Cyan Sweat Droplets traveling up INSIDE the Eccrine Duct!
+  const sweatMat = new THREE.MeshStandardMaterial({ color: 0x0284c7, emissive: 0x0369a1, emissiveIntensity: 0.45, roughness: 0.15 });
   const sweatDrops = [];
   for (let i = 0; i < 6; i++) {
-    const drop = new THREE.Mesh(new THREE.SphereGeometry(0.038, 12, 10), sweatMat);
+    const drop = new THREE.Mesh(new THREE.SphereGeometry(0.036, 12, 10), sweatMat);
     skinGroup.add(drop);
     sweatDrops.push({ mesh: drop, phase: i / 6 });
   }
 
-  // Surface Sweat Beads + Rising Cooling Vapor Wisps above Epidermis!
+  // Vivid Blue Surface Sweat Beads + Rising Cooling Vapor Droplets above Epidermis (clear on light & dark!)
   const vaporDrops = [];
-  const vaporMat = new THREE.MeshBasicMaterial({ color: 0x7dd3fc, transparent: true, opacity: 0.72 });
+  const vaporMat = new THREE.MeshBasicMaterial({ color: 0x0284c7, transparent: true, opacity: 0.88 });
   for (let i = 0; i < 10; i++) {
-    const bead = new THREE.Mesh(new THREE.SphereGeometry(0.042, 12, 10), vaporMat.clone());
+    const bead = new THREE.Mesh(new THREE.SphereGeometry(0.046, 12, 10), vaporMat.clone());
     skinGroup.add(bead);
     vaporDrops.push({
       mesh: bead,
       phase: i / 10,
       angle: (i / 10) * Math.PI * 2,
-      spread: 0.12 + (i % 3) * 0.12,
+      spread: 0.14 + (i % 3) * 0.12,
     });
   }
 
@@ -486,27 +491,44 @@ export function buildSkinHandLab(onLabelSelect = null) {
   pubicBone.position.set(-0.36, 0.38, 0);
   pubicBone.rotation.z = 0.48;
 
-  // 2. Urinary Bladder (Rounded muscular reservoir behind pubic bone)
+  // 2. Urinary Bladder (Seated directly on top of the Prostate neck — zero gap!)
   const mBlad = new THREE.Mesh(new THREE.SphereGeometry(0.36, 26, 20), bladMat);
   mBlad.scale.set(1.18, 0.92, 0.88);
-  mBlad.position.set(0.12, 0.62, 0);
+  mBlad.position.set(0.12, 0.50, 0);
 
-  // 3. Prostate Gland (Chestnut-shaped directly under bladder neck) & Seminal Vesicle
+  // 3. Prostate Gland (Directly beneath bladder neck) + Perineal Bulb & Corpus Spongiosum bridge!
   const mProst = new THREE.Mesh(new THREE.SphereGeometry(0.22, 22, 18), prostMat);
-  mProst.scale.set(1.05, 0.95, 0.95);
-  mProst.position.set(0.18, 0.14, 0);
+  mProst.scale.set(1.06, 0.96, 0.95);
+  mProst.position.set(0.16, 0.12, 0);
+
+  // Smooth Perineal / Corpus Spongiosum Bulb connecting pelvic floor continuously to shaft root!
+  const bulbBridge = new THREE.Mesh(
+    new THREE.TubeGeometry(
+      new THREE.CatmullRomCurve3([
+        new THREE.Vector3(0.16, 0.06, 0),
+        new THREE.Vector3(0.02, -0.10, 0),
+        new THREE.Vector3(-0.24, -0.02, 0),
+        new THREE.Vector3(-0.46, 0.08, 0),
+      ]),
+      18,
+      0.165,
+      16,
+      false
+    ),
+    shaftSkinMat
+  );
 
   const mSemVes = new THREE.Mesh(new THREE.CapsuleGeometry(0.085, 0.26, 8, 12), prostMat);
-  mSemVes.position.set(0.46, 0.44, -0.02);
+  mSemVes.position.set(0.45, 0.38, -0.02);
   mSemVes.rotation.z = -0.52;
 
   // 4. Posterior Rectum Landmark (shows why prostate is palpable posteriorly on DRE!)
   const mRectum = new THREE.Mesh(
     new THREE.TubeGeometry(
       new THREE.CatmullRomCurve3([
-        new THREE.Vector3(0.68, 0.85, 0),
-        new THREE.Vector3(0.62, 0.22, 0),
-        new THREE.Vector3(0.56, -0.45, 0),
+        new THREE.Vector3(0.66, 0.78, 0),
+        new THREE.Vector3(0.60, 0.18, 0),
+        new THREE.Vector3(0.54, -0.45, 0),
       ]),
       20,
       0.19,
@@ -516,9 +538,9 @@ export function buildSkinHandLab(onLabelSelect = null) {
     rectumMat
   );
 
-  // 5. Smooth Continuous Sculpted Shaft + Anatomical Corona & Glans (LatheGeometry — zero hollow edges!)
+  // 5. Smooth Continuous Sculpted Shaft + Anatomical Corona & Glans (LatheGeometry — zero gaps!)
   const shaftGroup = new THREE.Group();
-  shaftGroup.position.set(-0.62, -0.22, 0);
+  shaftGroup.position.set(-0.56, -0.18, 0);
   shaftGroup.rotation.z = -0.34; // Natural gentle downward anatomical angle matching medical textbook!
 
   const shaftLathePts = [
@@ -596,26 +618,27 @@ export function buildSkinHandLab(onLabelSelect = null) {
     artMat
   );
 
-  // 8. Smooth Curved Urethra (Bladder -> Prostate -> curving smoothly down the shaft to glans tip!)
+  // 8. Smooth Anatomical S-Curved Urethra (Bladder -> Prostate -> Bulbous Urethra -> Penile Shaft -> Glans Tip!)
   const mUrethra = new THREE.Mesh(
     new THREE.TubeGeometry(
       new THREE.CatmullRomCurve3([
-        new THREE.Vector3(0.14, 0.42, 0.06),
-        new THREE.Vector3(0.16, 0.12, 0.06),
-        new THREE.Vector3(-0.02, -0.16, 0.06),
-        new THREE.Vector3(-0.48, -0.12, 0.06),
-        new THREE.Vector3(-0.76, -0.54, 0.06),
-        new THREE.Vector3(-0.90, -0.96, 0.06),
+        new THREE.Vector3(0.14, 0.36, 0.08),
+        new THREE.Vector3(0.15, 0.12, 0.08),
+        new THREE.Vector3(0.04, -0.08, 0.08),
+        new THREE.Vector3(-0.26, -0.04, 0.08),
+        new THREE.Vector3(-0.52, -0.14, 0.08),
+        new THREE.Vector3(-0.70, -0.52, 0.08),
+        new THREE.Vector3(-0.84, -0.92, 0.08),
       ]),
-      32,
+      36,
       0.026,
       10,
       false
     ),
-    new THREE.MeshStandardMaterial({ color: 0x38bdf8, roughness: 0.3 })
+    new THREE.MeshStandardMaterial({ color: 0x0284c7, roughness: 0.28 })
   );
 
-  maleReproGroup.add(pubicBone, mBlad, mProst, mSemVes, mRectum, shaftGroup, mScrotum, mTestis, mEpi, mVas, mUrethra);
+  maleReproGroup.add(pubicBone, mBlad, mProst, bulbBridge, mSemVes, mRectum, shaftGroup, mScrotum, mTestis, mEpi, mVas, mUrethra);
 
   addPin(maleReproGroup, 'Vas Deferens', [-0.48, 0.96, 0.1], '#dc2626', 'Muscular duct looping up over the pubic bone & bladder to carry sperm from epididymis to the ejaculatory duct.');
   addPin(maleReproGroup, 'Urinary Bladder', [0.12, 0.98, 0.1], '#d97706', 'Muscular urine reservoir sitting directly behind the Pubic Bone and above the Prostate.');
@@ -736,17 +759,28 @@ export function buildSkinHandLab(onLabelSelect = null) {
   temporalBone.position.set(0, 0, -0.30);
   earGroup.add(temporalBone);
 
-  // 3. External Auditory Canal (Warm rose-pink curved passage!) + Middle Ear Cavity
+  // 3. External Auditory Canal (OPEN ANTERIOR CUTAWAY TROUGH so cyan sound waves are 100% visible!)
   const canalCurve = new THREE.CatmullRomCurve3([
-    new THREE.Vector3(-1.12, -0.04, 0.04),
-    new THREE.Vector3(-0.62, -0.02, 0.04),
-    new THREE.Vector3(-0.14, 0.02, 0.04),
+    new THREE.Vector3(-1.12, -0.04, 0.07),
+    new THREE.Vector3(-0.62, -0.02, 0.07),
+    new THREE.Vector3(-0.14, 0.02, 0.07),
   ]);
-  const earCanal = new THREE.Mesh(new THREE.TubeGeometry(canalCurve, 20, 0.145, 16, false), canalMat);
+  // Open posterior half-cylinder trough recessed cleanly so front face is wide open!
+  const earCanalTrough = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.155, 0.155, 1.0, 20, 1, true, Math.PI * 0.5, Math.PI),
+    canalMat
+  );
+  earCanalTrough.rotation.z = -Math.PI / 2;
+  earCanalTrough.rotation.x = Math.PI * 0.5;
+  earCanalTrough.position.set(-0.63, -0.01, 0.03);
 
-  const middleCavity = new THREE.Mesh(new THREE.SphereGeometry(0.28, 20, 16), cavityMat);
-  middleCavity.scale.set(0.95, 1.15, 0.55);
-  middleCavity.position.set(0.08, 0.02, -0.01);
+  // Recessed Dark Tympanic Cavity Bowl (open anteriorly so Malleus · Incus · Stapes stand out cleanly!)
+  const middleCavity = new THREE.Mesh(
+    new THREE.SphereGeometry(0.28, 22, 16, Math.PI, Math.PI),
+    new THREE.MeshStandardMaterial({ color: 0x4c1d2b, roughness: 0.6, side: THREE.DoubleSide })
+  );
+  middleCavity.scale.set(1.02, 1.18, 0.72);
+  middleCavity.position.set(0.08, 0.02, 0.02);
 
   // Eustachian Tube sloping cleanly downward-right into throat!
   const eustCurve = new THREE.CatmullRomCurve3([
@@ -755,33 +789,34 @@ export function buildSkinHandLab(onLabelSelect = null) {
     new THREE.Vector3(0.92, -0.72, 0.03),
   ]);
   const eustachian = new THREE.Mesh(new THREE.TubeGeometry(eustCurve, 16, 0.082, 12, false), canalMat);
-  earGroup.add(earCanal, middleCavity, eustachian);
+  earGroup.add(earCanalTrough, middleCavity, eustachian);
 
-  // 4. Angled Oval Eardrum (Tympanic Membrane) + Sculpted Ossicles (Malleus, Incus, Stapes!)
-  const eardrum = new THREE.Mesh(new THREE.CircleGeometry(0.18, 24), drumMat);
+  // 4. Angled Oval Eardrum (Tympanic Membrane) + Sculpted Bright Ossicles (Malleus, Incus, Stapes!)
+  const eardrum = new THREE.Mesh(new THREE.CircleGeometry(0.185, 24), drumMat);
   eardrum.scale.set(0.72, 1.12, 1);
   eardrum.rotation.y = Math.PI * 0.42;
   eardrum.rotation.z = -0.34;
-  eardrum.position.set(-0.10, -0.02, 0.07);
+  eardrum.position.set(-0.11, -0.02, 0.09);
 
+  const ossicleMat = new THREE.MeshStandardMaterial({ color: 0xfef9c3, emissive: 0x713f12, emissiveIntensity: 0.22, roughness: 0.28 });
   const ossicleGroup = new THREE.Group();
-  ossicleGroup.position.set(0.02, 0.05, 0.08);
-  const malleus = new THREE.Mesh(new THREE.CapsuleGeometry(0.03, 0.18, 6, 8), boneMat);
-  malleus.position.set(-0.08, 0.04, 0);
+  ossicleGroup.position.set(0.04, 0.04, 0.14);
+  const malleus = new THREE.Mesh(new THREE.CapsuleGeometry(0.036, 0.19, 8, 12), ossicleMat);
+  malleus.position.set(-0.09, 0.04, 0);
   malleus.rotation.z = -0.25;
-  const incus = new THREE.Mesh(new THREE.CapsuleGeometry(0.032, 0.14, 6, 8), boneMat);
-  incus.position.set(0.02, 0.06, 0);
-  incus.rotation.z = 0.42;
-  const stapes = new THREE.Mesh(new THREE.TorusGeometry(0.048, 0.014, 8, 14), boneMat);
-  stapes.position.set(0.14, 0.01, 0);
+  const incus = new THREE.Mesh(new THREE.CapsuleGeometry(0.038, 0.16, 8, 12), ossicleMat);
+  incus.position.set(0.02, 0.07, 0);
+  incus.rotation.z = 0.45;
+  const stapes = new THREE.Mesh(new THREE.TorusGeometry(0.056, 0.018, 8, 16), ossicleMat);
+  stapes.position.set(0.15, 0.01, 0);
   ossicleGroup.add(malleus, incus, stapes);
   earGroup.add(eardrum, ossicleGroup);
 
-  // 5. Animated Sound Wave Rings traveling down the Ear Canal!
+  // 5. Vivid Electric-Cyan Animated Sound Wave Rings traveling down the open Ear Canal!
   const soundWaves = [];
-  const waveMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.85, side: THREE.DoubleSide });
+  const waveMat = new THREE.MeshBasicMaterial({ color: 0x0284c7, transparent: true, opacity: 0.95, side: THREE.DoubleSide });
   for (let i = 0; i < 4; i++) {
-    const wRing = new THREE.Mesh(new THREE.TorusGeometry(0.09, 0.012, 8, 20), waveMat.clone());
+    const wRing = new THREE.Mesh(new THREE.TorusGeometry(0.105, 0.018, 10, 22), waveMat.clone());
     wRing.rotation.y = Math.PI / 2;
     earGroup.add(wRing);
     soundWaves.push({ mesh: wRing, phase: i / 4 });
@@ -935,18 +970,24 @@ export function buildSkinHandLab(onLabelSelect = null) {
 
   entGroup.add(hardPalate, softPalate, palatineTonsil);
 
-  // 5. Oral Cavity, Upper & Lower Teeth, Mandible Chin Bone & Sculpted Curved Tongue!
-  const oralBack = new THREE.Mesh(new THREE.BoxGeometry(0.74, 0.42, 0.12), deepCavMat);
-  oralBack.position.set(-0.14, -0.18, -0.02);
+  // 5. Smooth Rounded Oral Cavity, Upper & Lower Teeth, Mandible Chin Bone & Sculpted Curved Tongue!
+  const oralShape = new THREE.Shape();
+  oralShape.moveTo(-0.54, 0.06);
+  oralShape.quadraticCurveTo(-0.14, 0.14, 0.28, 0.04);
+  oralShape.quadraticCurveTo(0.42, -0.18, 0.34, -0.44);
+  oralShape.quadraticCurveTo(0.0, -0.52, -0.46, -0.36);
+  oralShape.quadraticCurveTo(-0.58, -0.16, -0.54, 0.06);
+  const oralBack = new THREE.Mesh(new THREE.ExtrudeGeometry(oralShape, { depth: 0.10, bevelEnabled: false }), deepCavMat);
+  oralBack.position.set(0, 0, -0.02);
   entGroup.add(oralBack);
 
-  // Row of upper & lower white teeth
+  // Row of upper & lower white teeth (positioned clearly in front of tongue!)
   for (let i = 0; i < 4; i++) {
-    const x = -0.48 + i * 0.085;
-    const upTooth = new THREE.Mesh(new THREE.BoxGeometry(0.065, 0.095, 0.08), toothMat);
-    upTooth.position.set(x, 0.04, 0.08);
-    const loTooth = new THREE.Mesh(new THREE.BoxGeometry(0.065, 0.085, 0.08), toothMat);
-    loTooth.position.set(x + 0.02, -0.26, 0.08);
+    const x = -0.50 + i * 0.08;
+    const upTooth = new THREE.Mesh(new THREE.BoxGeometry(0.062, 0.095, 0.08), toothMat);
+    upTooth.position.set(x, 0.045, 0.13);
+    const loTooth = new THREE.Mesh(new THREE.BoxGeometry(0.062, 0.088, 0.08), toothMat);
+    loTooth.position.set(x + 0.01, -0.31, 0.13);
     entGroup.add(upTooth, loTooth);
   }
 
@@ -1089,11 +1130,28 @@ export function buildSkinHandLab(onLabelSelect = null) {
 
   const getTelemetry = () => ({ subMode: state.subMode, carpalReleased: state.carpalReleased });
 
+  const getCameraForSubMode = (sub) => {
+    const map = {
+      skin_histology: { pos: [0.68, 0.55, 4.65], target: [0.46, 0.34, 0] },
+      ear_3d: { pos: [0.62, 0.12, 4.85], target: [0.50, -0.04, 0] },
+      male_repro: { pos: [0.42, 0.08, 4.35], target: [0.36, -0.06, 0] },
+      nose_mouth_3d: { pos: [0.48, 0.05, 4.35], target: [0.40, -0.08, 0] },
+      female_repro: { pos: [0.48, 0.15, 4.25], target: [0.40, 0.04, 0] },
+      eye_3d: { pos: [0.48, 0.15, 4.15], target: [0.40, 0.0, 0] },
+      hand_wrist: { pos: [0.48, 0.08, 4.25], target: [0.40, -0.08, 0] },
+      leg_knee: { pos: [0.55, 0.02, 4.65], target: [0.45, -0.14, 0] },
+    };
+    return map[sub] || map.skin_histology;
+  };
+
   return {
     root,
     update,
     setParams,
     getTelemetry,
-    defaultCamera: { pos: [0.35, 0.35, 3.85], target: [0, 0.0, 0] },
+    getCameraForSubMode,
+    get defaultCamera() {
+      return getCameraForSubMode(state.subMode);
+    },
   };
 }

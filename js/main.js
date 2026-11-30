@@ -725,6 +725,8 @@ function renderBottomDock() {
         skinHandState.subMode = b.dataset.sh;
         activePinCard = null;
         engine.skinHandMod.setParams({ subMode: skinHandState.subMode, maleCircumcised: skinHandState.maleCircumcised });
+        const cam = engine.skinHandMod.getCameraForSubMode && engine.skinHandMod.getCameraForSubMode(skinHandState.subMode);
+        if (cam) engine.flyTo(cam.pos, cam.target, 0.45);
         renderSkinHandGuide();
         renderBottomDock();
       });

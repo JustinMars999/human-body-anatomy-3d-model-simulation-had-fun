@@ -491,6 +491,39 @@ export class AnatomyEngine {
         }
       }
 
+      // Safe Viewport Bounds (prevents 3D labels from EVER clipping behind topbar, sidebars, or bottom dock!)
+      const leftPanel = document.getElementById('leftPanel');
+      const rightPanel = document.getElementById('rightPanel');
+      const bottomDock = document.getElementById('bottomDock');
+      const isDesktop = window.innerWidth > 1024;
+      const minX = isDesktop && leftPanel && !leftPanel.classList.contains('hidden') ? 322 : 12;
+      const maxX = isDesktop && rightPanel && !rightPanel.classList.contains('hidden') ? window.innerWidth - 372 : window.innerWidth - 12;
+      const minY = 66;
+      const maxY = bottomDock && !bottomDock.classList.contains('hidden') ? window.innerHeight - 92 : window.innerHeight - 16;
+
+      for (let i = 0; i < rects.length; i++) {
+        const r = rects[i];
+        const clampedX = Math.max(minX, Math.min(maxX - r.w, r.x + r.dx));
+        const clampedY = Math.max(minY, Math.min(maxY - r.h, r.y + r.dy));
+        r.dx = clampedX - r.x;
+        r.dy = clampedY - r.y;
+      }
+
+      // Final quick vertical de-overlap pass after viewport clamping
+      rects.sort((a, b) => (a.y + a.dy) - (b.y + b.dy));
+      for (let i = 0; i < rects.length; i++) {
+        for (let j = i + 1; j < rects.length; j++) {
+          const a = rects[i];
+          const b = rects[j];
+          const ax = a.x + a.dx, ay = a.y + a.dy;
+          const bx = b.x + b.dx, by = b.y + b.dy;
+          if (ax < bx + b.w + 4 && ax + a.w + 4 > bx && ay < by + b.h + 3 && ay + a.h + 3 > by) {
+            const need = ay + a.h + 3 - by;
+            b.dy = Math.min(maxY - b.h - b.y, b.dy + need);
+          }
+        }
+      }
+
       for (let i = 0; i < rects.length; i++) {
         const r = rects[i];
         if (Math.abs(r.dy) > 0.5) r.el.style.marginTop = `${Math.round(r.dy)}px`;

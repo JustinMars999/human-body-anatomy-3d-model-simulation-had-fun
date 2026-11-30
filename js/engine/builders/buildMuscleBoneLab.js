@@ -265,15 +265,17 @@ export function buildMuscleBoneLab(onLabelSelect = null) {
       ]);
       ribContainer.add(new THREE.Mesh(new THREE.TubeGeometry(boneCurve, 24, 0.024, 10, false), boneMat));
 
-      // Pale-blue Costal Cartilage sweeping smoothly into the Sternum / Costal Arch!
-      const endX = r < 7 ? s * 0.075 : s * (0.14 + (r - 6) * 0.08);
-      const endY = r < 7 ? yFront : 0.08 - (r - 7) * 0.05;
+      // Pale-blue Costal Cartilage sweeping smoothly into the Sternum (Ribs 1–7) or upward into the Costal Margin (False Ribs 8–10)!
+      const isTrueRib = r < 7;
+      const endX = isTrueRib ? s * 0.075 : s * (0.11 + (r - 7) * 0.055);
+      const endY = isTrueRib ? yFront : 0.12 - (r - 7) * 0.032;
+      const midY = isTrueRib ? (yFront + endY) * 0.5 : Math.min(yFront, endY) - 0.04;
       const cartCurve = new THREE.CatmullRomCurve3([
         new THREE.Vector3(s * width * 0.62, yFront - 0.04, depthFront * 0.88),
-        new THREE.Vector3(s * width * 0.34, (yFront + endY) * 0.5, depthFront),
+        new THREE.Vector3(s * width * 0.36, midY, depthFront * 0.98),
         new THREE.Vector3(endX, endY, 0.46),
       ]);
-      ribContainer.add(new THREE.Mesh(new THREE.TubeGeometry(cartCurve, 12, 0.022, 8, false), costalCartMat));
+      ribContainer.add(new THREE.Mesh(new THREE.TubeGeometry(cartCurve, 14, 0.022, 8, false), costalCartMat));
 
       // Subtle External Intercostal Muscle sheet between upper ribs 2–6
       if (r >= 1 && r <= 5) {
@@ -320,12 +322,13 @@ export function buildMuscleBoneLab(onLabelSelect = null) {
   diaphMat.side = THREE.DoubleSide;
   const diaphragm = new THREE.Mesh(new THREE.SphereGeometry(0.66, 28, 16, 0, Math.PI * 2, 0, Math.PI * 0.42), diaphMat);
   diaphragm.scale.set(1.06, 0.48, 0.72);
+  const centralTendonMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.32, side: THREE.DoubleSide });
   const centralTendon = new THREE.Mesh(
-    new THREE.SphereGeometry(0.34, 20, 12, 0, Math.PI * 2, 0, Math.PI * 0.34),
-    tendonMat
+    new THREE.SphereGeometry(0.42, 24, 14, 0, Math.PI * 2, 0, Math.PI * 0.36),
+    centralTendonMat
   );
-  centralTendon.scale.set(1.1, 0.34, 0.75);
-  centralTendon.position.y = 0.14;
+  centralTendon.scale.set(1.12, 0.36, 0.78);
+  centralTendon.position.y = 0.175;
   diaphGroup.add(diaphragm, centralTendon);
   breathGroup.add(diaphGroup);
 
@@ -438,6 +441,6 @@ export function buildMuscleBoneLab(onLabelSelect = null) {
     update,
     setParams,
     getTelemetry,
-    defaultCamera: { pos: [0.35, 0.15, 3.65], target: [0.18, 0.0, 0] },
+    defaultCamera: { pos: [0.68, 0.36, 4.35], target: [0.46, 0.28, 0] },
   };
 }
