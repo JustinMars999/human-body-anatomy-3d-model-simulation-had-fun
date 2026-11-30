@@ -416,102 +416,164 @@ export function buildSkinHandLab(onLabelSelect = null) {
   addPin(femaleReproGroup, 'Vagina', [0.36, -0.72, 0.12], '#9333ea', 'Elastic fibromuscular birth canal & passage for menstrual flow.');
 
   // =========================================================================
-  // SUB-MODE 5: MALE REPRODUCTIVE SYSTEM 3D (Matching Reference Image 9!)
+  // SUB-MODE 5: MALE REPRODUCTIVE SYSTEM 3D (Clean Sagittal Textbook Model + Smooth Before/After!)
+  // Matching Cleveland Clinic sagittal reference & smooth Before/After circumcision anatomy
   // =========================================================================
   const maleReproGroup = new THREE.Group();
   maleReproGroup.visible = false;
   root.add(maleReproGroup);
 
-  const bladMat = new THREE.MeshStandardMaterial({ color: 0xfde047, roughness: 0.42 });
-  const prostMat = new THREE.MeshStandardMaterial({ color: 0xd96b66, roughness: 0.4 });
-  const testisMat = new THREE.MeshStandardMaterial({ color: 0xf0b59c, roughness: 0.44 });
+  const bladMat = new THREE.MeshStandardMaterial({ color: 0xe68a73, roughness: 0.42 });
+  const prostMat = new THREE.MeshStandardMaterial({ color: 0xd97380, roughness: 0.4 });
+  const testisMat = new THREE.MeshStandardMaterial({ color: 0xf1d5dc, roughness: 0.38 });
+  const scrotumMat = new THREE.MeshPhysicalMaterial({ color: 0xebb99c, roughness: 0.48, transparent: true, opacity: 0.42, side: THREE.DoubleSide, depthWrite: false });
+  const shaftSkinMat = new THREE.MeshStandardMaterial({ color: 0xecb89a, roughness: 0.46 });
+  const glansCleanMat = new THREE.MeshStandardMaterial({ color: 0xd27e88, roughness: 0.38 });
+  const rectumMat = new THREE.MeshPhysicalMaterial({ color: 0xd89f82, roughness: 0.5, transparent: true, opacity: 0.45 });
 
-  // Urinary Bladder (top)
-  const mBlad = new THREE.Mesh(new THREE.SphereGeometry(0.42, 24, 18), bladMat);
-  mBlad.scale.set(1.15, 0.82, 0.9);
-  mBlad.position.set(0, 0.82, 0);
+  // 1. Pubic Bone (Anterior ivory landmark in front of bladder)
+  const pubicBone = new THREE.Mesh(new THREE.CapsuleGeometry(0.11, 0.28, 8, 14), boneMat);
+  pubicBone.position.set(-0.36, 0.38, 0);
+  pubicBone.rotation.z = 0.48;
 
-  // Prostate Gland (walnut directly beneath bladder neck)
-  const mProst = new THREE.Mesh(new THREE.SphereGeometry(0.24, 22, 18), prostMat);
-  mProst.scale.set(1.1, 0.92, 0.95);
-  mProst.position.set(0, 0.34, 0.02);
+  // 2. Urinary Bladder (Rounded muscular reservoir behind pubic bone)
+  const mBlad = new THREE.Mesh(new THREE.SphereGeometry(0.36, 26, 20), bladMat);
+  mBlad.scale.set(1.18, 0.92, 0.88);
+  mBlad.position.set(0.12, 0.62, 0);
 
-  // Paired Seminal Vesicles (posterior-lateral to bladder)
-  [-1, 1].forEach((side) => {
-    const sv = new THREE.Mesh(new THREE.CapsuleGeometry(0.1, 0.28, 8, 12), prostMat);
-    sv.position.set(side * 0.34, 0.58, -0.12);
-    sv.rotation.z = side * -0.58;
-    maleReproGroup.add(sv);
-  });
+  // 3. Prostate Gland (Chestnut-shaped directly under bladder neck) & Seminal Vesicle
+  const mProst = new THREE.Mesh(new THREE.SphereGeometry(0.22, 22, 18), prostMat);
+  mProst.scale.set(1.05, 0.95, 0.95);
+  mProst.position.set(0.18, 0.14, 0);
 
-  // Penile Shaft, Glans, Urethral Canal + Toggleable Prepuce (Before vs. After Circumcision!)
-  const mShaft = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.17, 0.92, 22, 1, false, 0, Math.PI * 1.45), testisMat);
-  mShaft.rotation.y = Math.PI * 0.78;
-  mShaft.position.set(0, -0.38, 0.08);
+  const mSemVes = new THREE.Mesh(new THREE.CapsuleGeometry(0.085, 0.26, 8, 12), prostMat);
+  mSemVes.position.set(0.46, 0.44, -0.02);
+  mSemVes.rotation.z = -0.52;
 
-  const mGlans = new THREE.Mesh(new THREE.SphereGeometry(0.19, 22, 16), new THREE.MeshStandardMaterial({ color: 0xd98a92, roughness: 0.42 }));
-  mGlans.scale.set(0.95, 1.15, 0.95);
-  mGlans.position.set(0, -0.94, 0.08);
-
-  const mPrepuce = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.205, 0.185, 0.42, 22, 1, true, 0, Math.PI * 1.45),
-    new THREE.MeshPhysicalMaterial({ color: 0xecb89a, roughness: 0.48, transparent: true, opacity: 0.92, side: THREE.DoubleSide })
+  // 4. Posterior Rectum Landmark (shows why prostate is palpable posteriorly on DRE!)
+  const mRectum = new THREE.Mesh(
+    new THREE.TubeGeometry(
+      new THREE.CatmullRomCurve3([
+        new THREE.Vector3(0.68, 0.85, 0),
+        new THREE.Vector3(0.62, 0.22, 0),
+        new THREE.Vector3(0.56, -0.45, 0),
+      ]),
+      20,
+      0.19,
+      16,
+      false
+    ),
+    rectumMat
   );
-  mPrepuce.rotation.y = Math.PI * 0.78;
-  mPrepuce.position.set(0, -0.94, 0.08);
 
-  const mUrethra = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.036, 1.62, 12), new THREE.MeshStandardMaterial({ color: 0x38bdf8 }));
-  mUrethra.position.set(0, -0.25, 0.12);
+  // 5. Smooth Continuous Sculpted Shaft + Anatomical Corona & Glans (LatheGeometry — zero hollow edges!)
+  const shaftGroup = new THREE.Group();
+  shaftGroup.position.set(-0.62, -0.22, 0);
+  shaftGroup.rotation.z = -0.34; // Natural gentle downward anatomical angle matching medical textbook!
 
-  maleReproGroup.add(mBlad, mProst, mShaft, mGlans, mPrepuce, mUrethra);
+  const shaftLathePts = [
+    new THREE.Vector2(0.22, 0.45),
+    new THREE.Vector2(0.19, 0.12),
+    new THREE.Vector2(0.18, -0.22),
+    new THREE.Vector2(0.175, -0.42), // coronal neck
+  ];
+  const mShaft = new THREE.Mesh(new THREE.LatheGeometry(shaftLathePts, 28), shaftSkinMat);
 
-  // Paired Testes + Epididymis + Looping Vas Deferens!
-  [-1, 1].forEach((side) => {
-    const testis = new THREE.Mesh(new THREE.SphereGeometry(0.19, 20, 16), testisMat);
-    testis.scale.set(0.85, 1.18, 0.85);
-    testis.position.set(side * 0.56, -0.82, 0);
+  // Smooth sculpted Glans with rounded corona ridge!
+  const glansLathePts = [
+    new THREE.Vector2(0.175, -0.41),
+    new THREE.Vector2(0.215, -0.46), // rounded corona rim!
+    new THREE.Vector2(0.20, -0.60),
+    new THREE.Vector2(0.145, -0.76),
+    new THREE.Vector2(0.06, -0.84),
+    new THREE.Vector2(0.005, -0.86),
+  ];
+  const mGlans = new THREE.Mesh(new THREE.LatheGeometry(glansLathePts, 28), glansCleanMat);
 
-    const epi = new THREE.Mesh(
-      new THREE.TubeGeometry(
-        new THREE.CatmullRomCurve3([
-          new THREE.Vector3(side * 0.56, -0.60, -0.02),
-          new THREE.Vector3(side * 0.72, -0.78, -0.04),
-          new THREE.Vector3(side * 0.64, -1.0, -0.02),
-        ]),
-        16,
-        0.052,
-        10,
-        false
-      ),
-      prostMat
-    );
+  // Smooth Tapered Intact Prepuce (Before Circumcision — matching Cleveland Clinic Images 2 & 3!)
+  const prepuceLathePts = [
+    new THREE.Vector2(0.19, -0.36),
+    new THREE.Vector2(0.225, -0.50),
+    new THREE.Vector2(0.20, -0.70),
+    new THREE.Vector2(0.125, -0.88),
+    new THREE.Vector2(0.068, -0.96), // natural narrow preputial opening!
+  ];
+  const mPrepuce = new THREE.Mesh(new THREE.LatheGeometry(prepuceLathePts, 28), shaftSkinMat);
 
-    const vas = new THREE.Mesh(
-      new THREE.TubeGeometry(
-        new THREE.CatmullRomCurve3([
-          new THREE.Vector3(side * 0.64, -1.0, -0.02),
-          new THREE.Vector3(side * 0.86, -0.35, -0.04),
-          new THREE.Vector3(side * 0.78, 0.65, -0.06),
-          new THREE.Vector3(side * 0.35, 0.62, -0.1),
-          new THREE.Vector3(side * 0.08, 0.36, -0.02),
-        ]),
-        28,
-        0.028,
-        8,
-        false
-      ),
-      artMat
-    );
-    maleReproGroup.add(testis, epi, vas);
-  });
+  shaftGroup.add(mShaft, mGlans, mPrepuce);
 
-  addPin(maleReproGroup, 'Urinary Bladder', [0, 1.24, 0.12], '#eab308', 'Stores urine above the prostate gland; empties through the prostatic & penile urethra.');
-  addPin(maleReproGroup, 'Seminal Vesicles', [-0.52, 0.72, 0.0], '#dc2626', 'Secrete ~60–70% of alkaline fructose-rich seminal fluid nourishing sperm.');
-  addPin(maleReproGroup, 'Prostate Gland', [0.38, 0.34, 0.14], '#e11d48', 'Encircles the prostatic urethra; secretes milky enzymatic fluid (PSA). Enlarges in BPH.');
-  addPin(maleReproGroup, 'Vas Deferens (Ductus Deferens)', [-0.94, 0.1, 0.04], '#dc2626', 'Thick muscular duct transporting sperm from epididymis up through the inguinal canal to the ejaculatory duct (cut in vasectomy).');
-  addPin(maleReproGroup, 'Urethra', [0.34, -0.42, 0.18], '#0284c7', 'Shared duct carrying urine from the bladder and semen during ejaculation.');
-  addPin(maleReproGroup, 'Testicle (Testis)', [-0.62, -1.12, 0.12], '#d97706', 'Paired male gonads producing sperm (seminiferous tubules) & Testosterone (Leydig cells).');
-  addPin(maleReproGroup, 'Epididymis', [0.84, -0.82, 0.08], '#dc2626', 'Coiled storage tube behind each testis where sperm mature and gain motility.');
+  // 6. Smooth Scrotal Sac enclosing Testicle (Testis) & Epididymis!
+  const mScrotum = new THREE.Mesh(new THREE.SphereGeometry(0.42, 26, 20), scrotumMat);
+  mScrotum.scale.set(0.95, 1.15, 0.88);
+  mScrotum.position.set(-0.22, -0.74, 0);
+
+  const mTestis = new THREE.Mesh(new THREE.SphereGeometry(0.24, 24, 18), testisMat);
+  mTestis.scale.set(0.84, 1.16, 0.84);
+  mTestis.position.set(-0.24, -0.78, 0);
+
+  const mEpi = new THREE.Mesh(
+    new THREE.TubeGeometry(
+      new THREE.CatmullRomCurve3([
+        new THREE.Vector3(-0.22, -0.52, 0),
+        new THREE.Vector3(-0.02, -0.68, 0),
+        new THREE.Vector3(-0.08, -0.96, 0),
+      ]),
+      18,
+      0.062,
+      12,
+      false
+    ),
+    prostMat
+  );
+
+  // 7. Looping Vas Deferens arching gracefully UP over Pubic Bone & OVER Bladder -> Ejaculatory Duct!
+  const mVas = new THREE.Mesh(
+    new THREE.TubeGeometry(
+      new THREE.CatmullRomCurve3([
+        new THREE.Vector3(-0.08, -0.96, 0.04),
+        new THREE.Vector3(-0.18, -0.25, 0.08),
+        new THREE.Vector3(-0.46, 0.56, 0.08),
+        new THREE.Vector3(-0.18, 1.04, 0.05),
+        new THREE.Vector3(0.36, 0.96, 0.02),
+        new THREE.Vector3(0.46, 0.44, 0.0),
+        new THREE.Vector3(0.20, 0.16, 0.0),
+      ]),
+      40,
+      0.028,
+      10,
+      false
+    ),
+    artMat
+  );
+
+  // 8. Smooth Curved Urethra (Bladder -> Prostate -> curving smoothly down the shaft to glans tip!)
+  const mUrethra = new THREE.Mesh(
+    new THREE.TubeGeometry(
+      new THREE.CatmullRomCurve3([
+        new THREE.Vector3(0.14, 0.42, 0.06),
+        new THREE.Vector3(0.16, 0.12, 0.06),
+        new THREE.Vector3(-0.02, -0.16, 0.06),
+        new THREE.Vector3(-0.48, -0.12, 0.06),
+        new THREE.Vector3(-0.76, -0.54, 0.06),
+        new THREE.Vector3(-0.90, -0.96, 0.06),
+      ]),
+      32,
+      0.026,
+      10,
+      false
+    ),
+    new THREE.MeshStandardMaterial({ color: 0x38bdf8, roughness: 0.3 })
+  );
+
+  maleReproGroup.add(pubicBone, mBlad, mProst, mSemVes, mRectum, shaftGroup, mScrotum, mTestis, mEpi, mVas, mUrethra);
+
+  addPin(maleReproGroup, 'Vas Deferens', [-0.48, 0.96, 0.1], '#dc2626', 'Muscular duct looping up over the pubic bone & bladder to carry sperm from epididymis to the ejaculatory duct.');
+  addPin(maleReproGroup, 'Urinary Bladder', [0.12, 0.98, 0.1], '#d97706', 'Muscular urine reservoir sitting directly behind the Pubic Bone and above the Prostate.');
+  addPin(maleReproGroup, 'Seminal Vesicle', [0.68, 0.56, 0.1], '#ec4899', 'Produces ~60–70% of alkaline fructose-rich seminal fluid joining the Vas Deferens at the Ejaculatory Duct.');
+  addPin(maleReproGroup, 'Prostate Gland & Rectum', [0.64, 0.1, 0.12], '#e11d48', 'Encircles the prostatic urethra directly anterior to the Rectum (allowing Digital Rectal Examination of the posterior peripheral zone).');
+  addPin(maleReproGroup, 'Pubic Bone', [-0.56, 0.42, 0.12], '#94a3b8', 'Anterior pelvic symphysis landmark directly in front of the bladder.');
+  addPin(maleReproGroup, 'Urethra & Glans (Before / After)', [-0.96, -0.82, 0.16], '#0284c7', 'Shared urinary & reproductive canal; toggle Before vs. After Circumcision below to compare intact foreskin vs. uncovered glans!');
+  addPin(maleReproGroup, 'Testicle, Epididymis & Scrotum', [0.16, -0.96, 0.14], '#b91c1c', 'Testis produces sperm & testosterone; Epididymis stores & matures sperm; Scrotum regulates temperature ~2°C cooler than core body.');
 
   // =========================================================================
   // SUB-MODE 6: HUMAN EYE 3D CUTAWAY (Ophthalmology / Special Senses!)
