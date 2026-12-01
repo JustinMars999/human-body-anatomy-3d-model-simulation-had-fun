@@ -1,4 +1,4 @@
-import { AnatomyEngine } from './engine/AnatomyEngine.js?v=17';
+import { AnatomyEngine } from './engine/AnatomyEngine.js?v=18';
 import { NIH_ORGANS, NIH_ORGAN_LIST, NIH_SYSTEMS } from './data/nihCatalog.js?v=14';
 import { MEDICAL_EXAM_60 } from './data/medicalExamBank.js?v=14';
 import { SurgicalVideoPlayer } from './ui/surgicalVideoPlayer.js?v=14';
@@ -372,6 +372,61 @@ function renderBoneSkeletonGuide() {
           <li><strong>#1 Fractured Bone:</strong> Clavicle (collarbone — middle third).</li>
           <li><strong>Longest &amp; Strongest Bone:</strong> Femur · <strong>Largest Sesamoid:</strong> Patella.</li>
         </ul>
+      </div>
+    `;
+  } else if (boneState.subMode === 'skull_bones') {
+    rightPanelTitle.textContent = '💀 Skull Bones (22 Bones)';
+    rightPanelBody.innerHTML = `
+      ${pinFocusHtml()}
+      <span class="badge">8 CRANIAL BONES + 14 FACIAL BONES</span>
+      <p class="inspect-summary">Color-coded 3D human skull showing every individual cranial &amp; facial bone: <strong>Frontal, Parietal, Occipital, Temporal, Sphenoid, Nasal, Zygomatic, Maxilla &amp; Mandible</strong>!</p>
+      <div class="info-box mnemonic-box">
+        <h4>💡 Cranial Bones Mnemonic ("PEST OF 6")</h4>
+        <ul>
+          <li><strong>P</strong>arietal (×2) · <strong>E</strong>thmoid · <strong>S</strong>phenoid · <strong>T</strong>emporal (×2) · <strong>O</strong>ccipital · <strong>F</strong>rontal = 8 Cranial Bones!</li>
+          <li><strong>Pterion Warning:</strong> Thin temple H-junction overlies the <strong>Middle Meningeal Artery</strong> → blunt trauma causes lens-shaped Epidural Hematoma!</li>
+        </ul>
+      </div>
+    `;
+  } else if (boneState.subMode === 'spine_pelvis') {
+    rightPanelTitle.textContent = '🦴 Vertebral Column & Pelvis';
+    rightPanelBody.innerHTML = `
+      ${pinFocusHtml()}
+      <span class="badge">33 VERTEBRAE + PELVIC GIRDLE</span>
+      <p class="inspect-summary">Color-coded spine &amp; hipbones: <strong>Cervical (Blue · 7)</strong>, <strong>Thoracic (Gold · 12)</strong>, <strong>Lumbar (Coral · 5)</strong>, <strong>Sacrum/Coccyx</strong>, and <strong>Ilium · Ischium · Pubis</strong>!</p>
+      <div class="info-box clinical-box">
+        <h4>🏥 Essential Spine &amp; Pelvis Landmarks</h4>
+        <ul>
+          <li><strong>Lumbar Puncture:</strong> Performed safely at <strong>L3–L4 or L4–L5</strong> (level with the top of the Iliac Crests — below the L1–L2 spinal cord end!).</li>
+          <li><strong>Male vs. Female Pelvis:</strong> Female pelvis has a wider subpubic angle (&gt;90°), broader pelvic inlet &amp; lighter iliac wings for childbirth.</li>
+        </ul>
+      </div>
+    `;
+  } else if (boneState.subMode === 'ribcage_shoulder') {
+    rightPanelTitle.textContent = '🦴 Ribcage & Shoulder Girdle';
+    rightPanelBody.innerHTML = `
+      ${pinFocusHtml()}
+      <span class="badge">STERNUM · 12 PAIRS OF RIBS · CLAVICLE · SCAPULA</span>
+      <p class="inspect-summary">Color-coded thoracic cage showing <strong>True Ribs (1–7)</strong>, <strong>False Ribs (8–10 · Gold)</strong>, <strong>Floating Ribs (11–12 · Coral)</strong>, <strong>Costal Cartilage</strong>, <strong>Sternum</strong>, <strong>Clavicle</strong> &amp; <strong>Scapula</strong>!</p>
+      <div class="info-box clinical-box">
+        <h4>🩺 Chest Wall Exam Pearls</h4>
+        <ul>
+          <li><strong>Sternal Angle (Angle of Louis):</strong> Marks Rib 2 &amp; T4–T5 (tracheal bifurcation + aortic arch!).</li>
+          <li><strong>Chest Tube Safety:</strong> Always insert <em>above</em> the upper edge of a rib to avoid the neurovascular bundle (VAN: Vein–Artery–Nerve) tucked under the lower rib groove!</li>
+        </ul>
+      </div>
+    `;
+  } else if (boneState.subMode === 'hand_bones') {
+    rightPanelTitle.textContent = '✋ Hand & Wrist Bones (27 Bones)';
+    rightPanelBody.innerHTML = `
+      ${pinFocusHtml()}
+      <span class="badge">8 CARPALS · 5 METACARPALS · 14 PHALANGES</span>
+      <p class="inspect-summary">Color-coded 27-bone hand skeleton with all <strong>8 individual Carpal wrist bones</strong>, <strong>5 Coral Metacarpals</strong>, and <strong>14 Phalanges</strong> (Proximal Amber, Middle Lavender, Distal Teal)!</p>
+      <div class="info-box mnemonic-box">
+        <h4>💡 All 8 Carpal Bones Mnemonic</h4>
+        <p><strong>"Some Lovers Try Positions That They Can't Handle":</strong><br/>
+        <em>Proximal:</em> <strong>S</strong>caphoid · <strong>L</strong>unate · <strong>T</strong>riquetrum · <strong>P</strong>isiform<br/>
+        <em>Distal:</em> <strong>T</strong>rapezium · <strong>T</strong>rapezoid · <strong>C</strong>apitate · <strong>H</strong>amate!</p>
       </div>
     `;
   } else if (boneState.subMode === 'foot_bones') {
@@ -774,10 +829,14 @@ function renderBottomDock() {
   if (currentMode === 'skeleton') {
     bottomDock.innerHTML = `
       <div class="chip-grid">
-        <button class="chip-btn ${boneState.subMode === 'full_skeleton' ? 'active' : ''}" data-bs="full_skeleton">🦴 Full Skeleton (206)</button>
-        <button class="chip-btn ${boneState.subMode === 'foot_bones' ? 'active' : ''}" data-bs="foot_bones">🦶 Foot Bones (26)</button>
-        <button class="chip-btn ${boneState.subMode === 'long_bone' ? 'active' : ''}" data-bs="long_bone">🦴 Long Bone (Femur)</button>
-        <button class="chip-btn ${boneState.subMode === 'osteon' ? 'active' : ''}" data-bs="osteon">🔬 Osteon (Haversian)</button>
+        <button class="chip-btn ${boneState.subMode === 'full_skeleton' ? 'active' : ''}" data-bs="full_skeleton">🦴 Full (206)</button>
+        <button class="chip-btn ${boneState.subMode === 'skull_bones' ? 'active' : ''}" data-bs="skull_bones">💀 Skull (22)</button>
+        <button class="chip-btn ${boneState.subMode === 'spine_pelvis' ? 'active' : ''}" data-bs="spine_pelvis">🦴 Spine &amp; Pelvis</button>
+        <button class="chip-btn ${boneState.subMode === 'ribcage_shoulder' ? 'active' : ''}" data-bs="ribcage_shoulder">🦴 Ribcage</button>
+        <button class="chip-btn ${boneState.subMode === 'hand_bones' ? 'active' : ''}" data-bs="hand_bones">✋ Hand (27)</button>
+        <button class="chip-btn ${boneState.subMode === 'foot_bones' ? 'active' : ''}" data-bs="foot_bones">🦶 Foot (26)</button>
+        <button class="chip-btn ${boneState.subMode === 'long_bone' ? 'active' : ''}" data-bs="long_bone">🦴 Femur Cut</button>
+        <button class="chip-btn ${boneState.subMode === 'osteon' ? 'active' : ''}" data-bs="osteon">🔬 Osteon</button>
       </div>
       ${
         boneState.subMode === 'full_skeleton'

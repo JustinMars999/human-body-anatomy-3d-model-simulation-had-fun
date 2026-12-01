@@ -521,11 +521,359 @@ export function buildBoneSkeletonLab(onLabelSelect = null) {
     footGroup.add(dist);
   });
 
-  addPin(footGroup, 'Calcaneus (Heel Bone)', [-0.36, 0.84, 0.08], '#b45309', 'Largest tarsal bone forming the heel & lever arm for the Achilles Tendon (fractures after falls from a height!).');
-  addPin(footGroup, 'Talus (Anklebone)', [0.34, 0.66, 0.12], '#d97706', 'Articulates with Tibia & Fibula malleoli above; has NO muscle attachments & tenuous blood supply (avascular necrosis risk!).');
-  addPin(footGroup, 'Navicular, Cuboid & 3 Cuneiforms', [-0.46, 0.16, 0.12], '#94a3b8', 'Midfoot tarsals forming the transverse & longitudinal arches; red lines mark Transverse Tarsal & Tarsometatarsal (Lisfranc) joints!');
-  addPin(footGroup, '5 Metatarsal Bones (Coral)', [0.46, -0.44, 0.10], '#ec4899', '5 long forefoot bones (1st = thickest for big toe push-off; 5th base = Jones fracture site!).');
-  addPin(footGroup, 'Proximal · Middle · Distal Phalanges (14)', [0.44, -0.96, 0.10], '#0284c7', 'Big toe (Hallux) has ONLY 2 phalanges (Proximal + Distal); Toes 2–5 each have 3 phalanges (Proximal, Middle, Distal)!');
+  // Detailed 1-for-1 Individual Foot Bone & Joint Labels (Matching Britannica Foot Skeleton Plate!)
+  addPin(footGroup, 'Calcaneus (Heel Bone)', [-0.36, 0.88, 0.08], '#b45309', 'Largest tarsal bone forming the heel & lever arm for the Achilles Tendon (fractures after falls from a height!).');
+  addPin(footGroup, 'Talus (Anklebone)', [0.34, 0.68, 0.12], '#d97706', 'Articulates with Tibia & Fibula malleoli above; has NO muscle attachments & tenuous blood supply (avascular necrosis risk!).');
+  addPin(footGroup, 'Transverse Tarsal Joint (Chopart)', [-0.46, 0.36, 0.12], '#dc2626', 'Red midfoot joint line between Talus/Calcaneus behind and Navicular/Cuboid ahead — enables foot inversion & eversion!');
+  addPin(footGroup, 'Cuboid Bone', [-0.46, 0.16, 0.10], '#94a3b8', 'Cube-shaped lateral midfoot bone articulating posteriorly with Calcaneus and anteriorly with the 4th & 5th Metatarsals.');
+  addPin(footGroup, 'Navicular Bone', [0.38, 0.28, 0.10], '#94a3b8', 'Boat-shaped medial tarsal bone acting as keystone of the medial longitudinal arch (site of Tibialis Posterior insertion!).');
+  addPin(footGroup, 'Medial Cuneiform', [0.46, 0.02, 0.10], '#b45309', 'Largest of the 3 wedge-shaped cuneiforms; articulates distally with the 1st Metatarsal (Big Toe).');
+  addPin(footGroup, 'Intermediate Cuneiform', [0.18, 0.09, 0.14], '#b45309', 'Smallest middle cuneiform bone wedged between Medial & Lateral Cuneiforms; articulates with the 2nd Metatarsal.');
+  addPin(footGroup, 'Lateral Cuneiform', [-0.14, 0.04, 0.14], '#b45309', 'Lateral wedge bone positioned between Intermediate Cuneiform & Cuboid; articulates with the 3rd Metatarsal.');
+  addPin(footGroup, 'Tarsometatarsal Joint (Lisfranc)', [-0.48, -0.06, 0.12], '#dc2626', 'Red Lisfranc joint line linking midfoot tarsals to all 5 Metatarsals — ligament tears here cause midfoot collapse!');
+  addPin(footGroup, 'Metatarsal Bones (1st–5th)', [0.48, -0.44, 0.10], '#ec4899', '5 long forefoot bones (1st = thickest for big toe push-off; 5th base = classic Jones fracture site!).');
+  addPin(footGroup, 'Proximal Phalanges (Amber)', [0.48, -0.82, 0.10], '#d97706', '5 proximal toe bones articulating with the Metatarsal heads at the MTP joints.');
+  addPin(footGroup, 'Middle Phalanges (Lavender)', [-0.46, -0.96, 0.10], '#7c3aed', 'Present ONLY in toes 2–5 (the Big Toe / Hallux has NO middle phalanx!).');
+  addPin(footGroup, 'Distal Phalanges (Teal)', [0.48, -1.08, 0.10], '#0284c7', '5 terminal tip toe bones supporting the toenails.');
+
+  // =========================================================================
+  // SUB-MODE 2B: MAGNIFIED COLOR-CODED SKULL (22 BONES — Individual Cranial & Facial Labels!)
+  // =========================================================================
+  const skullDetailGroup = new THREE.Group();
+  skullDetailGroup.visible = false;
+  root.add(skullDetailGroup);
+
+  const frontalMat = new THREE.MeshStandardMaterial({ color: 0xf4d7a1, map: textures.bone, roughness: 0.48 });
+  const parietalMat = new THREE.MeshStandardMaterial({ color: 0xdfd3b8, map: textures.bone, roughness: 0.5 });
+  const occipMat = new THREE.MeshStandardMaterial({ color: 0xc8d9e6, map: textures.bone, roughness: 0.5 });
+  const tempMat = new THREE.MeshStandardMaterial({ color: 0xe6b8b8, map: textures.bone, roughness: 0.48 });
+  const sphenMat = new THREE.MeshStandardMaterial({ color: 0xc4b5fd, map: textures.bone, roughness: 0.48 });
+  const zygoMat = new THREE.MeshStandardMaterial({ color: 0xf6c277, map: textures.bone, roughness: 0.46 });
+  const maxMat = new THREE.MeshStandardMaterial({ color: 0xbae6fd, map: textures.bone, roughness: 0.48 });
+
+  // Cranial Vault partitioned by real bone color zones!
+  const skFrontal = new THREE.Mesh(new THREE.SphereGeometry(0.76, 28, 22, 0, Math.PI * 2, 0, Math.PI * 0.44), frontalMat);
+  skFrontal.rotation.x = Math.PI * 0.28;
+  skFrontal.scale.set(0.86, 0.96, 1.02);
+  skFrontal.position.set(0, 0.24, 0.08);
+
+  const skParietal = new THREE.Mesh(new THREE.SphereGeometry(0.77, 28, 22, 0, Math.PI * 2, 0, Math.PI * 0.48), parietalMat);
+  skParietal.rotation.x = -Math.PI * 0.22;
+  skParietal.scale.set(0.88, 0.96, 1.04);
+  skParietal.position.set(0, 0.30, -0.14);
+
+  const skOccipital = new THREE.Mesh(new THREE.SphereGeometry(0.66, 24, 18), occipMat);
+  skOccipital.scale.set(0.84, 0.88, 0.72);
+  skOccipital.position.set(0, 0.02, -0.46);
+
+  [-1, 1].forEach((s) => {
+    const skTemp = new THREE.Mesh(new THREE.SphereGeometry(0.34, 18, 14), tempMat);
+    skTemp.scale.set(0.55, 0.95, 1.15);
+    skTemp.position.set(s * 0.56, -0.04, -0.18);
+    const skMast = new THREE.Mesh(new THREE.ConeGeometry(0.11, 0.28, 10), tempMat);
+    skMast.rotation.x = Math.PI;
+    skMast.position.set(s * 0.54, -0.36, -0.26);
+
+    const skSphen = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.30, 0.24), sphenMat);
+    skSphen.position.set(s * 0.54, 0.04, 0.22);
+
+    // Orbits + Zygomatic Arch
+    const orbH = new THREE.Mesh(new THREE.SphereGeometry(0.18, 16, 14), cavityDark);
+    orbH.scale.set(1.06, 0.92, 0.55);
+    orbH.position.set(s * 0.27, 0.02, 0.62);
+    const orbR = new THREE.Mesh(new THREE.TorusGeometry(0.195, 0.048, 10, 20), frontalMat);
+    orbR.position.set(s * 0.27, 0.02, 0.66);
+    orbR.rotation.y = s * 0.16;
+
+    const zCurve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(s * 0.38, -0.14, 0.62),
+      new THREE.Vector3(s * 0.60, -0.16, 0.32),
+      new THREE.Vector3(s * 0.58, -0.12, -0.12),
+    ]);
+    const skZygo = new THREE.Mesh(new THREE.TubeGeometry(zCurve, 16, 0.088, 10, false), zygoMat);
+    const skRamus = new THREE.Mesh(new THREE.BoxGeometry(0.10, 0.54, 0.24), boneMat);
+    skRamus.position.set(s * 0.45, -0.44, 0.10);
+    skRamus.rotation.x = 0.14;
+    skullDetailGroup.add(skTemp, skMast, skSphen, orbH, orbR, skZygo, skRamus);
+  });
+
+  const skNasal = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.26, 0.14), zygoMat);
+  skNasal.position.set(0, 0.02, 0.72);
+  skNasal.rotation.x = -0.22;
+  const skNasCav = new THREE.Mesh(new THREE.ConeGeometry(0.125, 0.28, 6), cavityDark);
+  skNasCav.position.set(0, -0.18, 0.68);
+  const skMaxilla = new THREE.Mesh(new THREE.CylinderGeometry(0.38, 0.35, 0.28, 22, 1, false, -Math.PI * 0.55, Math.PI * 1.1), maxMat);
+  skMaxilla.position.set(0, -0.34, 0.34);
+
+  const skMandCurve = new THREE.CatmullRomCurve3([
+    new THREE.Vector3(-0.45, -0.62, 0.10),
+    new THREE.Vector3(-0.32, -0.78, 0.52),
+    new THREE.Vector3(0, -0.82, 0.66),
+    new THREE.Vector3(0.32, -0.78, 0.52),
+    new THREE.Vector3(0.45, -0.62, 0.10),
+  ]);
+  const skMandible = new THREE.Mesh(new THREE.TubeGeometry(skMandCurve, 26, 0.105, 12, false), boneMat);
+
+  for (let i = -4; i <= 4; i++) {
+    const a = i * 0.18;
+    const tx = Math.sin(a) * 0.32;
+    const tz = 0.34 + Math.cos(a) * 0.33;
+    const ut = new THREE.Mesh(new THREE.BoxGeometry(0.062, 0.10, 0.055), toothMat);
+    ut.position.set(tx, -0.49, tz);
+    ut.rotation.y = a;
+    const lt = new THREE.Mesh(new THREE.BoxGeometry(0.058, 0.092, 0.055), toothMat);
+    lt.position.set(tx * 0.96, -0.61, tz * 0.98);
+    lt.rotation.y = a;
+    skullDetailGroup.add(ut, lt);
+  }
+  skullDetailGroup.add(skFrontal, skParietal, skOccipital, skNasal, skNasCav, skMaxilla, skMandible);
+
+  addPin(skullDetailGroup, 'Frontal Bone (Forehead)', [-0.46, 0.78, 0.42], '#d97706', 'Forms forehead, superior orbital rims & houses the Frontal Sinus.');
+  addPin(skullDetailGroup, 'Parietal Bone (Roof & Sides)', [0.58, 0.78, -0.10], '#94a3b8', 'Paired vault bones joined along the Sagittal Suture and to the Frontal bone at the Coronal Suture.');
+  addPin(skullDetailGroup, 'Occipital Bone (Back & Foramen Magnum)', [0.10, 0.12, -0.88], '#0284c7', 'Posterior skull base containing the Foramen Magnum where the Brainstem becomes the Spinal Cord!');
+  addPin(skullDetailGroup, 'Temporal Bone & Mastoid Process', [0.76, -0.18, -0.22], '#ec4899', 'Houses the Middle & Inner Ear; Pterion (thin junction with Sphenoid) overlies the Middle Meningeal Artery — epidural hematoma danger!');
+  addPin(skullDetailGroup, 'Sphenoid Bone (Greater Wing)', [-0.72, 0.10, 0.26], '#7c3aed', 'Butterfly-shaped central keystone bone articulating with ALL other cranial bones & housing the Pituitary (Sella Turcica)!');
+  addPin(skullDetailGroup, 'Nasal & Zygomatic Bones', [-0.66, -0.16, 0.58], '#f59e0b', 'Nasal bones form the upper nose bridge (#1 fractured facial bone!); Zygomatic bones form the cheeks & lateral orbital rim.');
+  addPin(skullDetailGroup, 'Maxilla (Upper Jaw)', [0.52, -0.34, 0.56], '#0ea5e9', 'Fused paired upper jaw holding upper teeth, forming hard palate & housing the Maxillary Sinus.');
+  addPin(skullDetailGroup, 'Mandible (Lower Jaw — Only Movable Bone!)', [-0.52, -0.78, 0.56], '#b45309', 'Strongest facial bone articulating at the Temporomandibular Joint (TMJ) for chewing & speech.');
+
+  // =========================================================================
+  // SUB-MODE 2C: MAGNIFIED SPINE (33 VERTEBRAE) & PELVIC GIRDLE!
+  // =========================================================================
+  const spinePelvisGroup = new THREE.Group();
+  spinePelvisGroup.visible = false;
+  root.add(spinePelvisGroup);
+
+  const cervMat = new THREE.MeshStandardMaterial({ color: 0x93c5fd, map: textures.bone, roughness: 0.45 });
+  const thorMat = new THREE.MeshStandardMaterial({ color: 0xfde68a, map: textures.bone, roughness: 0.45 });
+  const lumbMat = new THREE.MeshStandardMaterial({ color: 0xfca5a5, map: textures.bone, roughness: 0.45 });
+
+  for (let i = 0; i < 24; i++) {
+    const t = i / 23;
+    const y = 1.24 - t * 1.56;
+    const zCurve = Math.sin(t * Math.PI * 2.15) * 0.08;
+    const rad = 0.085 + t * 0.055;
+    const vMat = i < 7 ? cervMat : i < 19 ? thorMat : lumbMat;
+    const vb = new THREE.Mesh(new THREE.CylinderGeometry(rad, rad * 1.04, 0.044, 16), vMat);
+    vb.position.set(0, y, zCurve);
+    const disc = new THREE.Mesh(new THREE.CylinderGeometry(rad * 0.96, rad * 0.96, 0.018, 16), discMat);
+    disc.position.set(0, y - 0.032, zCurve);
+    const sp = new THREE.Mesh(new THREE.BoxGeometry(0.024, 0.036, 0.11), vMat);
+    sp.position.set(0, y - 0.015, zCurve - rad - 0.04);
+    sp.rotation.x = 0.35;
+    const tr = new THREE.Mesh(new THREE.BoxGeometry(rad * 2.9, 0.02, 0.026), vMat);
+    tr.position.set(0, y, zCurve - rad * 0.48);
+    spinePelvisGroup.add(vb, disc, sp, tr);
+  }
+  // Magnified Sacrum, Coccyx & Pelvic Girdle below L5!
+  const spSacrum = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.36, 6), boneMat);
+  spSacrum.rotation.x = Math.PI;
+  spSacrum.scale.set(1.0, 1.0, 0.45);
+  spSacrum.position.set(0, -0.52, -0.08);
+  const spCoccyx = new THREE.Mesh(new THREE.ConeGeometry(0.055, 0.12, 6), darkBoneMat);
+  spCoccyx.rotation.x = Math.PI - 0.25;
+  spCoccyx.position.set(0, -0.74, -0.05);
+  spinePelvisGroup.add(spSacrum, spCoccyx);
+
+  [-1, 1].forEach((s) => {
+    const ilSh = new THREE.Shape();
+    ilSh.moveTo(0, 0.12);
+    ilSh.bezierCurveTo(s * 0.22, 0.38, s * 0.48, 0.36, s * 0.52, 0.08);
+    ilSh.bezierCurveTo(s * 0.46, -0.16, s * 0.34, -0.28, s * 0.26, -0.34);
+    ilSh.lineTo(s * 0.10, -0.24);
+    ilSh.closePath();
+    const il = new THREE.Mesh(new THREE.ExtrudeGeometry(ilSh, { depth: 0.06, bevelEnabled: true, bevelThickness: 0.018, bevelSize: 0.015 }), boneMat);
+    il.position.set(s * 0.08, -0.54, -0.08);
+    il.rotation.y = -s * 0.42;
+
+    const obt = new THREE.Mesh(new THREE.TorusGeometry(0.115, 0.036, 10, 18), darkBoneMat);
+    obt.scale.set(0.95, 1.15, 0.85);
+    obt.position.set(s * 0.19, -0.88, 0.06);
+    obt.rotation.y = -s * 0.22;
+
+    const ace = new THREE.Mesh(new THREE.TorusGeometry(0.095, 0.028, 8, 16), cartMat);
+    ace.rotation.y = s * Math.PI * 0.42;
+    ace.position.set(s * 0.38, -0.78, 0.05);
+    spinePelvisGroup.add(il, obt, ace);
+  });
+  const spPubSym = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.11, 0.075), cartMat);
+  spPubSym.position.set(0, -0.86, 0.13);
+  spinePelvisGroup.add(spPubSym);
+
+  addPin(spinePelvisGroup, 'C1 Atlas, C2 Axis & Cervical (7 — Blue)', [-0.34, 1.10, 0.10], '#0284c7', 'C1 Atlas holds skull ("Yes" nod); C2 Axis has Dens pivot ("No" shake); C3–C5 = Phrenic Nerve!');
+  addPin(spinePelvisGroup, 'Thoracic Vertebrae (T1–T12 — Gold)', [0.36, 0.48, 0.10], '#d97706', '12 thoracic vertebrae with costal facets articulating with all 12 pairs of ribs.');
+  addPin(spinePelvisGroup, 'Lumbar Vertebrae (L1–L5 — Coral) & Discs', [-0.38, -0.14, 0.12], '#dc2626', '5 massive weight-bearing lower-back vertebrae; Lumbar Puncture is performed safely at L3–L4 or L4–L5!');
+  addPin(spinePelvisGroup, 'Sacrum (5 Fused) & Coccyx (Tailbone)', [0.38, -0.44, -0.06], '#b45309', 'Triangular wedge anchoring spine to pelvic girdle via Sacroiliac joints; Coccyx = 4 fused tailbone segments.');
+  addPin(spinePelvisGroup, 'Ilium (Iliac Crest & ASIS)', [-0.58, -0.48, 0.08], '#94a3b8', 'Flared upper wing of hipbone; Iliac Crest sits at the L4 vertebral level (Lumbar Puncture landmark!).');
+  addPin(spinePelvisGroup, 'Acetabulum (Hip Socket) & Ischium', [0.54, -0.82, 0.10], '#0ea5e9', 'Deep cup where Ilium, Ischium & Pubis fuse to grip the Femoral Head; Ischial Tuberosities are your "sitting bones"!');
+  addPin(spinePelvisGroup, 'Pubis & Pubic Symphysis', [-0.14, -0.98, 0.18], '#0284c7', 'Anterior fibrocartilage joint uniting left & right pubic bones (widens slightly during childbirth!).');
+
+  // =========================================================================
+  // SUB-MODE 2D: MAGNIFIED RIBCAGE & SHOULDER GIRDLE (STERNUM, 12 RIBS, CLAVICLE, SCAPULA!)
+  // =========================================================================
+  const ribShoulderGroup = new THREE.Group();
+  ribShoulderGroup.visible = false;
+  root.add(ribShoulderGroup);
+
+  const rsMan = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.105, 0.22, 6), boneMat);
+  rsMan.scale.set(1, 1, 0.34);
+  rsMan.position.set(0, 0.62, 0.38);
+  const rsBody = new THREE.Mesh(new THREE.CylinderGeometry(0.095, 0.075, 0.62, 6), boneMat);
+  rsBody.scale.set(1, 1, 0.3);
+  rsBody.position.set(0, 0.20, 0.42);
+  const rsXiph = new THREE.Mesh(new THREE.ConeGeometry(0.048, 0.14, 5), cartMat);
+  rsXiph.rotation.x = Math.PI;
+  rsXiph.position.set(0, -0.18, 0.40);
+  ribShoulderGroup.add(rsMan, rsBody, rsXiph);
+
+  for (let v = 0; v < 12; v++) {
+    const vb = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.09, 0.095, 12), darkBoneMat);
+    vb.position.set(0, 0.84 - v * 0.135, -0.34);
+    ribShoulderGroup.add(vb);
+  }
+
+  for (let r = 0; r < 12; r++) {
+    const t = r / 11;
+    const yBack = 0.80 - t * 1.38;
+    const width = 0.44 + Math.sin(t * Math.PI * 0.84 + 0.16) * 0.32;
+    const isFloat = r >= 10;
+    const isTrue = r < 7;
+    const yFront = isTrue ? 0.66 - r * 0.115 : -0.14 - (r - 7) * 0.05;
+    const rMat = isTrue ? boneMat : isFloat ? lumbMat : thorMat;
+
+    [-1, 1].forEach((s) => {
+      if (isFloat) {
+        const flC = new THREE.CatmullRomCurve3([
+          new THREE.Vector3(s * 0.08, yBack, -0.34),
+          new THREE.Vector3(s * width * 0.84, yBack - 0.05, -0.14),
+          new THREE.Vector3(s * width * 0.68, yBack - 0.10, 0.08),
+        ]);
+        ribShoulderGroup.add(new THREE.Mesh(new THREE.TubeGeometry(flC, 14, 0.025, 8, false), rMat));
+      } else {
+        const bC = new THREE.CatmullRomCurve3([
+          new THREE.Vector3(s * 0.08, yBack, -0.34),
+          new THREE.Vector3(s * width * 0.94, yBack - 0.05, -0.16),
+          new THREE.Vector3(s * width, (yBack + yFront) * 0.5, 0.14),
+          new THREE.Vector3(s * width * 0.56, yFront - 0.04, 0.36),
+        ]);
+        ribShoulderGroup.add(new THREE.Mesh(new THREE.TubeGeometry(bC, 22, 0.025, 8, false), rMat));
+        const endX = isTrue ? s * 0.08 : s * (0.14 + (r - 7) * 0.06);
+        const endY = isTrue ? yFront : -0.12 - (r - 7) * 0.035;
+        const cC = new THREE.CatmullRomCurve3([
+          new THREE.Vector3(s * width * 0.56, yFront - 0.04, 0.36),
+          new THREE.Vector3(s * width * 0.28, Math.min(yFront, endY) - 0.02, 0.41),
+          new THREE.Vector3(endX, endY, 0.42),
+        ]);
+        ribShoulderGroup.add(new THREE.Mesh(new THREE.TubeGeometry(cC, 12, 0.022, 8, false), cartMat));
+      }
+    });
+  }
+
+  // Prominent Clavicles & Posterior Winged Scapulae!
+  [-1, 1].forEach((s) => {
+    const clC = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(s * 0.10, 0.76, 0.38),
+      new THREE.Vector3(s * 0.38, 0.84, 0.36),
+      new THREE.Vector3(s * 0.68, 0.80, 0.12),
+      new THREE.Vector3(s * 0.86, 0.78, -0.10),
+    ]);
+    ribShoulderGroup.add(new THREE.Mesh(new THREE.TubeGeometry(clC, 18, 0.038, 10, false), boneMat));
+
+    const scSh = new THREE.Shape();
+    scSh.moveTo(0, 0.34);
+    scSh.lineTo(s * 0.48, 0.32);
+    scSh.quadraticCurveTo(s * 0.38, -0.05, s * 0.10, -0.44);
+    scSh.closePath();
+    const sc = new THREE.Mesh(new THREE.ExtrudeGeometry(scSh, { depth: 0.04, bevelEnabled: true, bevelThickness: 0.012, bevelSize: 0.01 }), darkBoneMat);
+    sc.position.set(s * 0.22, 0.42, -0.46);
+    ribShoulderGroup.add(sc);
+  });
+
+  addPin(ribShoulderGroup, 'Clavicle (Collarbone — #1 Fractured)', [0.58, 0.96, 0.28], '#d97706', 'S-shaped strut connecting Sternum to Acromion of Scapula; most commonly broken bone in humans!');
+  addPin(ribShoulderGroup, 'Scapula (Shoulder Blade — Posterior)', [-0.66, 0.66, -0.46], '#94a3b8', 'Triangular flat bone gliding across posterior ribs 2–7 with Glenoid socket for the Humerus.');
+  addPin(ribShoulderGroup, 'Manubrium, Body & Xiphoid (Sternum)', [0.02, 0.44, 0.48], '#0284c7', 'Breastbone: Sternal Angle (Manubriosternal joint at Rib 2 / T4–T5) is the #1 chest landmark!');
+  addPin(ribShoulderGroup, 'True Ribs (1–7) & Costal Cartilage', [-0.72, 0.24, 0.24], '#0ea5e9', 'Ribs 1–7 attach directly to the Sternum via flexible hyaline Costal Cartilage.');
+  addPin(ribShoulderGroup, 'False Ribs (8–10 — Costal Margin)', [0.68, -0.26, 0.22], '#eab308', 'Ribs 8–10 attach indirectly upward into the 7th costal cartilage forming the inferior costal arch.');
+  addPin(ribShoulderGroup, 'Floating Ribs (11–12 — Coral)', [-0.56, -0.68, -0.06], '#dc2626', 'Ribs 11–12 have NO anterior sternal attachment — they protect the posterior Kidneys & Spleen!');
+
+  // =========================================================================
+  // SUB-MODE 2E: DETAILED 27-BONE HAND & WRIST SKELETON (ALL 8 CARPALS INDIVIDUALLY LABELED!)
+  // =========================================================================
+  const handBonesGroup = new THREE.Group();
+  handBonesGroup.visible = false;
+  root.add(handBonesGroup);
+
+  // Distal Radius (Lateral/Thumb side +X) & Ulna (Medial -X) reference stumps
+  const hRad = makeAnatLongBone(0.45, 0.075, 0.14, 0.085, boneMat);
+  hRad.position.set(0.18, -1.04, 0);
+  const hUln = makeAnatLongBone(0.45, 0.055, 0.085, 0.065, darkBoneMat);
+  hUln.position.set(-0.20, -1.04, 0);
+  handBonesGroup.add(hRad, hUln);
+
+  // 8 CARPAL BONES (Proximal Row: Scaphoid, Lunate, Triquetrum, Pisiform | Distal Row: Trapezium, Trapezoid, Capitate, Hamate!)
+  const carpSpecs = [
+    // Proximal row (Lateral -> Medial: +X to -X)
+    { name: 'Scaphoid (#1 Fractured Carpal!)', x: 0.25, y: -0.66, r: 0.092, c: '#eab308', mat: frontalMat, fn: 'Boat-shaped radial wrist bone in the anatomical snuffbox — most frequently fractured carpal bone (avascular necrosis risk!).' },
+    { name: 'Lunate (Moon-Shaped)', x: 0.06, y: -0.68, r: 0.085, c: '#d97706', mat: darkBoneMat, fn: 'Central proximal carpal bone — most commonly dislocated carpal bone (compresses Median Nerve!).' },
+    { name: 'Triquetrum', x: -0.14, y: -0.66, r: 0.08, c: '#94a3b8', mat: boneMat, fn: 'Pyramid-shaped medial carpal bone articulating with the Lunate & Pisiform.' },
+    { name: 'Pisiform (Sesamoid)', x: -0.26, y: -0.64, r: 0.055, c: '#64748b', mat: zygoMat, fn: 'Pea-shaped sesamoid bone embedded in the Flexor Carpi Ulnaris tendon.' },
+    // Distal row (Lateral -> Medial: +X to -X)
+    { name: 'Trapezium (Thumb Base)', x: 0.32, y: -0.46, r: 0.086, c: '#0284c7', mat: maxMat, fn: 'Saddle-joint carpal enabling thumb opposition ("Trapezium sits under the Thumb!").' },
+    { name: 'Trapezoid', x: 0.14, y: -0.46, r: 0.074, c: '#0ea5e9', mat: darkBoneMat, fn: 'Small boot-shaped bone supporting the 2nd Metacarpal (Index finger).' },
+    { name: 'Capitate (Largest Carpal)', x: -0.02, y: -0.45, r: 0.098, c: '#ec4899', mat: tempMat, fn: 'Largest central carpal bone sitting at the center of wrist rotation (3rd Metacarpal base).' },
+    { name: 'Hamate (Hook of Hamate)', x: -0.22, y: -0.46, r: 0.088, c: '#7c3aed', mat: sphenMat, fn: 'Wedge bone with a palpable hook (Hook of Hamate protects the Ulnar Nerve in Guyon\'s canal!).' },
+  ];
+  carpSpecs.forEach((cb) => {
+    const m = new THREE.Mesh(new THREE.SphereGeometry(cb.r, 16, 12), cb.mat);
+    m.scale.set(1.08, 0.92, 0.78);
+    m.position.set(cb.x, cb.y, cb.name.startsWith('Pisiform') ? 0.06 : 0);
+    handBonesGroup.add(m);
+  });
+
+  // 5 METACARPALS (Coral) + 14 COLOR-CODED PHALANGES (Proximal Amber, Middle Lavender, Distal Teal!)
+  const fingers = [
+    { x: 0.56, y0: -0.34, rot: -0.58, mLen: 0.42, r: 0.044, hasMid: false, pLen: 0.28, dLen: 0.20 }, // Thumb (2 phalanges!)
+    { x: 0.22, y0: -0.34, rot: -0.08, mLen: 0.56, r: 0.036, hasMid: true, pLen: 0.34, mPLen: 0.21, dLen: 0.15 }, // Index
+    { x: 0.02, y0: -0.32, rot: 0.0, mLen: 0.60, r: 0.037, hasMid: true, pLen: 0.38, mPLen: 0.23, dLen: 0.16 }, // Middle
+    { x: -0.17, y0: -0.34, rot: 0.06, mLen: 0.54, r: 0.034, hasMid: true, pLen: 0.34, mPLen: 0.21, dLen: 0.15 }, // Ring
+    { x: -0.35, y0: -0.36, rot: 0.12, mLen: 0.48, r: 0.031, hasMid: true, pLen: 0.27, mPLen: 0.16, dLen: 0.14 }, // Pinky
+  ];
+  fingers.forEach((f) => {
+    const fg = new THREE.Group();
+    fg.position.set(f.x, f.y0, 0);
+    fg.rotation.z = f.rot;
+    const meta = makeAnatLongBone(f.mLen, f.r * 0.68, f.r * 1.15, f.r * 1.1, metaMat);
+    meta.position.y = f.mLen * 0.5;
+    fg.add(meta);
+
+    let y = f.mLen + 0.04;
+    const prox = makeAnatLongBone(f.pLen, f.r * 0.65, f.r * 0.95, f.r * 1.05, proxPhalMat);
+    prox.position.y = y + f.pLen * 0.5;
+    fg.add(prox);
+    y += f.pLen + 0.03;
+
+    if (f.hasMid) {
+      const mid = makeAnatLongBone(f.mPLen, f.r * 0.58, f.r * 0.85, f.r * 0.88, midPhalMat);
+      mid.position.y = y + f.mPLen * 0.5;
+      fg.add(mid);
+      y += f.mPLen + 0.03;
+    }
+
+    const dist = makeAnatLongBone(f.dLen, f.r * 0.52, f.r * 0.85, f.r * 0.78, distPhalMat);
+    dist.position.y = y + f.dLen * 0.5;
+    fg.add(dist);
+    handBonesGroup.add(fg);
+  });
+
+  // Individual High-Yield Carpal & Finger Labels!
+  addPin(handBonesGroup, 'Scaphoid & Lunate (Proximal Row)', [0.44, -0.70, 0.10], '#eab308', 'Scaphoid = #1 fractured carpal (anatomical snuffbox tenderness!); Lunate = #1 dislocated carpal!');
+  addPin(handBonesGroup, 'Triquetrum & Pisiform', [-0.46, -0.70, 0.10], '#64748b', 'Medial proximal wrist bones; Pisiform is a pea-shaped sesamoid bone inside the FCU tendon.');
+  addPin(handBonesGroup, 'Trapezium & Trapezoid', [0.54, -0.48, 0.10], '#0284c7', 'Trapezium forms the saddle joint at the base of the Thumb; Trapezoid supports the Index finger.');
+  addPin(handBonesGroup, 'Capitate & Hamate (Distal Row)', [-0.46, -0.46, 0.10], '#7c3aed', 'Capitate = largest central carpal; Hamate has a bony hook protecting the Ulnar Nerve.');
+  addPin(handBonesGroup, '5 Metacarpal Bones (Palm — Coral)', [-0.52, 0.02, 0.10], '#ec4899', '5 palm bones; 5th Metacarpal neck break = classic "Boxer\'s Fracture"!');
+  addPin(handBonesGroup, 'Proximal Phalanges (Amber)', [0.46, 0.44, 0.10], '#d97706', '5 proximal finger bones articulating at the MCP knuckles.');
+  addPin(handBonesGroup, 'Middle Phalanges (Lavender — Fingers 2–5)', [-0.48, 0.72, 0.10], '#7c3aed', 'Present only in Index, Middle, Ring & Pinky fingers (Thumb has ONLY 2 phalanges!).');
+  addPin(handBonesGroup, 'Distal Phalanges (Teal — Fingertips)', [0.22, 1.06, 0.10], '#0284c7', '5 fingertip bones supporting the fingernails & tactile pads.');
 
   // =========================================================================
   // SUB-MODE 3: LONG BONE LONGITUDINAL CUTAWAY (FEMUR!)
@@ -748,8 +1096,20 @@ export function buildBoneSkeletonLab(onLabelSelect = null) {
       if (view === 'lateral') return { pos: [4.55, 0.12, 0.42], target: [0.0, 0.04, 0.35] };
       return { pos: [0.46, 0.12, 4.65], target: [0.46, 0.04, 0] };
     }
+    if (sub === 'skull_bones') {
+      return { pos: [0.58, 0.14, 3.85], target: [0.32, 0.0, 0] };
+    }
+    if (sub === 'spine_pelvis') {
+      return { pos: [0.58, 0.15, 4.45], target: [0.38, 0.08, 0] };
+    }
+    if (sub === 'ribcage_shoulder') {
+      return { pos: [0.62, 0.22, 4.25], target: [0.42, 0.10, 0] };
+    }
+    if (sub === 'hand_bones') {
+      return { pos: [0.52, 0.08, 4.15], target: [0.38, 0.0, 0] };
+    }
     if (sub === 'foot_bones') {
-      return { pos: [0.45, -0.04, 3.85], target: [0.36, -0.06, 0] };
+      return { pos: [0.46, 0.02, 4.45], target: [0.38, -0.08, 0] };
     }
     if (sub === 'long_bone') {
       return { pos: [0.48, 0.08, 4.15], target: [0.42, 0.02, 0] };
@@ -761,6 +1121,10 @@ export function buildBoneSkeletonLab(onLabelSelect = null) {
     if (params.subMode) {
       state.subMode = params.subMode;
       skelGroup.visible = state.subMode === 'full_skeleton';
+      skullDetailGroup.visible = state.subMode === 'skull_bones';
+      spinePelvisGroup.visible = state.subMode === 'spine_pelvis';
+      ribShoulderGroup.visible = state.subMode === 'ribcage_shoulder';
+      handBonesGroup.visible = state.subMode === 'hand_bones';
       footGroup.visible = state.subMode === 'foot_bones';
       longBoneGroup.visible = state.subMode === 'long_bone';
       osteonGroup.visible = state.subMode === 'osteon';
