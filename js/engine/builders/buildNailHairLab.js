@@ -1,91 +1,388 @@
 import * as THREE from 'three';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { makePinLabel } from '../labels.js';
-
-const WEBXR_REAL_HAND_URL =
-  'https://cdn.jsdelivr.net/npm/@webxr-input-profiles/assets@latest/dist/profiles/generic-hand/right.glb';
+import { loadNihAlignedOrgan } from '../zAnatomyLoader.js';
+import { NIH_ORGANS } from '../../data/nihCatalog.js';
 
 /**
- * Helper: Build a smooth sculpted human forefoot dorsum block (matching podiatry practice foot silhouette!)
+ * Helper: Clip a single triangle against a plane (dot(v, n) >= d) via Sutherland-Hodgman,
+ * returning 0, 1, or 2 triangles so cropped anatomical cuts (e.g. wrist cuff) are razor-flat with ZERO sawtooth edges!
  */
-function buildSculptedForefootGeometry() {
-  // High-res box sculpted into a natural human forefoot: wider across metatarsal heads (+Z),
-  // gently tapered proximally (-Z), smooth transverse arch across top (+Y), flat medial-arch sole (-Y),
-  // and 5 subtle dorsal extensor tendon ridges leading cleanly into the 5 toes!
-  const geo = new THREE.BoxGeometry(1.18, 0.44, 1.12, 32, 12, 28);
-  const pos = geo.attributes.position;
-  for (let i = 0; i < pos.count; i++) {
-    let x = pos.getX(i);
-    let y = pos.getY(i);
-    let z = pos.getZ(i);
-    const nx = x / 0.59; // -1 (medial/Hallux) .. +1 (lateral/5th toe)
-    const nz = z / 0.56; // -1 (proximal ankle cut) .. +1 (distal toe web line)
-    const ny = y / 0.22; // -1 (sole) .. +1 (dorsum)
-
-    // Taper smoothly proximally (ankle narrower than forefoot ball) & angle distal toe web diagonally!
-    const widthScale = THREE.MathUtils.lerp(0.76, 1.04, (nz + 1) * 0.5);
-    x *= widthScale;
-
-    // Distal toe-web parabola: Hallux (-X) & 2nd toe extend furthest forward (+Z), 5th toe (+X) sweeps back!
-    if (nz > 0) {
-      z -= Math.max(0, nx + 0.35) * 0.24 * nz;
+function clipPolygonByPlane(poly, normal, d) {
+  if (!poly.length) return [];
+  const out = [];
+  for (let i = 0; i < poly.length; i++) {
+    const curr = poly[i];
+    const next = poly[(i + 1) % poly.length];
+    const dc = curr.dot(normal) - d;
+    const dn = next.dot(normal) - d;
+    const inC = dc >= 0;
+    const inN = dn >= 0;
+    if (inC && inN) {
+      out.push(next.clone());
+    } else if (inC && !inN) {
+      const t = dc / (dc - dn);
+      out.push(curr.clone().lerp(next, t));
+    } else if (!inC && inN) {
+      const t = dc / (dc - dn);
+      out.push(curr.clone().lerp(next, t));
+      out.push(next.clone());
     }
-
-    // Smooth dorsal instep slope (taller proximally near ankle, gently tapering down toward toes!)
-    const heightScale = THREE.MathUtils.lerp(1.18, 0.58, (nz + 1) * 0.5);
-    if (y > 0) {
-      // Rounded cross-sectional instep dome + subtle extensor tendon ridges
-      const dome = Math.cos(Math.min(1, Math.abs(nx)) * Math.PI * 0.48);
-      const tendons = Math.sin((nx * 2.5 + 0.4) * Math.PI) * 0.012 * Math.max(0, nz);
-      y = y * heightScale * (0.62 + 0.38 * dome) + tendons;
-    } else {
-      // Gentle anatomical plantar arch + rounded edges
-      const edgeLift = Math.pow(Math.abs(nx), 2.4) * 0.06;
-      const medialArch = Math.max(0, -nx) * (1 - nz * nz) * 0.05;
-      y = y * 0.52 + edgeLift + medialArch;
-    }
-
-    // Round distal toe-web border & lateral margins organically so the 5 toes blend seamlessly into the forefoot!
-    if (nz > 0.72) {
-      const distRound = (nz - 0.72) / 0.28;
-      y *= 1 - distRound * distRound * 0.38;
-    }
-    if (nz > -0.92) {
-      const roundXY = Math.sqrt(Math.max(0.45, 1 - ny * ny * 0.22));
-      x *= roundXY;
-    }
-
-    pos.setXYZ(i, x, y, z);
   }
-  geo.computeVertexNormals();
-  return geo;
+  return out;
 }
 
 /**
- * Helper: Build an organically sculpted human toe (tapered shaft + plump distal toe pad + slight plantar curve!)
+ * Helper: Extract a clean plane-clipped subregion (e.g. Left Hand & Wrist)
+ * directly from the genuine high-resolution NIH Visible Human CT Skin Mesh (3d-vh-m-skin.glb)!
  */
-function buildSculptedToeGeometry(radius, length) {
-  const geo = new THREE.CapsuleGeometry(radius, length, 14, 24);
-  geo.rotateX(Math.PI / 2);
-  const pos = geo.attributes.position;
-  for (let i = 0; i < pos.count; i++) {
-    let x = pos.getX(i);
-    let y = pos.getY(i);
-    let z = pos.getZ(i);
-    const halfL = length * 0.5 + radius;
-    const nz = z / halfL; // -1 (base) .. +1 (tip)
-    // Natural anatomical toe profile: slightly narrower mid-shaft, fuller rounded distal pad, flatter dorsal nail bed!
-    const waist = 1.0 - Math.exp(-Math.pow((nz + 0.12) / 0.42, 2)) * 0.12 + Math.max(0, nz - 0.25) * 0.08;
-    x *= waist;
-    y *= 0.80 * waist;
-    if (y > 0 && nz > 0.05) {
-      // Gently flatten dorsal distal surface so the curved Toenail Plate nests seamlessly!
-      y *= 0.88;
+function extractClippedSkinSubregion(model, planes, capPlaneIdx = -1) {
+  model.updateMatrixWorld(true);
+  const outPos = [];
+  const capPts = [];
+  const vA = new THREE.Vector3();
+  const vB = new THREE.Vector3();
+  const vC = new THREE.Vector3();
+
+  model.traverse((ch) => {
+    if (!ch.isMesh || !ch.geometry) return;
+    const geom = ch.geometry;
+    const pos = geom.attributes.position;
+    if (!pos) return;
+    const matWorld = ch.matrixWorld;
+    const idx = geom.index;
+
+    const pushTri = (i0, i1, i2) => {
+      vA.fromBufferAttribute(pos, i0).applyMatrix4(matWorld);
+      vB.fromBufferAttribute(pos, i1).applyMatrix4(matWorld);
+      vC.fromBufferAttribute(pos, i2).applyMatrix4(matWorld);
+      let poly = [vA.clone(), vB.clone(), vC.clone()];
+      for (let p = 0; p < planes.length; p++) {
+        poly = clipPolygonByPlane(poly, planes[p].normal, planes[p].d);
+        if (poly.length < 3) return;
+      }
+      for (let k = 1; k < poly.length - 1; k++) {
+        const a = poly[0], b = poly[k], c = poly[k + 1];
+        outPos.push(a.x, a.y, a.z, b.x, b.y, b.z, c.x, c.y, c.z);
+      }
+      if (capPlaneIdx >= 0) {
+        const cp = planes[capPlaneIdx];
+        for (const pt of poly) {
+          if (Math.abs(pt.dot(cp.normal) - cp.d) < 1e-4) capPts.push(pt.clone());
+        }
+      }
+    };
+
+    if (idx) {
+      for (let i = 0; i < idx.count; i += 3) pushTri(idx.getX(i), idx.getX(i + 1), idx.getX(i + 2));
+    } else {
+      for (let i = 0; i < pos.count; i += 3) pushTri(i, i + 1, i + 2);
     }
-    pos.setXYZ(i, x, y, z);
+  });
+
+  if (outPos.length < 9) return null;
+
+  // Optionally seal the flat wrist cut with a smooth centroid triangle fan so it looks like a solid medical model!
+  if (capPlaneIdx >= 0 && capPts.length >= 6) {
+    const cp = planes[capPlaneIdx];
+    const center = new THREE.Vector3();
+    for (const p of capPts) center.add(p);
+    center.divideScalar(capPts.length);
+    const upRef = Math.abs(cp.normal.y) < 0.9 ? new THREE.Vector3(0, 1, 0) : new THREE.Vector3(1, 0, 0);
+    const uAxis = new THREE.Vector3().crossVectors(upRef, cp.normal).normalize();
+    const vAxis = new THREE.Vector3().crossVectors(cp.normal, uAxis).normalize();
+    const ordered = capPts
+      .map((p) => {
+        const rel = p.clone().sub(center);
+        return { p, ang: Math.atan2(rel.dot(vAxis), rel.dot(uAxis)) };
+      })
+      .sort((a, b) => a.ang - b.ang);
+    for (let i = 0; i < ordered.length; i++) {
+      const a = ordered[i].p;
+      const b = ordered[(i + 1) % ordered.length].p;
+      outPos.push(center.x, center.y, center.z, b.x, b.y, b.z, a.x, a.y, a.z);
+    }
+  }
+
+  const subGeo = new THREE.BufferGeometry();
+  subGeo.setAttribute('position', new THREE.Float32BufferAttribute(outPos, 3));
+  subGeo.computeVertexNormals();
+  return subGeo;
+}
+
+/**
+ * Helper: High-resolution procedural CanvasTexture for natural photorealistic human nails
+ * (soft translucent warm pink nail bed + delicate milky half-moon lunula + subtle natural off-white free edge + micro-keratin striations — ZERO chunky plastic strips!).
+ */
+let _cachedNaturalNailTex = null;
+function getNaturalNailTexture() {
+  if (_cachedNaturalNailTex) return _cachedNaturalNailTex;
+  const c = document.createElement('canvas');
+  c.width = 256;
+  c.height = 256;
+  const ctx = c.getContext('2d');
+
+  // Base gradient from proximal cuticle (y = 0) -> warm pink nail bed -> soft off-white free edge (y = 256)
+  const g = ctx.createLinearGradient(0, 0, 0, 256);
+  g.addColorStop(0.00, '#e8c4b8'); // Soft skin-blended cuticle edge
+  g.addColorStop(0.10, '#f3d7cf');
+  g.addColorStop(0.24, '#f2c1be'); // Healthy translucent pink nail bed
+  g.addColorStop(0.76, '#efb6b3');
+  g.addColorStop(0.84, '#f4ddd6'); // Soft onychodermal transition band
+  g.addColorStop(0.90, '#f8f2e9'); // Natural semi-translucent creamy-white free edge
+  g.addColorStop(1.00, '#f5eee4');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, 256, 256);
+
+  // Subtle milky half-moon Lunula crescent at proximal base (y = 0..56)
+  const lunG = ctx.createRadialGradient(128, 12, 6, 128, 14, 78);
+  lunG.addColorStop(0.0, 'rgba(255, 250, 246, 0.85)');
+  lunG.addColorStop(0.65, 'rgba(255, 246, 242, 0.55)');
+  lunG.addColorStop(1.0, 'rgba(255, 246, 242, 0.0)');
+  ctx.fillStyle = lunG;
+  ctx.beginPath();
+  ctx.ellipse(128, 14, 82, 44, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Gentle side shading so lateral nail margins curve organically into the lateral nail folds
+  const sideG = ctx.createLinearGradient(0, 0, 256, 0);
+  sideG.addColorStop(0.0, 'rgba(180, 120, 108, 0.28)');
+  sideG.addColorStop(0.14, 'rgba(255, 255, 255, 0.0)');
+  sideG.addColorStop(0.50, 'rgba(255, 255, 255, 0.14)');
+  sideG.addColorStop(0.86, 'rgba(255, 255, 255, 0.0)');
+  sideG.addColorStop(1.0, 'rgba(180, 120, 108, 0.28)');
+  ctx.fillStyle = sideG;
+  ctx.fillRect(0, 0, 256, 256);
+
+  // Ultra-faint longitudinal keratin striations for natural close-up realism
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.07)';
+  ctx.lineWidth = 1;
+  for (let x = 18; x < 240; x += 9) {
+    ctx.beginPath();
+    ctx.moveTo(x, 12);
+    ctx.lineTo(x, 246);
+    ctx.stroke();
+  }
+
+  _cachedNaturalNailTex = new THREE.CanvasTexture(c);
+  _cachedNaturalNailTex.colorSpace = THREE.SRGBColorSpace;
+  return _cachedNaturalNailTex;
+}
+
+/**
+ * Helper: Build a SINGLE unified photorealistic curved 3D Nail Plate mesh (rounded oval silhouette + transverse C-arch + smooth natural texture + optional recessed skin fold rim).
+ * Zero overlapping sub-meshes, zero chunky white bars, zero Z-fighting!
+ */
+function buildSurfaceNailOverlay(width, length, archH, includeFold = false, foldMat = null) {
+  const g = new THREE.Group();
+  const segX = 20;
+  const segZ = 18;
+  const geo = new THREE.PlaneGeometry(width, length, segX, segZ);
+  geo.rotateX(-Math.PI / 2); // Lies in XZ plane: -Z = proximal cuticle, +Z = distal free edge; +Y = dorsal normal
+
+  const pos = geo.attributes.position;
+  const uv = geo.attributes.uv;
+  for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i);
+    const z = pos.getZ(i);
+    const nx = x / (width * 0.5);  // -1..1
+    const nz = z / (length * 0.5); // -1 (cuticle) .. +1 (free edge)
+
+    // Smooth anatomical rounded-square / oval nail outline (tapers smoothly at cuticle & rounded distal tip!)
+    const proxT = Math.max(0, -nz - 0.35) / 0.65;
+    const distT = Math.max(0, nz - 0.55) / 0.45;
+    const outlineScale = (1 - proxT * proxT * 0.36) * (1 - distT * distT * 0.28);
+
+    // Transverse C-arch hugging the convex finger/toe + subtle natural longitudinal dome
+    const archY = (1 - nx * nx) * archH + (1 - nz * nz) * (archH * 0.16);
+    pos.setXYZ(i, x * outlineScale, archY, z);
+
+    // Map UV so v=1 (top of canvas = cuticle/lunula) is at -Z and v=0 (bottom of canvas = free edge) is at +Z!
+    uv.setXY(i, 0.5 + nx * 0.5, 0.5 - nz * 0.5);
   }
   geo.computeVertexNormals();
-  return geo;
+
+  const nailMat = new THREE.MeshPhysicalMaterial({
+    map: getNaturalNailTexture(),
+    roughness: 0.16,
+    metalness: 0.0,
+    clearcoat: 0.90,
+    clearcoatRoughness: 0.12,
+    sheen: 0.15,
+    sheenColor: new THREE.Color(0xfff4f0),
+    polygonOffset: true,
+    polygonOffsetFactor: -2,
+    polygonOffsetUnits: -2,
+    side: THREE.DoubleSide,
+  });
+
+  const plate = new THREE.Mesh(geo, nailMat);
+  g.add(plate);
+
+  // Subtle sculpted skin fold framing proximal & lateral nail margins (for recessed toenails!)
+  if (includeFold && foldMat) {
+    const foldCurve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(-width * 0.51, archH * 0.18, length * 0.24),
+      new THREE.Vector3(-width * 0.52, archH * 0.28, -length * 0.16),
+      new THREE.Vector3(-width * 0.38, archH * 0.34, -length * 0.46),
+      new THREE.Vector3(0, archH * 0.46, -length * 0.52),
+      new THREE.Vector3(width * 0.38, archH * 0.34, -length * 0.46),
+      new THREE.Vector3(width * 0.52, archH * 0.28, -length * 0.16),
+      new THREE.Vector3(width * 0.51, archH * 0.18, length * 0.24),
+    ]);
+    const foldTube = new THREE.Mesh(
+      new THREE.TubeGeometry(foldCurve, 26, Math.max(0.011, width * 0.068), 10, false),
+      foldMat
+    );
+    g.add(foldTube);
+  }
+  return g;
+}
+
+/**
+ * Helper: Build a sleek, flush anatomical 5-toe Asian-skin Forefoot (matching medical silicone foot models!)
+ * Zero overhanging dorsal lump or shadow cliff: the slim anatomical forefoot dorsum slopes smoothly flush into all 5 toes!
+ */
+function buildOrganicFiveToeFoot(skinMat, onLabel) {
+  const foot = new THREE.Group();
+
+  // 1. SLEEK FLUSH FOREFOOT DORSUM (low-profile instep sloping continuously right into the 5 toe roots — ZERO puffy overhang!)
+  const segZ = 32;
+  const segA = 44;
+  const zMin = -0.58; // Compact flat studio cut matching medical silicone forefoot models
+  const zMax = 0.20;  // Flush metatarsal web line seamlessly meeting all 5 toes
+  const pos = [];
+  const indices = [];
+
+  for (let iz = 0; iz <= segZ; iz++) {
+    const t = iz / segZ; // 0 = rear studio cut, 1 = front metatarsal web line
+    const halfW = 0.49 + Math.sin(t * Math.PI * 0.85) * 0.13 - Math.pow(Math.max(0, t - 0.82) / 0.18, 2) * 0.05;
+    const centerX = -0.01 + Math.sin(t * Math.PI) * 0.02;
+    // Sleek low-profile instep height that matches the exact dorsal height of the 5 toes at t=1 (zero cliff!)
+    const topH = 0.22 * (1 - 0.50 * Math.pow(t, 0.90)); // 0.22 at rear cut -> 0.110 flush with toes!
+    const botH = 0.115 * (1 - 0.15 * t);
+    const baseZ = zMin + (zMax - zMin) * t;
+
+    for (let ia = 0; ia <= segA; ia++) {
+      const ang = (ia / segA) * Math.PI * 2;
+      const ca = Math.cos(ang); // -1 = medial (Hallux), +1 = lateral (Little toe)
+      const sa = Math.sin(ang); // +1 = dorsal top, -1 = plantar sole
+
+      const sx = Math.sign(ca) * Math.pow(Math.abs(ca), 0.88);
+      const sy = Math.sign(sa) * Math.pow(Math.abs(sa), 0.86);
+
+      const x = centerX + sx * halfW;
+      // Gentle anatomical medial-to-lateral slope matching toe height gradient (Hallux higher, 5th toe lower!)
+      const medialSlope = sa > 0 ? -ca * 0.022 * sa : 0;
+      const tendon = sa > 0.35 ? Math.sin(ca * Math.PI * 4.5) * 0.005 * sa * Math.sin(t * Math.PI) : 0;
+      const y = sa >= 0 ? sy * topH + medialSlope + tendon : sy * botH;
+
+      // Diagonal anatomical metatarsal contour matching the 5 toe bases smoothly!
+      const diagZ = t * (-ca * 0.16 - (ca > 0.2 ? (ca - 0.2) * 0.10 : 0));
+      const z = baseZ + diagZ;
+      pos.push(x, y, z);
+    }
+  }
+
+  for (let iz = 0; iz < segZ; iz++) {
+    for (let ia = 0; ia < segA; ia++) {
+      const a = iz * (segA + 1) + ia;
+      const b = a + (segA + 1);
+      const c = b + 1;
+      const d = a + 1;
+      indices.push(a, b, d, b, c, d);
+    }
+  }
+
+  // Seal rear studio cut cleanly & seal front metatarsal web core
+  const rearCenterIdx = pos.length / 3;
+  pos.push(-0.01, 0.05, zMin);
+  for (let ia = 0; ia < segA; ia++) indices.push(rearCenterIdx, ia + 1, ia);
+  const frontCenterIdx = pos.length / 3;
+  pos.push(-0.01, 0.0, zMax);
+  const frontRingStart = segZ * (segA + 1);
+  for (let ia = 0; ia < segA; ia++) indices.push(frontCenterIdx, frontRingStart + ia, frontRingStart + ia + 1);
+
+  const foreGeo = new THREE.BufferGeometry();
+  foreGeo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  foreGeo.setIndex(indices);
+  foreGeo.computeVertexNormals();
+  const foreMesh = new THREE.Mesh(foreGeo, skinMat);
+  foreMesh.userData.anatomyLabel = 'Human Forefoot & Dorsal Instep (Warm Asian Skin Tone · Smooth Anatomical Arch)';
+  foot.add(foreMesh);
+
+  // 2. FIVE SEAMLESSLY BLENDED ORGANIC TOES (Hallux + Toes 2–5) FLUSH WITH FOREFOOT DORSUM + PHOTOREALISTIC TOENAILS!
+  const toeSpecs = [
+    // [label, baseX, baseZ, length, rx, ry, yaw, nailW, nailL]
+    ['Hallux (1st Big Toe) & Toenail', -0.44, 0.25, 0.54, 0.172, 0.124, -0.04, 0.215, 0.215],
+    ['2nd Toe & Toenail',              -0.14, 0.23, 0.47, 0.110, 0.102,  0.00, 0.128, 0.155],
+    ['3rd Toe & Toenail',               0.11, 0.17, 0.42, 0.100, 0.095,  0.04, 0.114, 0.140],
+    ['4th Toe & Toenail',               0.33, 0.09, 0.35, 0.090, 0.086,  0.08, 0.098, 0.122],
+    ['5th (Little) Toe & Toenail',      0.51, -0.02, 0.27, 0.080, 0.076,  0.14, 0.082, 0.100],
+  ];
+
+  toeSpecs.forEach(([label, bx, bz, len, rx, ry, yaw, nw, nl]) => {
+    const toePivot = new THREE.Group();
+    // Seated flush with the sloped forefoot dorsum (y=0.005) and rooted deeper inside (-0.18) so zero overhang seam exists!
+    toePivot.position.set(bx, 0.005, bz - 0.18);
+    toePivot.rotation.set(0.04, yaw, 0);
+    foot.add(toePivot);
+
+    const tSegZ = 22;
+    const tSegA = 24;
+    const tPos = [];
+    const tIdx = [];
+    const totalLen = len + 0.18;
+    for (let iz = 0; iz <= tSegZ; iz++) {
+      const u = iz / tSegZ;
+      const z = u * totalLen;
+      let rScale = 1.0;
+      if (u < 0.22) {
+        // Gentle flare at base blending seamlessly into forefoot web!
+        rScale = 1.12 - u * 0.55;
+      } else if (u < 0.74) {
+        const m = (u - 0.22) / 0.52;
+        rScale = 1.0 - Math.sin(m * Math.PI) * 0.06 + Math.sin(m * Math.PI * 2) * 0.02;
+      } else {
+        const cap = (u - 0.74) / 0.26;
+        rScale = Math.sqrt(Math.max(0.0001, 1 - cap * cap)) * 0.98;
+      }
+      const yOff = -Math.pow(u, 1.6) * 0.026;
+
+      for (let ia = 0; ia <= tSegA; ia++) {
+        const ang = (ia / tSegA) * Math.PI * 2;
+        const ca = Math.cos(ang);
+        const sa = Math.sin(ang);
+        const dorsalFlat = sa > 0.35 && u > 0.52 && u < 0.88 ? 0.90 : 1.0;
+        tPos.push(ca * rx * rScale, sa * ry * rScale * dorsalFlat + yOff, z);
+      }
+    }
+    for (let iz = 0; iz < tSegZ; iz++) {
+      for (let ia = 0; ia < tSegA; ia++) {
+        const a = iz * (tSegA + 1) + ia;
+        const b = a + (tSegA + 1);
+        const c = b + 1;
+        const d = a + 1;
+        tIdx.push(a, b, d, b, c, d);
+      }
+    }
+    const toeGeo = new THREE.BufferGeometry();
+    toeGeo.setAttribute('position', new THREE.Float32BufferAttribute(tPos, 3));
+    toeGeo.setIndex(tIdx);
+    toeGeo.computeVertexNormals();
+    const toeMesh = new THREE.Mesh(toeGeo, skinMat);
+    toeMesh.userData.anatomyLabel = label;
+    toePivot.add(toeMesh);
+
+    // Photorealistic single-mesh curved toenail + delicate skin fold rim seated cleanly on dorsal distal phalanx!
+    const nail = buildSurfaceNailOverlay(nw, nl, ry * 0.22, true, skinMat);
+    nail.position.set(0, ry * 0.82 - 0.016, totalLen * 0.74);
+    nail.rotation.x = 0.06;
+    nail.userData.anatomyLabel = `${label} (Hard α-Keratin · ~1 mm/month Growth)`;
+    toePivot.add(nail);
+  });
+
+  if (onLabel) foot.userData.anatomyLabel = onLabel;
+  return foot;
 }
 
 /**
@@ -287,18 +584,17 @@ export function buildNailHairLab(onLabelSelect = null) {
   bonePulpGroup.add(pulpBase, phalanx);
   regLayer(bonePulpGroup, -0.14, -0.58);
 
-  // --- RIGHT ZONE (X = +1.18): REAL SKIN-COVERED 3D HUMAN HAND (WebXR GLB) & SCULPTED ASIAN-SKIN 5-TOE FOREFOOT! ---
+  // --- RIGHT ZONE (X = +1.18): REAL HIGH-POLY NIH VISIBLE HUMAN CT SKIN HAND & FOOT (WARM ASIAN SKIN TONE!) ---
   const handSurfaceGroup = new THREE.Group();
-  handSurfaceGroup.position.set(1.18, -0.02, 0.08);
+  handSurfaceGroup.position.set(1.18, 0.02, 0.08);
   nailGroup.add(handSurfaceGroup);
 
   const footSurfaceGroup = new THREE.Group();
-  footSurfaceGroup.position.set(1.18, -0.04, 0.08);
-  footSurfaceGroup.rotation.set(0.95, -0.10, 0.04); // Clean podiatry dorsal view showing ALL 5 sculpted toes & nails!
+  footSurfaceGroup.position.set(1.18, -0.02, 0.08);
   footSurfaceGroup.visible = false;
   nailGroup.add(footSurfaceGroup);
 
-  // Realistic natural warm East/Southeast Asian skin material (matte velvety finish — zero plastic shine!)
+  // Realistic natural warm East/Southeast Asian skin material (smooth matte velvety skin — zero plastic glare!)
   const asianSkinMat = new THREE.MeshPhysicalMaterial({
     color: 0xe6bd9a,
     emissive: 0x3b1e0e,
@@ -309,164 +605,168 @@ export function buildNailHairLab(onLabelSelect = null) {
     sheen: 0.30,
     sheenRoughness: 0.76,
     sheenColor: new THREE.Color(0xffe2c8),
-  });
-  const surfNailMat = new THREE.MeshPhysicalMaterial({
-    color: 0xf2b5b5,
-    roughness: 0.16,
-    clearcoat: 0.88,
-    clearcoatRoughness: 0.12,
-  });
-  const cuticleFoldMat = new THREE.MeshPhysicalMaterial({
-    color: 0xd4a07e,
-    roughness: 0.72,
+    side: THREE.DoubleSide,
   });
 
-  // 1. REAL STUDIO-SCULPTED SKIN-COVERED 3D HUMAN HAND (MIT WebXR Generic Hand GLB + 5 Glossy Fingernails!)
-  let webxrHandStarted = false;
-  const ensureRealHandLoaded = () => {
-    if (webxrHandStarted) return;
-    webxrHandStarted = true;
-    const loader = new GLTFLoader();
-    loader.load(
-      WEBXR_REAL_HAND_URL,
-      (gltf) => {
-        const handModel = gltf.scene;
-        handModel.traverse((ch) => {
-          if (ch.isMesh) {
-            ch.material = asianSkinMat;
-            ch.userData.anatomyLabel = 'Real 3D Human Hand (Dorsal Skin, Knuckles & 5 Fingers — Warm Asian Skin Tone)';
-          }
-        });
-
-        // Orient real WebXR hand upright (fingers pointing +Y, dorsal back of hand facing +Z camera!)
-        // In WebXR right.glb: fingers extend along -Z, dorsal back points +Y, thumb points -X!
-        const handHolder = new THREE.Group();
-        handModel.rotation.set(Math.PI / 2 - 0.38, -0.42, -0.22); // Natural dorsal upward hand angle hiding wrist cut & showcasing the nail!
-        handHolder.add(handModel);
-
-        handHolder.updateMatrixWorld(true);
-        const box = new THREE.Box3().setFromObject(handHolder);
-        const sz = new THREE.Vector3();
-        box.getSize(sz);
-        const sc = 2.32 / Math.max(sz.x, sz.y, sz.z, 0.001);
-        handHolder.scale.setScalar(sc);
-        handHolder.updateMatrixWorld(true);
-        const postBox = new THREE.Box3().setFromObject(handHolder);
-        const postCenter = new THREE.Vector3();
-        postBox.getCenter(postCenter);
-        handHolder.position.sub(postCenter);
-        handSurfaceGroup.add(handHolder);
-
-        // Automatically attach 5 realistic glossy curved Fingernails directly onto the 5 real distal phalanx joints!
-        handHolder.updateMatrixWorld(true);
-        const invMat = new THREE.Matrix4().copy(handSurfaceGroup.matrixWorld).invert();
-        const fingerDefs = [
-          { distal: 'thumb-phalanx-distal', tip: 'thumb-tip', label: 'Thumb Fingernail Plate', w: 0.145, l: 0.175, isThumb: true },
-          { distal: 'index-finger-phalanx-distal', tip: 'index-finger-tip', label: 'Index Fingernail Plate', w: 0.125, l: 0.165 },
-          { distal: 'middle-finger-phalanx-distal', tip: 'middle-finger-tip', label: 'Middle Fingernail Plate', w: 0.132, l: 0.175 },
-          { distal: 'ring-finger-phalanx-distal', tip: 'ring-finger-tip', label: 'Ring Fingernail Plate', w: 0.122, l: 0.165 },
-          { distal: 'pinky-finger-phalanx-distal', tip: 'pinky-finger-tip', label: 'Pinky Fingernail Plate', w: 0.102, l: 0.145 },
-        ];
-        fingerDefs.forEach((fd) => {
-          const dNode = handModel.getObjectByName(fd.distal);
-          const tNode = handModel.getObjectByName(fd.tip);
-          if (!dNode || !tNode) return;
-          const pDist = new THREE.Vector3();
-          const pTip = new THREE.Vector3();
-          dNode.getWorldPosition(pDist).applyMatrix4(invMat);
-          tNode.getWorldPosition(pTip).applyMatrix4(invMat);
-
-          const dir = new THREE.Vector3().subVectors(pTip, pDist);
-          const len = dir.length();
-          if (len < 0.01) return;
-          dir.normalize();
-
-          // Place curved glossy nail plate flush on dorsal (+Z) side of distal phalanx!
-          const nailPos = new THREE.Vector3().lerpVectors(pDist, pTip, 0.52);
-          nailPos.z += fd.w * 0.44;
-          if (fd.isThumb) {
-            nailPos.x -= 0.025;
-            nailPos.z -= 0.01;
-          }
-
-          const ng = new THREE.Group();
-          ng.position.copy(nailPos);
-          // Align nail longitudinal axis (-Z of buildArchedSlabGeometry -> finger tip direction) & dorsal +Y -> +Z
-          const upDorsal = new THREE.Vector3(fd.isThumb ? -0.45 : 0, 0, 1).normalize();
-          const rightAxis = new THREE.Vector3().crossVectors(dir, upDorsal).normalize();
-          const trueUp = new THREE.Vector3().crossVectors(rightAxis, dir).normalize();
-          const rotMat = new THREE.Matrix4().makeBasis(rightAxis, trueUp, dir.clone().negate());
-          ng.quaternion.setFromRotationMatrix(rotMat);
-
-          const plate = new THREE.Mesh(buildArchedSlabGeometry(fd.w, fd.l, 0.012, fd.w * 0.22), surfNailMat);
-          plate.userData.anatomyLabel = `${fd.label} (Hard α-Keratin · ~3 mm/month Growth!)`;
-          const fEdge = new THREE.Mesh(buildArchedSlabGeometry(fd.w * 0.94, fd.l * 0.24, 0.011, fd.w * 0.20), freeEdgeMat);
-          fEdge.position.set(0, -0.002, -fd.l * 0.50);
-          const lun = new THREE.Mesh(new THREE.CircleGeometry(fd.w * 0.28, 14, 0, Math.PI), lunulaMat);
-          lun.rotation.x = -Math.PI / 2;
-          lun.position.set(0, fd.w * 0.23, fd.l * 0.16);
-          ng.add(plate, fEdge, lun);
-          handSurfaceGroup.add(ng);
-        });
-      },
-      undefined,
-      () => {}
-    );
-  };
-
-  // 2. REALISTIC STUDIO-SCULPTED PODIATRY 5-TOE FOREFOOT MODEL (Warm Asian Skin Tone — Matching Silicone Reference!)
-  const forefootMesh = new THREE.Mesh(buildSculptedForefootGeometry(), asianSkinMat);
-  forefootMesh.position.set(0.02, 0.0, -0.36);
-  forefootMesh.userData.anatomyLabel = 'Human Forefoot Dorsum & Ankle Cutaway (Warm Asian Skin Tone — Metatarsal Arch)';
-  footSurfaceGroup.add(forefootMesh);
-
-  // Clean subtle cutaway plane cap at proximal ankle end (just like the podiatry training model!)
-  const cutCap = new THREE.Mesh(
-    new THREE.CircleGeometry(0.42, 24),
-    new THREE.MeshStandardMaterial({ color: 0xf0d6be, roughness: 0.78 })
+  // 1. STUDIO-SCULPTED ORGANIC 5-TOE FOREFOOT & TOENAILS (Warm Asian Skin Tone — Zero Boxy Edges!)
+  const organicFoot = buildOrganicFiveToeFoot(
+    asianSkinMat,
+    'Human 5-Toe Forefoot & Toenails (Warm Asian Skin Tone · Extensor Tendons · Recessed Keratin Toenails!)'
   );
-  cutCap.scale.set(1.02, 0.56, 1.0);
-  cutCap.position.set(0.02, 0.04, -0.92);
-  cutCap.rotation.y = Math.PI;
-  footSurfaceGroup.add(cutCap);
+  organicFoot.scale.setScalar(1.20);
+  // Display in crisp upright dorsal-front 3/4 view matching clinical podiatry/dermatology silicone foot models!
+  organicFoot.rotation.set(1.12, -0.06, 0.04);
+  organicFoot.position.set(0.02, -0.06, 0.04);
+  footSurfaceGroup.add(organicFoot);
 
-  // 5 Sleek, Anatomically Separated, Sculpted Human Toes (Hallux -> 5th Toe) with Recessed Cuticle Folds & Glossy Toenails!
-  const podiatryToes = [
-    { x: -0.44, z: 0.34, r: 0.165, len: 0.34, nw: 0.245, nl: 0.235, rotY: 0.04, name: 'Great Toe (Hallux) Toenail — Widest Plate; #1 Site of Ingrown Toenail (Onychocryptosis)!' },
-    { x: -0.14, z: 0.38, r: 0.105, len: 0.35, nw: 0.145, nl: 0.155, rotY: 0.01, name: '2nd Toe Nail (Grows ~1 mm/month — 3× Slower Than Fingernails!)' },
-    { x: 0.11, z: 0.31, r: 0.095, len: 0.31, nw: 0.130, nl: 0.140, rotY: -0.02, name: '3rd Toe Nail (Hard Keratin Shield Protecting Distal Toe Phalanx)' },
-    { x: 0.33, z: 0.21, r: 0.086, len: 0.26, nw: 0.115, nl: 0.125, rotY: -0.05, name: '4th Toe Nail' },
-    { x: 0.51, z: 0.08, r: 0.075, len: 0.20, nw: 0.098, nl: 0.105, rotY: -0.10, name: '5th (Little) Toe Nail' },
-  ];
-  podiatryToes.forEach((t) => {
-    const tg = new THREE.Group();
-    tg.position.set(t.x, -0.02, t.z);
-    tg.rotation.y = t.rotY;
+  // 2. REAL HIGH-RESOLUTION NIH VISIBLE HUMAN CT 3D HAND (Razor-Flat Plane-Clipped Wrist + 5 Glossy Fingernails!)
+  let nihSkinStarted = false;
+  const ensureRealHandFootLoaded = () => {
+    if (nihSkinStarted) return;
+    nihSkinStarted = true;
+    const skinMeta = NIH_ORGANS.skin_shell;
+    loadNihAlignedOrgan({
+      url: skinMeta.url,
+      tr: skinMeta.tr,
+      dim: skinMeta.dim,
+      name: 'Real NIH Visible Human CT Skin',
+      materialFn: () => asianSkinMat,
+    })
+      .then((skinModel) => {
+        skinModel.updateMatrixWorld(true);
+        const bodyBox = new THREE.Box3().setFromObject(skinModel);
+        const bMin = bodyBox.min;
+        const bCenter = new THREE.Vector3();
+        const bSize = new THREE.Vector3();
+        bodyBox.getCenter(bCenter);
+        bodyBox.getSize(bSize);
 
-    const toeBody = new THREE.Mesh(buildSculptedToeGeometry(t.r, t.len), asianSkinMat);
-    toeBody.userData.anatomyLabel = t.name;
+        // Exact plane-clipped Left Hand & Wrist (zero jagged sawtooth cut + clean sealed wrist cap!)
+        const handCutX = bCenter.x + bSize.x * 0.34;
+        const handMinY = bMin.y + bSize.y * 0.40;
+        const handMaxY = bMin.y + bSize.y * 0.592;
+        const handPlanes = [
+          { normal: new THREE.Vector3(1, 0, 0), d: handCutX },
+          { normal: new THREE.Vector3(0, 1, 0), d: handMinY },
+          { normal: new THREE.Vector3(0, -1, 0), d: -handMaxY }, // Index 2: clean flat wrist cuff plane!
+        ];
+        const handGeo = extractClippedSkinSubregion(skinModel, handPlanes, 2);
+        if (handGeo) {
+          const handMesh = new THREE.Mesh(handGeo, asianSkinMat);
+          handMesh.userData.anatomyLabel = 'Real NIH Visible Human CT 3D Hand (Warm Asian Skin Tone · All 5 Real Fingers & Fingernails!)';
+          const hWrap = new THREE.Group();
+          hWrap.add(handMesh);
+          // Rotate real hand upright (fingers pointing +Y, dorsal side facing camera!)
+          hWrap.rotation.set(0.08, Math.PI * 0.94, Math.PI * 0.88);
+          hWrap.updateMatrixWorld(true);
+          const hb = new THREE.Box3().setFromObject(hWrap);
+          const hs = new THREE.Vector3();
+          hb.getSize(hs);
+          const hSc = 2.38 / Math.max(hs.x, hs.y, hs.z, 0.001);
+          hWrap.scale.setScalar(hSc);
+          hWrap.updateMatrixWorld(true);
+          const hPost = new THREE.Box3().setFromObject(hWrap);
+          const hCent = new THREE.Vector3();
+          hPost.getCenter(hCent);
+          hWrap.position.sub(hCent);
+          handSurfaceGroup.add(hWrap);
 
-    // Subtle Proximal Cuticle Rim (Eponychium) framing each toenail!
-    const cutRim = new THREE.Mesh(new THREE.TorusGeometry(t.nw * 0.48, t.r * 0.075, 8, 16, Math.PI), cuticleFoldMat);
-    cutRim.rotation.x = -Math.PI / 2;
-    cutRim.position.set(0, t.r * 0.65, t.len * 0.12);
+          // AUTO-LOCK 5 PHOTOREALISTIC GLOSSY FINGERNAILS ONTO ALL 5 REAL NIH CT FINGERTIPS (USING NORMALIZED 0..1 HAND BBOX!)
+          handSurfaceGroup.updateMatrixWorld(true);
+          const posAttr = handGeo.attributes.position;
+          const worldMat = handMesh.matrixWorld;
+          const invGroupMat = new THREE.Matrix4().copy(handSurfaceGroup.matrixWorld).invert();
+          const localMat = new THREE.Matrix4().multiplyMatrices(invGroupMat, worldMat);
+          const tmpV = new THREE.Vector3();
 
-    // Glossy Pink-Translucent Curved Toenail Plate + Crisp White Free Edge!
-    const tn = new THREE.Mesh(buildArchedSlabGeometry(t.nw, t.nl, 0.016, t.r * 0.16), surfNailMat);
-    tn.position.set(0, t.r * 0.62, t.len * 0.28);
-    tn.userData.anatomyLabel = t.name;
+          // Compute exact local bounding box of the upright centered real NIH CT Hand!
+          const handBoxLocal = new THREE.Box3();
+          for (let i = 0; i < posAttr.count; i++) {
+            tmpV.fromBufferAttribute(posAttr, i).applyMatrix4(localMat);
+            handBoxLocal.expandByPoint(tmpV);
+          }
+          const hMin = handBoxLocal.min;
+          const hSpan = new THREE.Vector3().subVectors(handBoxLocal.max, handBoxLocal.min);
 
-    const tf = new THREE.Mesh(buildArchedSlabGeometry(t.nw * 0.94, t.nl * 0.24, 0.015, t.r * 0.14), freeEdgeMat);
-    tf.position.set(0, t.r * 0.61, t.len * 0.28 + t.nl * 0.50);
+          // Exact normalized [0..1] finger sectors (Pinky, Ring, Middle, Index) + Thumb sector — guaranteed to catch ALL 5 fingers!
+          const fingerBands = [
+            { name: 'Pinky Fingernail',  nxMin: 0.02, nxMax: 0.26, nyMin: 0.54, w: 0.088, l: 0.128, roll:  0.14 },
+            { name: 'Ring Fingernail',   nxMin: 0.26, nxMax: 0.48, nyMin: 0.72, w: 0.102, l: 0.148, roll:  0.04 },
+            { name: 'Middle Fingernail', nxMin: 0.48, nxMax: 0.68, nyMin: 0.74, w: 0.108, l: 0.155, roll: -0.14 },
+            { name: 'Index Fingernail',  nxMin: 0.68, nxMax: 0.92, nyMin: 0.56, w: 0.104, l: 0.150, roll: -0.34 },
+          ];
+          const peaks = fingerBands.map(() => null);
+          let thumbPeak = null;
 
-    tg.add(toeBody, cutRim, tn, tf);
-    footSurfaceGroup.add(tg);
-  });
+          for (let i = 0; i < posAttr.count; i++) {
+            tmpV.fromBufferAttribute(posAttr, i).applyMatrix4(localMat);
+            const nx = (tmpV.x - hMin.x) / hSpan.x;
+            const ny = (tmpV.y - hMin.y) / hSpan.y;
+            for (let b = 0; b < fingerBands.length; b++) {
+              const bd = fingerBands[b];
+              if (nx >= bd.nxMin && nx < bd.nxMax && ny > bd.nyMin) {
+                // Score along finger axis (for Index leaning right, combine y + x slightly!)
+                const score = b === 3 ? (tmpV.y * 0.85 + tmpV.x * 0.52) : tmpV.y;
+                if (!peaks[b] || score > peaks[b].score) peaks[b] = { pt: tmpV.clone(), score };
+              }
+            }
+            if (nx > 0.78 && ny > 0.24 && ny < 0.54) {
+              const tScore = tmpV.x * 0.85 + tmpV.y * 0.52;
+              if (!thumbPeak || tScore > thumbPeak.score) thumbPeak = { pt: tmpV.clone(), score: tScore };
+            }
+          }
+
+          const palmCenter = new THREE.Vector3(hMin.x + hSpan.x * 0.48, hMin.y + hSpan.y * 0.42, 0);
+          const raycaster = new THREE.Raycaster();
+          const placeNailAt = (peakObj, w, l, roll, label, stepBack = 0.085) => {
+            if (!peakObj) return;
+            const tipLocal = peakObj.pt;
+            // Step slightly back from exact fingertip along the finger axis toward palm center so nail sits squarely on distal phalanx!
+            const fingerDir = new THREE.Vector3(tipLocal.x - palmCenter.x, tipLocal.y - palmCenter.y, 0).normalize();
+            const probeLocal = new THREE.Vector3(
+              tipLocal.x - fingerDir.x * stepBack,
+              tipLocal.y - fingerDir.y * stepBack,
+              1.6
+            );
+            const probeWorld = probeLocal.clone().applyMatrix4(handSurfaceGroup.matrixWorld);
+            const dirWorld = new THREE.Vector3(0, 0, -1).transformDirection(handSurfaceGroup.matrixWorld).normalize();
+            raycaster.set(probeWorld, dirWorld);
+            const hits = raycaster.intersectObject(handMesh, false);
+            if (!hits.length) return;
+            const hit = hits[0];
+            const hitLocal = hit.point.clone().applyMatrix4(invGroupMat);
+            // Smooth camera-facing dorsal normal blended with local face normal so nail never tilts sideways!
+            const rawN = hit.face
+              ? hit.face.normal.clone().transformDirection(localMat).normalize()
+              : new THREE.Vector3(0, 0, 1);
+            if (rawN.z < 0) rawN.negate();
+            const yAxis = rawN.lerp(new THREE.Vector3(0, 0, 1), 0.45).normalize();
+
+            const nail = buildSurfaceNailOverlay(w, l, w * 0.14, false, null);
+            nail.userData.anatomyLabel = `${label} (Hard α-Keratin · Lunula & Free Edge)`;
+            // Align nail longitudinal axis (+Z) directly along fingerDir (or refined roll)!
+            const zApprox = new THREE.Vector3(Math.sin(-roll), Math.cos(-roll), 0).normalize();
+            const xAxis = new THREE.Vector3().crossVectors(yAxis, zApprox).normalize();
+            const zAxis = new THREE.Vector3().crossVectors(xAxis, yAxis).normalize();
+            const basis = new THREE.Matrix4().makeBasis(xAxis, yAxis, zAxis);
+            nail.quaternion.setFromRotationMatrix(basis);
+            nail.position.copy(hitLocal).addScaledVector(yAxis, 0.010);
+            handSurfaceGroup.add(nail);
+          };
+
+          fingerBands.forEach((bd, idx) => {
+            placeNailAt(peaks[idx], bd.w, bd.l, bd.roll, bd.name, 0.088);
+          });
+          placeNailAt(thumbPeak, 0.118, 0.150, -0.78, 'Thumb Fingernail', 0.082);
+        }
+      })
+      .catch(() => {});
+  };
 
   addPin(nailGroup, 'Nail Plate · Lunula · Free Edge (Hard α-Keratin)', [-1.22, 1.24, 0.18], '#ec4899', 'Hard α-keratin plate resting on the vascular Nail Bed! Pale crescent Lunula marks the distal edge of the Nail Matrix; Hyponychium seals under the Free Edge.');
   addPin(nailGroup, 'Nail Matrix · Dermis · Digital Vessels & Nerves', [-1.96, 0.12, 0.18], '#ef4444', 'Nail Matrix stem cells divide continuously (~3 mm/mo fingernails, ~1 mm/mo toenails). Dense digital capillaries allow bedside Capillary Refill (<2s) & pulse oximetry!');
   addPin(nailGroup, 'Distal Phalanx Bone (Trabecular Core) & Pulp', [-1.22, -1.04, 0.18], '#d97706', 'Nail bed adheres directly to the Distal Phalanx periosteum! Look for Finger Clubbing (loss of Lovibond angle) in chronic hypoxia/lung disease & Koilonychia in Iron Deficiency!');
-  addPin(nailGroup, 'Real 3D Hand & Sculpted 5-Toe Forefoot (Warm Asian Skin Tone)', [1.18, 1.24, 0.18], '#0284c7', 'Real skin-covered 3D Human Hand (5 glossy fingernails) & Sculpted 5-Toe Forefoot (Hallux–5th Toe toenails)! Toggle Hand vs. Foot below!');
+  addPin(nailGroup, 'Real NIH CT Hand & 5-Toe Forefoot (Asian Skin Tone)', [1.18, 1.24, 0.18], '#0284c7', 'Real NIH Visible Human CT 3D Hand with 5 dorsal fingernails + organic 5-toe Asian-skin Forefoot with recessed keratin toenails! Rotate 360° & toggle Hand / Foot below.');
 
   // =========================================================================
   // VIEW 2: 💇 REALISTIC 3D HUMAN HAIR FOLLICLE & TELESCOPING KERATIN MICROSTRUCTURE!
@@ -687,8 +987,8 @@ export function buildNailHairLab(onLabelSelect = null) {
   };
 
   const update = (time, dt) => {
-    if (root.visible && nailGroup.visible && !webxrHandStarted) {
-      ensureRealHandLoaded();
+    if (root.visible && nailGroup.visible && !nihSkinStarted) {
+      ensureRealHandFootLoaded();
     }
     if (nailGroup.visible) {
       // Smooth spring animation between Exploded 7-Layer view & Assembled Digit!
