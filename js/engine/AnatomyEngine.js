@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { CSS2DRenderer } from 'three/addons/renderers/CSS2DRenderer.js';
-import { buildRealBodyAtlas } from './builders/buildRealBodyAtlas.js?v=14';
+import { buildRealBodyAtlas } from './builders/buildRealBodyAtlas.js?v=19';
 import { buildBloodFlowLab } from './builders/buildBloodFlowLab.js?v=14';
 import { buildMuscleBoneLab } from './builders/buildMuscleBoneLab.js?v=15';
 import { buildChemicalLab } from './builders/buildChemicalLab.js?v=14';
@@ -266,6 +266,7 @@ export class AnatomyEngine {
       back: { pos: [0.02, 0.3, -1.85], target: [-0.02, 0.16, -0.02] },
       left: { pos: [1.85, 0.3, -0.02], target: [-0.02, 0.16, -0.02] },
       right: { pos: [-1.85, 0.3, -0.02], target: [-0.02, 0.16, -0.02] },
+      top: { pos: [0.02, 1.85, 0.22], target: [-0.02, 0.24, -0.04] },
       full: { pos: [0.1, 0.08, 2.45], target: [-0.02, 0.02, -0.02] },
       pelvis: { pos: [0.02, 0.08, 0.72], target: [-0.02, 0.04, -0.04] },
     };
@@ -298,6 +299,7 @@ export class AnatomyEngine {
   }
 
   _updateHighlights() {
+    if (this.atlasMod.state.compareA && this.atlasMod.state.compareB) return;
     this.atlasMod.activeOrganGroups.forEach((group, id) => {
       const isSel = id === this.selectedOrganId;
       const isHov = id === this.hoveredOrganId && !isSel;
@@ -501,10 +503,10 @@ export class AnatomyEngine {
       const rightPanel = document.getElementById('rightPanel');
       const bottomDock = document.getElementById('bottomDock');
       const isDesktop = window.innerWidth > 1024;
-      const minX = isDesktop && leftPanel && !leftPanel.classList.contains('hidden') ? 322 : 12;
-      const maxX = isDesktop && rightPanel && !rightPanel.classList.contains('hidden') ? window.innerWidth - 372 : window.innerWidth - 12;
+      const minX = isDesktop && leftPanel && !leftPanel.classList.contains('hidden') && !leftPanel.classList.contains('collapsed') ? 322 : 12;
+      const maxX = isDesktop && rightPanel && !rightPanel.classList.contains('hidden') && !rightPanel.classList.contains('collapsed') ? window.innerWidth - 372 : window.innerWidth - 12;
       const minY = 66;
-      const maxY = bottomDock && !bottomDock.classList.contains('hidden') ? window.innerHeight - 92 : window.innerHeight - 16;
+      const maxY = bottomDock && !bottomDock.classList.contains('hidden') ? window.innerHeight - 96 : window.innerHeight - 16;
 
       for (let i = 0; i < rects.length; i++) {
         const r = rects[i];

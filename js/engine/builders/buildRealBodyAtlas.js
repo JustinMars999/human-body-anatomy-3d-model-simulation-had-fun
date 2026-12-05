@@ -69,21 +69,39 @@ export function buildRealBodyAtlas(callbacks = {}) {
   const subLabelGroup = new THREE.Group();
   root.add(subLabelGroup);
 
+  // 3D Spatial Compare connector line & endpoint beacons (Gold A <-> Cyan B!)
+  const compareLineGroup = new THREE.Group();
+  compareLineGroup.visible = false;
+  const compareLineGeo = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3(0, 0.2, 0)]);
+  const compareLineMat = new THREE.LineBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.95 });
+  const compareLine = new THREE.Line(compareLineGeo, compareLineMat);
+  const compareDotA = new THREE.Mesh(new THREE.SphereGeometry(0.016, 14, 12), new THREE.MeshBasicMaterial({ color: 0xf59e0b }));
+  const compareDotB = new THREE.Mesh(new THREE.SphereGeometry(0.016, 14, 12), new THREE.MeshBasicMaterial({ color: 0x06b6d4 }));
+  compareLineGroup.add(compareLine, compareDotA, compareDotB);
+  root.add(compareLineGroup);
+
   const state = {
     sex: 'male',
     explode: 0,
     xray: false,
+    ctContrast: false,
     showLabels: true,
     quizMode: false,
     loadedCount: 0,
     totalQueued: 0,
     systemVisible: {},
+    systemMode: {}, // 'solid' | 'ghost' | 'hidden'
     hiddenOrgans: new Set(),
     isolatedOrgan: null,
+    compareA: null,
+    compareB: null,
     sliceEnabled: { axial: false, sagittal: false, coronal: false },
-    slicePos: { axial: 0.55, sagittal: 0.02, coronal: 0.02 },
+    slicePos: { axial: 0.42, sagittal: 0.0, coronal: 0.0 },
   };
-  NIH_SYSTEMS.forEach((s) => (state.systemVisible[s.id] = s.defaultVisible));
+  NIH_SYSTEMS.forEach((s) => {
+    state.systemVisible[s.id] = s.defaultVisible;
+    state.systemMode[s.id] = s.defaultVisible ? 'solid' : 'hidden';
+  });
 
   const loadedCache = new Map();
   const activeOrganGroups = new Map();
@@ -116,37 +134,95 @@ export function buildRealBodyAtlas(callbacks = {}) {
   };
 
   const applyVisibilityAndMaterials = () => {
+    const inCompare = Boolean(state.compareA && state.compareB);
+
     activeOrganGroups.forEach((group, organId) => {
       const meta = NIH_ORGANS[organId];
       if (!meta) return;
 
       const sexMatch = meta.sex === 'both' || meta.sex === state.sex;
-      let vis = sexMatch && state.systemVisible[meta.system] && !state.hiddenOrgans.has(organId);
+      const sysMode = state.systemMode[meta.system] || (state.systemVisible[meta.system] ? 'solid' : 'hidden');
+      let vis = sexMatch && sysMode !== 'hidden' && !state.hiddenOrgans.has(organId);
       if (state.isolatedOrgan) vis = organId === state.isolatedOrgan;
+      if (inCompare) vis = sexMatch && (organId === state.compareA || organId === state.compareB || meta.system !== 'integumentary');
       group.visible = vis;
 
       const pin = organPins.get(organId);
       if (pin) {
-        const showPin = vis && state.showLabels && !state.quizMode && meta.system !== 'integumentary' && !state.isolatedOrgan;
+        const showPin = inCompare
+          ? vis && (organId === state.compareA || organId === state.compareB)
+          : vis && state.showLabels && !state.quizMode && meta.system !== 'integumentary' && !state.isolatedOrgan;
         pin.visible = showPin;
       }
 
       const isSkin = meta.system === 'integumentary';
-      const targetOpacity = isSkin ? 0.24 : state.xray && state.isolatedOrgan !== organId ? 0.32 : 1.0;
+      let targetOpacity = 1.0;
+      if (inCompare) {
+        targetOpacity = organId === state.compareA || organId === state.compareB ? 1.0 : 0.10;
+      } else if (isSkin) {
+        targetOpacity = 0.24;
+      } else if (sysMode === 'ghost') {
+        targetOpacity = 0.20;
+      } else if (state.xray && state.isolatedOrgan !== organId) {
+        targetOpacity = 0.28;
+      }
 
       group.traverse((child) => {
         if (child.isMesh && child.material) {
           const mats = Array.isArray(child.material) ? child.material : [child.material];
           mats.forEach((m) => {
+            if (!m.userData._baseColor && m.color) m.userData._baseColor = m.color.clone();
+            if (!m.userData._baseEmissive && m.emissive) m.userData._baseEmissive = m.emissive.clone();
+
             m.transparent = targetOpacity < 0.99;
             m.opacity = targetOpacity;
             m.depthWrite = targetOpacity >= 0.9;
+
+            // 3D Compare Gold (A) vs. Cyan (B) or CT High-Contrast tinting!
+            if (inCompare && organId === state.compareA) {
+              if (m.color) m.color.setHex(0xf59e0b);
+              if (m.emissive) {
+                m.emissive.setHex(0xd97706);
+                m.emissiveIntensity = 0.45;
+              }
+            } else if (inCompare && organId === state.compareB) {
+              if (m.color) m.color.setHex(0x06b6d4);
+              if (m.emissive) {
+                m.emissive.setHex(0x0891b2);
+                m.emissiveIntensity = 0.45;
+              }
+            } else {
+              if (m.color && m.userData._baseColor) {
+                if (state.ctContrast && !isSkin) {
+                  const lum = m.userData._baseColor.r * 0.3 + m.userData._baseColor.g * 0.59 + m.userData._baseColor.b * 0.11;
+                  const boneBoost = meta.system === 'skeletal' ? 0.96 : Math.min(0.85, lum * 1.15 + 0.15);
+                  m.color.setRGB(boneBoost, boneBoost, boneBoost);
+                } else {
+                  m.color.copy(m.userData._baseColor);
+                }
+              }
+              if (m.emissive && m.userData._baseEmissive) {
+                m.emissive.copy(m.userData._baseEmissive);
+                m.emissiveIntensity = 1.0;
+              }
+            }
           });
         }
       });
     });
 
-    subLabelGroup.visible = state.showLabels && !state.quizMode;
+    if (inCompare) {
+      const ca = getOrganCenter(state.compareA).center;
+      const cb = getOrganCenter(state.compareB).center;
+      compareLineGeo.setFromPoints([ca, cb]);
+      compareDotA.position.copy(ca);
+      compareDotB.position.copy(cb);
+      compareLineGroup.visible = true;
+    } else {
+      compareLineGroup.visible = false;
+    }
+
+    subLabelGroup.visible = state.showLabels && !state.quizMode && !inCompare;
   };
 
   const notifyLoadStatus = (loadingName = '') => {
@@ -360,14 +436,69 @@ export function buildRealBodyAtlas(callbacks = {}) {
     }
   };
 
-  const setSystemVisible = (systemId, visible) => {
-    state.systemVisible[systemId] = visible;
-    if (visible) {
+  const setSystemMode = (systemId, mode) => {
+    // mode: 'solid' | 'ghost' | 'hidden'
+    state.systemMode[systemId] = mode;
+    state.systemVisible[systemId] = mode !== 'hidden';
+    if (mode !== 'hidden') {
       NIH_ORGAN_LIST.filter((o) => o.system === systemId && (o.sex === 'both' || o.sex === state.sex)).forEach((o) => {
         if (!activeOrganGroups.has(o.id)) loadOrgan(o.id, true);
       });
     }
     applyVisibilityAndMaterials();
+  };
+
+  const setSystemVisible = (systemId, visible) => {
+    setSystemMode(systemId, visible ? 'solid' : 'hidden');
+  };
+
+  const setCtContrast = (enabled) => {
+    state.ctContrast = enabled;
+    applyVisibilityAndMaterials();
+  };
+
+  const setCompare = async (organA, organB) => {
+    state.compareA = organA || null;
+    state.compareB = organB || null;
+    if (organA && !activeOrganGroups.has(organA)) await loadOrgan(organA, true);
+    if (organB && !activeOrganGroups.has(organB)) await loadOrgan(organB, true);
+    applyVisibilityAndMaterials();
+  };
+
+  const getCompareMetrics = () => {
+    if (!state.compareA || !state.compareB) return null;
+    const metaA = NIH_ORGANS[state.compareA];
+    const metaB = NIH_ORGANS[state.compareB];
+    if (!metaA || !metaB) return null;
+    const ca = getOrganCenter(state.compareA).center;
+    const cb = getOrganCenter(state.compareB).center;
+    const dxCm = +((ca.x - cb.x) * 100).toFixed(1);
+    const dyCm = +((ca.y - cb.y) * 100).toFixed(1);
+    const dzCm = +((ca.z - cb.z) * 100).toFixed(1);
+    const distCm = +(ca.distanceTo(cb) * 100).toFixed(1);
+    return {
+      a: metaA,
+      b: metaB,
+      distCm,
+      dyCm, // + = A is Superior to B
+      dzCm, // + = A is Anterior to B
+      dxCm, // + = A is Anatomical Left of B (in NIH CCF coords, +X is anatomical left!)
+      supLabel: Math.abs(dyCm) < 1.2 ? 'Same vertical level' : dyCm > 0 ? `${Math.abs(dyCm)} cm Superior` : `${Math.abs(dyCm)} cm Inferior`,
+      antLabel: Math.abs(dzCm) < 1.2 ? 'Same depth plane' : dzCm > 0 ? `${Math.abs(dzCm)} cm Anterior` : `${Math.abs(dzCm)} cm Posterior`,
+      latLabel: Math.abs(dxCm) < 1.2 ? 'Same midline plane' : dxCm > 0 ? `${Math.abs(dxCm)} cm Left-Lateral` : `${Math.abs(dxCm)} cm Right-Lateral`,
+    };
+  };
+
+  const getAxialAnatomicalLevel = (yPos) => {
+    const heightCm = Math.round((yPos + 0.91) * 100);
+    if (yPos > 0.72) return { heightCm, level: 'Cranium / Brain (Cerebral Hemispheres)' };
+    if (yPos > 0.56) return { heightCm, level: 'C3–C7 · Neck (Larynx & Upper Trachea)' };
+    if (yPos > 0.46) return { heightCm, level: 'T1–T4 · Superior Mediastinum (Aortic Arch & Thymus)' };
+    if (yPos > 0.34) return { heightCm, level: 'T5–T8 · Mid-Thorax (4-Chamber Heart & Lungs)' };
+    if (yPos > 0.22) return { heightCm, level: 'T9–T12 · Upper Abdomen (Liver, Spleen & Pancreas)' };
+    if (yPos > 0.08) return { heightCm, level: 'L1–L3 · Mid-Abdomen (Kidneys & Small Intestine)' };
+    if (yPos > -0.10) return { heightCm, level: 'L4–S2 · Pelvis (Colon, Bladder, Prostate / Uterus)' };
+    return { heightCm, level: 'Lower Limbs (Femur, Patella, Tibia & Fibula)' };
   };
 
   const setShowLabels = (show) => {
@@ -428,9 +559,15 @@ export function buildRealBodyAtlas(callbacks = {}) {
   const resetAll = () => {
     state.hiddenOrgans.clear();
     state.isolatedOrgan = null;
+    state.compareA = null;
+    state.compareB = null;
     state.explode = 0;
     state.xray = false;
-    NIH_SYSTEMS.forEach((s) => (state.systemVisible[s.id] = s.defaultVisible));
+    state.ctContrast = false;
+    NIH_SYSTEMS.forEach((s) => {
+      state.systemVisible[s.id] = s.defaultVisible;
+      state.systemMode[s.id] = s.defaultVisible ? 'solid' : 'hidden';
+    });
     ['axial', 'sagittal', 'coronal'].forEach((ax) => setSlice(ax, false, state.slicePos[ax]));
     setExplode(0);
     showSubLabelsForOrgan(null);
@@ -476,6 +613,11 @@ export function buildRealBodyAtlas(callbacks = {}) {
     loadOrgan,
     setSex,
     setSystemVisible,
+    setSystemMode,
+    setCtContrast,
+    setCompare,
+    getCompareMetrics,
+    getAxialAnatomicalLevel,
     setShowLabels,
     setQuizMode,
     setExplode,

@@ -1,6 +1,7 @@
-import { AnatomyEngine } from './engine/AnatomyEngine.js?v=18';
+import { AnatomyEngine } from './engine/AnatomyEngine.js?v=19';
 import { NIH_ORGANS, NIH_ORGAN_LIST, NIH_SYSTEMS } from './data/nihCatalog.js?v=14';
-import { MEDICAL_EXAM_60 } from './data/medicalExamBank.js?v=14';
+import { MEDICAL_EXAM_60 } from './data/medicalExamBank.js?v=19';
+import { BM_SYSTEMS, BM_ORGANS, UI_LABELS, STUDY_UNITS, MEDICAL_RANKS, CLINICAL_QUICK_NOTES } from './data/i18nGlossary.js?v=19';
 import { SurgicalVideoPlayer } from './ui/surgicalVideoPlayer.js?v=14';
 
 // === DOM ===
@@ -9,19 +10,35 @@ const hoverTooltip = document.getElementById('hoverTooltip');
 const loadPill = document.getElementById('loadPill');
 const loadText = document.getElementById('loadText');
 const stepBanner = document.getElementById('stepBanner');
+const atlasFloatBar = document.getElementById('atlasFloatBar');
+const view3dBtn = document.getElementById('view3dBtn');
+const viewSliceBtn = document.getElementById('viewSliceBtn');
+const compareToggleBtn = document.getElementById('compareToggleBtn');
+const quizViewBtn = document.getElementById('quizViewBtn');
 const modeTabs = document.getElementById('modeTabs');
 const leftPanel = document.getElementById('leftPanel');
 const rightPanel = document.getElementById('rightPanel');
+const leftPanelTitle = document.getElementById('leftPanelTitle');
 const rightPanelTitle = document.getElementById('rightPanelTitle');
 const rightPanelBody = document.getElementById('rightPanelBody');
+const reopenLeftBtn = document.getElementById('reopenLeftBtn');
+const reopenRightBtn = document.getElementById('reopenRightBtn');
 const systemList = document.getElementById('systemList');
 const bottomDock = document.getElementById('bottomDock');
 const themeToggleBtn = document.getElementById('themeToggleBtn');
 const labelsToggleBtn = document.getElementById('labelsToggleBtn');
 const spinToggleBtn = document.getElementById('spinToggleBtn');
+const langToggleBtn = document.getElementById('langToggleBtn');
+const searchModal = document.getElementById('searchModal');
+const globalSearchInput = document.getElementById('globalSearchInput');
+const searchResultsEl = document.getElementById('searchResults');
+const onboardCard = document.getElementById('onboardCard');
 
-// Quiz DOM (60-Question Oxbridge / Top-10 Medical School Exam)
+// Quiz & Study Path DOM
 const quizBanner = document.getElementById('quizBanner');
+const quizModeBadge = document.getElementById('quizModeBadge');
+const quizPathHub = document.getElementById('quizPathHub');
+const quizRunnerView = document.getElementById('quizRunnerView');
 const quizProgress = document.getElementById('quizProgress');
 const quizScoreEl = document.getElementById('quizScore');
 const quizTimerEl = document.getElementById('quizTimer');
@@ -32,19 +49,40 @@ const quizFeedback = document.getElementById('quizFeedback');
 
 // State
 let currentMode = 'atlas';
+let lang = 'en'; // 'en' | 'bm'
 let isDark = false;
 let labelMode = 'clean'; // 'clean' | 'dots' | 'off'
 let autoSpin = false;
-let activePinCard = null; // { title, fn } when user clicks ANY 3D pin label!
+let activePinCard = null;
+let sliceViewActive = false;
+let sliceActiveAxis = 'axial'; // 'axial' | 'sagittal' | 'coronal'
+const compareState = { active: false, organA: 'heart', organB: 'kidney_left' };
+
+// Persistent Study Progress (localStorage — zero login needed!)
+function loadProgress() {
+  try {
+    const raw = localStorage.getItem('anatolab_progress_v4');
+    if (raw) return JSON.parse(raw);
+  } catch {}
+  return { xp: 0, masteredIds: [], bestSpeed: 0, dailyDoneDate: '' };
+}
+function saveProgress() {
+  try {
+    localStorage.setItem('anatolab_progress_v4', JSON.stringify(studyProg));
+  } catch {}
+}
+const studyProg = loadProgress();
 
 let quizDeck = [...MEDICAL_EXAM_60];
 let quizFilter = 'all';
+let quizRunType = 'all'; // 'all' | 'unit' | 'daily' | 'speed'
 let quizIndex = 0;
 let quizScore = 0;
 let quizAttempted = 0;
 let quizStreak = 0;
 let quizAnswered = false;
 let quizSeconds = 0;
+let quizCountdown = 60;
 let quizTimerHandle = null;
 
 const boneState = { subMode: 'full_skeleton', showOutline: false, view: 'anterior' };
@@ -148,31 +186,326 @@ rotSlider.addEventListener('input', () => {
   engine.setTurntableAngle(deg);
 });
 
-// === SYSTEM TOGGLES ===
+// === SYSTEM 3-STATE TOGGLES (Solid · ◐ Ghost 20% · Off) ===
 function renderSystemList() {
   systemList.innerHTML = '';
   NIH_SYSTEMS.forEach((sys) => {
-    const checked = engine.atlasMod.state.systemVisible[sys.id];
+    const mode = engine.atlasMod.state.systemMode[sys.id] || (engine.atlasMod.state.systemVisible[sys.id] ? 'solid' : 'hidden');
+    const label = lang === 'bm' && BM_SYSTEMS[sys.id] ? BM_SYSTEMS[sys.id] : sys.name;
     const row = document.createElement('div');
     row.className = 'layer-row';
     row.innerHTML = `
       <div class="layer-top">
-        <label class="layer-name-wrap">
+        <span class="layer-name-wrap">
           <span class="layer-dot" style="background:${sys.color}"></span>
-          <span>${sys.name}</span>
-        </label>
-        <input type="checkbox" class="layer-toggle" data-sys="${sys.id}" ${checked ? 'checked' : ''} />
+          <span>${label}</span>
+        </span>
+        <div class="sys-tri" data-sys="${sys.id}">
+          <button class="sys-tri-btn ${mode === 'solid' ? 'active' : ''}" data-smode="solid" title="Solid (100%)">On</button>
+          <button class="sys-tri-btn ${mode === 'ghost' ? 'ghost-active' : ''}" data-smode="ghost" title="Ghost (20% Translucent)">◐</button>
+          <button class="sys-tri-btn ${mode === 'hidden' ? 'active' : ''}" data-smode="hidden" title="Hide System">Off</button>
+        </div>
       </div>
     `;
     systemList.appendChild(row);
   });
 
-  systemList.querySelectorAll('[data-sys]').forEach((cb) => {
-    cb.addEventListener('change', (e) => {
-      engine.atlasMod.setSystemVisible(e.target.dataset.sys, e.target.checked);
+  systemList.querySelectorAll('.sys-tri').forEach((grp) => {
+    grp.addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-smode]');
+      if (!btn) return;
+      engine.atlasMod.setSystemMode(grp.dataset.sys, btn.dataset.smode);
+      renderSystemList();
     });
   });
 }
+
+// === BILINGUAL EN / BM (BAHASA MELAYU ASASI PERUBATAN) TOGGLE ===
+function applyLanguageUI() {
+  const L = UI_LABELS[lang];
+  langToggleBtn.textContent = lang === 'bm' ? '🌐 BM' : '🌐 EN';
+  langToggleBtn.classList.toggle('active', lang === 'bm');
+  modeTabs.querySelectorAll('[data-mode]').forEach((b) => {
+    if (L[b.dataset.mode]) b.textContent = L[b.dataset.mode];
+  });
+  view3dBtn.textContent = L.view3d;
+  viewSliceBtn.textContent = L.viewSlice;
+  compareToggleBtn.textContent = L.compare;
+  quizViewBtn.textContent = L.quizThis;
+  leftPanelTitle.textContent = L.atlasControls;
+  globalSearchInput.placeholder = L.searchPlaceholder;
+  renderSystemList();
+  refreshCurrentRightPanel();
+  if (currentMode === 'quiz') renderStudyPathHub();
+}
+
+langToggleBtn.addEventListener('click', () => {
+  lang = lang === 'en' ? 'bm' : 'en';
+  applyLanguageUI();
+});
+
+// === COLLAPSIBLE DESKTOP PANELS (Give 95% Space to 3D Canvas!) ===
+document.getElementById('collapseLeftBtn').addEventListener('click', () => {
+  leftPanel.classList.add('collapsed');
+  reopenLeftBtn.classList.remove('hidden');
+});
+reopenLeftBtn.addEventListener('click', () => {
+  leftPanel.classList.remove('collapsed');
+  reopenLeftBtn.classList.add('hidden');
+});
+document.getElementById('collapseRightBtn').addEventListener('click', () => {
+  rightPanel.classList.add('collapsed');
+  reopenRightBtn.classList.remove('hidden');
+});
+reopenRightBtn.addEventListener('click', () => {
+  rightPanel.classList.remove('collapsed');
+  reopenRightBtn.classList.add('hidden');
+});
+
+// === INSTANT GLOBAL SEARCH ('/' SHORTCUT!) ===
+function getGlobalSearchItems() {
+  const items = [];
+  NIH_ORGAN_LIST.filter((o) => o.system !== 'integumentary').forEach((o) => {
+    const bm = BM_ORGANS[o.id] ? ` · ${BM_ORGANS[o.id]}` : '';
+    items.push({
+      title: o.name,
+      sub: `${o.latin}${bm} (${o.system})`,
+      tag: '3D Atlas',
+      go: () => {
+        if (currentMode !== 'atlas') switchMode('atlas');
+        if (compareState.active) exitCompareMode();
+        if (o.sex === 'female' && engine.atlasMod.state.sex !== 'female') {
+          engine.atlasMod.setSex('female');
+          document.querySelectorAll('#sexSwitch .chip-btn').forEach((b) => b.classList.toggle('active', b.dataset.sex === 'female'));
+        }
+        engine.selectOrgan(o.id, null, true);
+      },
+    });
+  });
+  [
+    ['full_skeleton', 'Full Human Skeleton (206 Bones)', 'Axial 80 + Appendicular 126'],
+    ['skull_bones', 'Skull Bones (22 Bones)', 'Frontal, Parietal, Occipital, Temporal, Sphenoid, Mandible'],
+    ['spine_pelvis', 'Spine (33 Vertebrae) & Pelvis', 'Cervical, Thoracic, Lumbar, Sacrum, Ilium, Ischium, Pubis'],
+    ['ribcage_shoulder', 'Ribcage & Shoulder Girdle', 'Sternum, 12 Ribs, Costal Cartilage, Clavicle, Scapula'],
+    ['hand_bones', 'Hand & Wrist Bones (27 Bones)', '8 Carpals (Scaphoid–Hamate), Metacarpals, Phalanges'],
+    ['foot_bones', 'Foot & Ankle Bones (26 Bones)', 'Calcaneus, Talus, Navicular, Cuboid, 3 Cuneiforms, Lisfranc'],
+    ['long_bone', 'Long Bone Cutaway (Femur)', 'Articular Cartilage, Red/Yellow Marrow, Epiphyseal Line, Periosteum'],
+    ['osteon', 'Microscopic Osteon (Haversian)', 'Lamellae, Osteocytes, Canaliculi, Haversian & Volkmann Canals'],
+  ].forEach(([sub, title, subText]) => {
+    items.push({
+      title,
+      sub: subText,
+      tag: 'Skeleton',
+      go: () => {
+        boneState.subMode = sub;
+        switchMode('skeleton');
+        const cam = engine.boneMod.getCameraForSubMode(sub, 'anterior');
+        if (cam) engine.flyTo(cam.pos, cam.target, 0.45);
+      },
+    });
+  });
+  [
+    ['female_repro', 'Female Reproductive System (Uterus & Ovaries)', 'Endometrium, Cervix, Fallopian Tubes, Fimbriae'],
+    ['male_repro', 'Male Reproductive System (Before / After)', 'Bladder, Prostate, Paired Testes, Epididymis, Vas Deferens'],
+    ['eye_3d', 'Human Eye Cross-Section & Light Rays', 'Cornea, Iris, Ciliary Body, Lens, Choroid, Retina, Fovea, CN II'],
+    ['ear_3d', 'Human Ear Cross-Section & Sound Waves', 'Pinna, Eardrum, Malleus/Incus/Stapes, Semicircular Canals, Cochlea'],
+    ['nose_mouth_3d', 'Nose, Sinuses, Mouth & Throat (ENT)', 'Turbinates, Palate, Tongue, Epiglottis, Trachea vs Esophagus'],
+    ['skin_histology', 'Skin Histology & Sweating / Goosebumps', 'Epidermis, Dermis, Coiled Eccrine & Apocrine Sweat Glands'],
+    ['hand_wrist', 'Carpal Tunnel Release (Palmar Hand)', 'Median Nerve, Transverse Carpal Ligament, Thenar Muscles'],
+    ['leg_knee', 'Surgical Leg, Knee & Dorsalis Pedis', 'ACL/MCL, Common Fibular Nerve, Achilles Tendon'],
+  ].forEach(([sub, title, subText]) => {
+    items.push({
+      title,
+      sub: subText,
+      tag: 'Organs & ENT',
+      go: () => {
+        skinHandState.subMode = sub;
+        switchMode('skin_hand');
+        const cam = engine.skinHandMod.getCameraForSubMode(sub);
+        if (cam) engine.flyTo(cam.pos, cam.target, 0.45);
+      },
+    });
+  });
+  [
+    ['forceps_guided', 'Circumcision · 01 Forceps-Guided (WHO)', 'Traction forceps, Kocher clamp, distal scalpel'],
+    ['sleeve_resection', 'Circumcision · 02 Sleeve Resection', 'Dual circumferential incision, Buck\'s fascia'],
+    ['dorsal_slit', 'Circumcision · 03 Dorsal Slit (Phimosis)', '10 & 2 o\'clock hemostats, 12 o\'clock scissors'],
+    ['plastibell', 'Circumcision · 04 Plastibell Open-Ring', 'Sutureless ring clamp, silk tie, break-off handle'],
+    ['stapler_zsr', 'Circumcision · 05 ZSR Circular Stapler', 'Inner bell shield, host shell, titanium micro-staples'],
+  ].forEach(([m, title, subText]) => {
+    items.push({
+      title,
+      sub: subText,
+      tag: 'Circumcision',
+      go: () => {
+        surgicalState.method = m;
+        surgicalState.stage = 2;
+        switchMode('surgical');
+      },
+    });
+  });
+  items.push(
+    { title: 'Full-Body Blood Circulation & Heart', sub: 'BPM, Cardiac Output, Carotid/Brachial/Radial/Femoral pulses', tag: 'Blood', go: () => switchMode('blood') },
+    { title: 'Chest & Breathing (Lungs & Diaphragm)', sub: 'Boyle\'s Law, Phrenic Nerve C3–C5, Intercostals & Airflow', tag: 'Muscle/Chem', go: () => { physioState.sub = 'muscle'; physioState.region = 'breathing'; switchMode('physio'); engine.setPhysioSub('muscle'); engine.muscleMod.setParams({ region: 'breathing', autoAnimate: true }); renderBottomDock(); } },
+    { title: 'Alveolar Gas Exchange (O₂ / CO₂)', sub: 'Hemoglobin binding Hb(O₂)₄ & Bicarbonate buffer', tag: 'Chemistry', go: () => { physioState.sub = 'chemical'; physioState.chemSub = 'gas_exchange'; switchMode('physio'); engine.setPhysioSub('chemical'); engine.chemMod.setParams({ subMode: 'gas_exchange' }); renderPhysioGuide(); renderBottomDock(); } },
+    { title: 'Muscle Contraction Chemistry (Ca²⁺ + ATP)', sub: 'Neuromuscular junction, Troponin, Actin-Myosin power stroke', tag: 'Chemistry', go: () => { physioState.sub = 'chemical'; physioState.chemSub = 'muscle_atp'; switchMode('physio'); engine.setPhysioSub('chemical'); engine.chemMod.setParams({ subMode: 'muscle_atp' }); renderPhysioGuide(); renderBottomDock(); } }
+  );
+  return items;
+}
+
+let activeSearchItems = [];
+function openSearchModal() {
+  searchModal.classList.remove('hidden');
+  globalSearchInput.value = '';
+  renderSearchResults('');
+  setTimeout(() => globalSearchInput.focus(), 30);
+}
+function closeSearchModal() {
+  searchModal.classList.add('hidden');
+}
+function renderSearchResults(q) {
+  const term = q.trim().toLowerCase();
+  const all = getGlobalSearchItems();
+  activeSearchItems = term
+    ? all.filter((it) => `${it.title} ${it.sub} ${it.tag}`.toLowerCase().includes(term)).slice(0, 14)
+    : all.slice(0, 12);
+  searchResultsEl.innerHTML = activeSearchItems.length
+    ? activeSearchItems
+        .map(
+          (it, idx) => `
+        <div class="search-item" data-sidx="${idx}">
+          <div>
+            <div class="search-item-title">${it.title}</div>
+            <div class="search-item-sub">${it.sub}</div>
+          </div>
+          <span class="search-item-tag">${it.tag}</span>
+        </div>`
+        )
+        .join('')
+    : `<div style="padding:16px;text-align:center;font-size:12.5px;color:var(--text-muted);">No matching organ, bone, or lab found.</div>`;
+  searchResultsEl.querySelectorAll('[data-sidx]').forEach((el) => {
+    el.addEventListener('click', () => {
+      const chosen = activeSearchItems[parseInt(el.dataset.sidx, 10)];
+      closeSearchModal();
+      if (chosen) chosen.go();
+    });
+  });
+}
+
+document.getElementById('openSearchBtn').addEventListener('click', openSearchModal);
+document.getElementById('closeSearchBtn').addEventListener('click', closeSearchModal);
+searchModal.addEventListener('click', (e) => {
+  if (e.target === searchModal) closeSearchModal();
+});
+globalSearchInput.addEventListener('input', () => renderSearchResults(globalSearchInput.value));
+globalSearchInput.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter' && activeSearchItems.length > 0) {
+    closeSearchModal();
+    activeSearchItems[0].go();
+  }
+});
+
+// Keyboard shortcuts: '/' opens Search, 'Escape' closes Search, 'ArrowUp/Down' steps Pro Slice View!
+window.addEventListener('keydown', (e) => {
+  const tag = (e.target && e.target.tagName) || '';
+  if (e.key === 'Escape' && !searchModal.classList.contains('hidden')) {
+    closeSearchModal();
+    return;
+  }
+  if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+  if (e.key === '/') {
+    e.preventDefault();
+    openSearchModal();
+    return;
+  }
+  if (currentMode === 'atlas' && sliceViewActive && (e.key === 'ArrowUp' || e.key === 'ArrowDown' || e.key === 'ArrowLeft' || e.key === 'ArrowRight')) {
+    e.preventDefault();
+    const delta = e.key === 'ArrowUp' || e.key === 'ArrowRight' ? 0.015 : -0.015;
+    stepActiveSlice(delta);
+  }
+});
+
+// === FLOATING PRO ATLAS BAR: 3D VIEW | SLICE VIEW | 3D COMPARE | QUIZ THIS VIEW ===
+function setSliceViewMode(enabled) {
+  sliceViewActive = enabled;
+  view3dBtn.classList.toggle('active', !enabled);
+  viewSliceBtn.classList.toggle('active', enabled);
+  if (enabled) {
+    if (compareState.active) exitCompareMode();
+    engine.atlasMod.setSlice('axial', sliceActiveAxis === 'axial', engine.atlasMod.state.slicePos.axial);
+    engine.atlasMod.setSlice('sagittal', sliceActiveAxis === 'sagittal', engine.atlasMod.state.slicePos.sagittal);
+    engine.atlasMod.setSlice('coronal', sliceActiveAxis === 'coronal', engine.atlasMod.state.slicePos.coronal);
+    syncSliceCheckboxes();
+  } else {
+    ['axial', 'sagittal', 'coronal'].forEach((ax) => engine.atlasMod.setSlice(ax, false, engine.atlasMod.state.slicePos[ax]));
+    engine.atlasMod.setCtContrast(false);
+    syncSliceCheckboxes();
+  }
+  renderBottomDock();
+}
+
+function syncSliceCheckboxes() {
+  const s = engine.atlasMod.state.sliceEnabled;
+  const p = engine.atlasMod.state.slicePos;
+  document.getElementById('sliceAxialToggle').checked = s.axial;
+  document.getElementById('sliceSagToggle').checked = s.sagittal;
+  document.getElementById('sliceCorToggle').checked = s.coronal;
+  document.getElementById('sliceAxialRange').value = p.axial;
+  document.getElementById('sliceSagRange').value = p.sagittal;
+  document.getElementById('sliceCorRange').value = p.coronal;
+}
+
+function stepActiveSlice(delta) {
+  const bounds = { axial: [-0.85, 0.92], sagittal: [-0.3, 0.3], coronal: [-0.22, 0.22] };
+  const [min, max] = bounds[sliceActiveAxis];
+  const next = Math.max(min, Math.min(max, +(engine.atlasMod.state.slicePos[sliceActiveAxis] + delta).toFixed(3)));
+  engine.atlasMod.setSlice(sliceActiveAxis, true, next);
+  syncSliceCheckboxes();
+  renderBottomDock();
+}
+
+view3dBtn.addEventListener('click', () => setSliceViewMode(false));
+viewSliceBtn.addEventListener('click', () => setSliceViewMode(true));
+
+async function enterCompareMode() {
+  if (sliceViewActive) setSliceViewMode(false);
+  compareState.active = true;
+  compareToggleBtn.classList.add('active');
+  rightPanel.classList.remove('collapsed');
+  reopenRightBtn.classList.add('hidden');
+  await engine.atlasMod.setCompare(compareState.organA, compareState.organB);
+  renderComparePanel();
+}
+
+function exitCompareMode() {
+  compareState.active = false;
+  compareToggleBtn.classList.remove('active');
+  engine.atlasMod.setCompare(null, null);
+  if (currentMode === 'atlas') renderAtlasInspector(engine.selectedOrganId, engine.selectedSubmeshName);
+}
+
+compareToggleBtn.addEventListener('click', () => {
+  if (compareState.active) exitCompareMode();
+  else enterCompareMode();
+});
+
+quizViewBtn.addEventListener('click', () => {
+  switchMode('quiz');
+  startUnitQuiz(STUDY_UNITS[0]);
+});
+
+// Onboarding Card (First-Visit only)
+try {
+  if (localStorage.getItem('anatolab_onboard_v4') !== 'done') {
+    onboardCard.classList.remove('hidden');
+  }
+} catch {}
+document.getElementById('dismissOnboardBtn').addEventListener('click', () => {
+  onboardCard.classList.add('hidden');
+  try {
+    localStorage.setItem('anatolab_onboard_v4', 'done');
+  } catch {}
+});
 
 // === MALE / FEMALE SWITCH ===
 document.getElementById('sexSwitch').addEventListener('click', (e) => {
@@ -247,23 +580,123 @@ document.getElementById('cameraPresets').addEventListener('click', (e) => {
 
 document.getElementById('resetAtlasBtn').addEventListener('click', () => {
   activePinCard = null;
+  compareState.active = false;
+  compareToggleBtn.classList.remove('active');
+  sliceViewActive = false;
+  view3dBtn.classList.add('active');
+  viewSliceBtn.classList.remove('active');
   engine.atlasMod.resetAll();
   explodeSlider.value = 0;
   explodeVal.textContent = '0%';
   rotSlider.value = 0;
   rotVal.textContent = '0°';
   xrayBtn.classList.remove('active');
-  ['sliceAxialToggle', 'sliceSagToggle', 'sliceCorToggle'].forEach((id) => (document.getElementById(id).checked = false));
+  syncSliceCheckboxes();
   renderSystemList();
   engine.selectOrgan(null);
   engine.setCameraPreset('front');
+  renderBottomDock();
 });
+
+// =========================================================================
+// 3D SPATIAL COMPARE PANEL (GOLD vs CYAN + EXACT CM AXES — EASYANAT STYLE!)
+// =========================================================================
+function renderComparePanel() {
+  rightPanelTitle.textContent = lang === 'bm' ? '⚖️ Perbandingan Ruang 3D' : '⚖️ 3D Spatial Compare';
+  const sex = engine.atlasMod.state.sex;
+  const orgs = NIH_ORGAN_LIST.filter((o) => o.system !== 'integumentary' && (o.sex === 'both' || o.sex === sex));
+  const m = engine.atlasMod.getCompareMetrics();
+
+  const makeAxisCard = (title, label, valCm, negName, posName) => {
+    const pct = Math.min(48, Math.abs(valCm) * 1.4);
+    const leftPct = valCm >= 0 ? 50 : 50 - pct;
+    return `
+      <div class="axis-card">
+        <div class="axis-head">
+          <span>${title}</span>
+          <span style="color:var(--accent);">${label}</span>
+        </div>
+        <div class="axis-bar-track">
+          <div class="axis-bar-fill" style="left:${leftPct}%;width:${Math.max(4, pct)}%;"></div>
+        </div>
+        <div style="display:flex;justify-content:space-between;font-size:10px;color:var(--text-muted);margin-top:3px;">
+          <span>${negName}</span><span>${posName}</span>
+        </div>
+      </div>
+    `;
+  };
+
+  rightPanelBody.innerHTML = `
+    <span class="badge">GOLD 🟡 VS. CYAN 🔵 · LIVE CM ANATOMY AXES</span>
+    <p class="inspect-summary">Compare any two real NIH 3D organs over a ghosted body to master <strong>anterior/posterior, superior/inferior &amp; medial/lateral</strong> exam relationships!</p>
+
+    <div class="compare-select-row">
+      <select id="cmpSelA" class="compare-select gold">
+        ${orgs.map((o) => `<option value="${o.id}" ${o.id === compareState.organA ? 'selected' : ''}>🟡 ${o.name}</option>`).join('')}
+      </select>
+      <button class="chip-btn" id="cmpSwapBtn" title="Swap A and B">⇄</button>
+      <select id="cmpSelB" class="compare-select cyan">
+        ${orgs.map((o) => `<option value="${o.id}" ${o.id === compareState.organB ? 'selected' : ''}>🔵 ${o.name}</option>`).join('')}
+      </select>
+    </div>
+
+    ${
+      m
+        ? `
+      <div class="info-box clinical-box" style="margin-bottom:9px;">
+        <h4>📐 3D Spatial Relationship (${m.a.name} relative to ${m.b.name})</h4>
+        <p style="font-size:12.6px;font-weight:700;margin-bottom:4px;">Center-to-Center Distance: <span style="color:var(--accent);">${m.distCm} cm</span></p>
+        <p style="font-size:11.6px;"><strong>${m.a.name}</strong> lies <strong>${m.supLabel}</strong>, <strong>${m.antLabel}</strong>, and <strong>${m.latLabel}</strong> relative to <strong>${m.b.name}</strong>.</p>
+      </div>
+      ${makeAxisCard('Vertical Axis (Superior / Inferior)', m.supLabel, m.dyCm, 'Inferior', 'Superior')}
+      ${makeAxisCard('Depth Axis (Anterior / Posterior)', m.antLabel, m.dzCm, 'Posterior', 'Anterior')}
+      ${makeAxisCard('Transverse Axis (Right / Left)', m.latLabel, m.dxCm, 'Anat. Right', 'Anat. Left')}
+    `
+        : ''
+    }
+
+    <div class="section-label">Compare Camera Angles</div>
+    <div class="chip-grid" style="margin-bottom:10px;">
+      <button class="chip-btn" data-ccam="front">Front</button>
+      <button class="chip-btn" data-ccam="left">Side</button>
+      <button class="chip-btn" data-ccam="top">Axial Top</button>
+      <button class="chip-btn" data-ccam="back">Back</button>
+    </div>
+    <div class="action-row">
+      <button class="btn" id="cmpExitBtn">✕ Exit Compare Mode</button>
+    </div>
+  `;
+
+  document.getElementById('cmpSelA').addEventListener('change', async (e) => {
+    compareState.organA = e.target.value;
+    await engine.atlasMod.setCompare(compareState.organA, compareState.organB);
+    renderComparePanel();
+  });
+  document.getElementById('cmpSelB').addEventListener('change', async (e) => {
+    compareState.organB = e.target.value;
+    await engine.atlasMod.setCompare(compareState.organA, compareState.organB);
+    renderComparePanel();
+  });
+  document.getElementById('cmpSwapBtn').addEventListener('click', async () => {
+    [compareState.organA, compareState.organB] = [compareState.organB, compareState.organA];
+    await engine.atlasMod.setCompare(compareState.organA, compareState.organB);
+    renderComparePanel();
+  });
+  rightPanelBody.querySelectorAll('[data-ccam]').forEach((b) => {
+    b.addEventListener('click', () => engine.setCameraPreset(b.dataset.ccam));
+  });
+  document.getElementById('cmpExitBtn').addEventListener('click', exitCompareMode);
+}
 
 // =========================================================================
 // RIGHT PANEL RENDERERS
 // =========================================================================
 function renderAtlasInspector(organId, submeshName = null) {
-  rightPanelTitle.textContent = '📋 Clinical & Surgical Inspector';
+  if (compareState.active) {
+    renderComparePanel();
+    return;
+  }
+  rightPanelTitle.textContent = UI_LABELS[lang].inspectorTitle;
 
   if (!organId || !NIH_ORGANS[organId]) {
     const sex = engine.atlasMod.state.sex;
@@ -272,21 +705,22 @@ function renderAtlasInspector(organId, submeshName = null) {
       ${pinFocusHtml()}
       <div class="info-box clinical-box">
         <h4>🏥 NIH Visible Human 3D Atlas (${sex === 'male' ? 'Male' : 'Female'})</h4>
-        <p>Every organ is now <strong>labeled live in 3D</strong>! Drag anywhere (or slide <strong>360° Rotation</strong> / click <strong>🔄 360°</strong>) to rotate freely. Click <strong>Liver, Heart, or Brain</strong> to unlock internal sub-structure callout pins!</p>
+        <p>Press <strong>/</strong> to search any structure, use <strong>◐ Ghost</strong> on systems in the left bar, or launch <strong>⚖️ Compare</strong> &amp; <strong>🩻 Slice View</strong> above! Click any organ for its <strong>Enzyme &amp; NHS Quick-Note</strong>.</p>
       </div>
-      <div class="section-label">Quick Explore Organs (Click to Zoom &amp; Label)</div>
+      <div class="section-label">Quick Explore Organs (Click to Zoom &amp; Inspect)</div>
       <div class="organ-card-list">
         ${quickList
-          .map(
-            (o) => `
+          .map((o) => {
+            const bm = lang === 'bm' && BM_ORGANS[o.id] ? ` · ${BM_ORGANS[o.id]}` : '';
+            return `
           <div class="organ-card" data-jump="${o.id}">
             <div>
-              <div class="organ-card-title">${o.name}</div>
-              <div class="organ-card-sub">${o.latin} · ${o.system}</div>
+              <div class="organ-card-title">${o.name}${bm}</div>
+              <div class="organ-card-sub">${o.latin} · ${lang === 'bm' && BM_SYSTEMS[o.system] ? BM_SYSTEMS[o.system] : o.system}</div>
             </div>
             <span style="color:var(--accent);font-weight:700;">→</span>
-          </div>`
-          )
+          </div>`;
+          })
           .join('')}
       </div>
     `;
@@ -301,20 +735,36 @@ function renderAtlasInspector(organId, submeshName = null) {
 
   const o = NIH_ORGANS[organId];
   const isIso = engine.atlasMod.state.isolatedOrgan === organId;
+  const qn = CLINICAL_QUICK_NOTES[organId];
+  const bmTitle = lang === 'bm' && BM_ORGANS[organId] ? ` (${BM_ORGANS[organId]})` : '';
 
   rightPanelBody.innerHTML = `
     ${pinFocusHtml()}
     <span class="badge">${o.system.toUpperCase()} · NIH VISIBLE HUMAN 3D</span>
-    <div class="inspect-title">${o.name}</div>
+    <div class="inspect-title">${o.name}${bmTitle}</div>
     <div class="inspect-latin">${o.latin}</div>
     ${submeshName ? `<div class="submesh-badge">Selected Part: ${submeshName}</div>` : ''}
     <p class="inspect-summary">${o.summary}</p>
 
     <div class="action-row">
-      <button class="btn" id="btnPeelOrgan">🙈 Peel/Hide</button>
-      <button class="btn ${isIso ? 'btn-primary' : ''}" id="btnIsoOrgan">${isIso ? '↩ Show All' : '🔍 Isolate'}</button>
+      <button class="btn" id="btnPeelOrgan">🙈 Peel</button>
+      <button class="btn ${isIso ? 'btn-primary' : ''}" id="btnIsoOrgan">${isIso ? '↩ All' : '🔍 Isolate'}</button>
+      <button class="btn" id="btnCmpWith">⚖️ Compare</button>
       <button class="btn" id="btnZoomOrgan">🎯 Zoom</button>
     </div>
+
+    ${
+      qn
+        ? `<details class="quick-note" open>
+            <summary><span>🧪 Critical Bio, Enzymes &amp; NHS Note</span><span>▾</span></summary>
+            <div class="quick-note-body">
+              <div><strong>⚙️ Role:</strong> ${qn.job}</div>
+              <div><strong>🧬 Enzymes / Markers:</strong> ${qn.enzymes}</div>
+              <div><strong>🏥 NHS Critical:</strong> ${qn.nhs}</div>
+            </div>
+          </details>`
+        : ''
+    }
 
     ${
       o.subLabels
@@ -347,6 +797,11 @@ function renderAtlasInspector(organId, submeshName = null) {
   document.getElementById('btnIsoOrgan').addEventListener('click', () => {
     engine.atlasMod.isolateOrgan(organId);
     renderAtlasInspector(organId, submeshName);
+  });
+  document.getElementById('btnCmpWith').addEventListener('click', () => {
+    compareState.organA = organId;
+    if (compareState.organB === organId) compareState.organB = organId === 'heart' ? 'liver' : 'heart';
+    enterCompareMode();
   });
   document.getElementById('btnZoomOrgan').addEventListener('click', () => engine.focusOrgan(organId));
 }
@@ -820,7 +1275,64 @@ function renderPhysioGuide() {
 // BOTTOM INTERACTIVE DOCK
 // =========================================================================
 function renderBottomDock() {
-  if (currentMode === 'atlas' || currentMode === 'quiz') {
+  if (currentMode === 'atlas') {
+    if (!sliceViewActive) {
+      bottomDock.classList.add('hidden');
+      return;
+    }
+    bottomDock.classList.remove('hidden');
+    const ax = sliceActiveAxis;
+    const pos = engine.atlasMod.state.slicePos[ax];
+    const bounds = { axial: [-0.85, 0.92], sagittal: [-0.3, 0.3], coronal: [-0.22, 0.22] };
+    const [min, max] = bounds[ax];
+    const levelInfo =
+      ax === 'axial'
+        ? engine.atlasMod.getAxialAnatomicalLevel(pos)
+        : ax === 'sagittal'
+        ? { heightCm: Math.round(pos * 100), level: pos > 0.02 ? 'Left Paramedian Plane' : pos < -0.02 ? 'Right Paramedian Plane' : 'Mid-Sagittal Plane (Midline)' }
+        : { heightCm: Math.round(pos * 100), level: pos > 0.02 ? 'Anterior Coronal Plane' : pos < -0.02 ? 'Posterior Coronal Plane' : 'Mid-Coronal Plane' };
+    const unitLabel = ax === 'axial' ? `${levelInfo.heightCm} cm from floor` : `${levelInfo.heightCm >= 0 ? '+' : ''}${levelInfo.heightCm} cm`;
+
+    bottomDock.innerHTML = `
+      <div class="chip-grid">
+        <button class="chip-btn ${ax === 'axial' ? 'active' : ''}" data-sax="axial">Axial</button>
+        <button class="chip-btn ${ax === 'sagittal' ? 'active' : ''}" data-sax="sagittal">Sagittal</button>
+        <button class="chip-btn ${ax === 'coronal' ? 'active' : ''}" data-sax="coronal">Coronal</button>
+        <button class="chip-btn ${engine.atlasMod.state.ctContrast ? 'active' : ''}" id="sliceCtBtn">🩻 CT Contrast</button>
+      </div>
+      <div class="slider-row" style="min-width:170px;margin-top:0;">
+        <button class="chip-btn" id="sliceMinusBtn">−</button>
+        <input type="range" id="proSliceSlider" min="${min}" max="${max}" step="0.01" value="${pos}" />
+        <button class="chip-btn" id="slicePlusBtn">+</button>
+      </div>
+      <span class="telemetry-pill" title="Use keyboard ↑ / ↓ arrow keys to step">${unitLabel} · ${levelInfo.level}</span>
+    `;
+
+    bottomDock.querySelectorAll('[data-sax]').forEach((b) => {
+      b.addEventListener('click', () => {
+        sliceActiveAxis = b.dataset.sax;
+        ['axial', 'sagittal', 'coronal'].forEach((k) => {
+          engine.atlasMod.setSlice(k, k === sliceActiveAxis, engine.atlasMod.state.slicePos[k]);
+        });
+        syncSliceCheckboxes();
+        renderBottomDock();
+      });
+    });
+    document.getElementById('sliceCtBtn').addEventListener('click', () => {
+      engine.atlasMod.setCtContrast(!engine.atlasMod.state.ctContrast);
+      renderBottomDock();
+    });
+    document.getElementById('proSliceSlider').addEventListener('input', (e) => {
+      engine.atlasMod.setSlice(sliceActiveAxis, true, parseFloat(e.target.value));
+      syncSliceCheckboxes();
+      renderBottomDock();
+    });
+    document.getElementById('sliceMinusBtn').addEventListener('click', () => stepActiveSlice(-0.02));
+    document.getElementById('slicePlusBtn').addEventListener('click', () => stepActiveSlice(0.02));
+    return;
+  }
+
+  if (currentMode === 'quiz') {
     bottomDock.classList.add('hidden');
     return;
   }
@@ -1096,21 +1608,200 @@ function updateTelemetry(mode, data) {
 }
 
 // =========================================================================
-// 60-QUESTION OXBRIDGE / TOP-10 MEDICAL SCHOOL OSCE & SBA EXAM ENGINE
+// DUOLINGO-STYLE STUDY PATH + 60-QUESTION OXBRIDGE / USMLE EXAM ENGINE
 // =========================================================================
+function getMedicalRank(xp) {
+  let r = MEDICAL_RANKS[0];
+  for (const cand of MEDICAL_RANKS) {
+    if (xp >= cand.minXp) r = cand;
+  }
+  const idx = MEDICAL_RANKS.indexOf(r);
+  const next = MEDICAL_RANKS[idx + 1] || null;
+  return { current: r, next };
+}
+
+function getTodayStr() {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
+function awardMastery(questionId, pts = 10) {
+  let gained = pts;
+  if (!studyProg.masteredIds.includes(questionId)) {
+    studyProg.masteredIds.push(questionId);
+    gained += 5; // first-time mastery bonus XP!
+  }
+  studyProg.xp += gained;
+  if (quizRunType === 'daily' && quizAttempted >= quizDeck.length) {
+    studyProg.dailyDoneDate = getTodayStr();
+  }
+  if (quizRunType === 'speed' && quizScore > (studyProg.bestSpeed || 0)) {
+    studyProg.bestSpeed = quizScore;
+  }
+  saveProgress();
+}
+
+function showQuizSubView(viewName) {
+  // viewName: 'path' | 'runner'
+  quizPathHub.style.display = viewName === 'path' ? 'block' : 'none';
+  quizRunnerView.style.display = viewName === 'runner' ? 'block' : 'none';
+  document.getElementById('quizTabPathBtn').classList.toggle('active', viewName === 'path');
+  document.getElementById('quizTabDailyBtn').classList.toggle('active', viewName === 'runner' && quizRunType === 'daily');
+  document.getElementById('quizTabSpeedBtn').classList.toggle('active', viewName === 'runner' && quizRunType === 'speed');
+  document.getElementById('quizTabAllBtn').classList.toggle('active', viewName === 'runner' && (quizRunType === 'all' || quizRunType === 'unit'));
+  if (viewName === 'path') {
+    stopQuizTimer();
+    renderStudyPathHub();
+  }
+}
+
+function renderStudyPathHub() {
+  const { current, next } = getMedicalRank(studyProg.xp);
+  const pctNext = next ? Math.min(100, Math.round(((studyProg.xp - current.minXp) / (next.minXp - current.minXp)) * 100)) : 100;
+  const masteredSet = new Set(studyProg.masteredIds || []);
+  const dailyDone = studyProg.dailyDoneDate === getTodayStr();
+
+  quizModeBadge.textContent = 'STUDY PATH · ZERO LOGIN (AUTO-SAVED)';
+  quizTimerEl.textContent = `${masteredSet.size}/60 Mastered`;
+
+  quizPathHub.innerHTML = `
+    <div class="xp-rank-card">
+      <div class="xp-rank-top">
+        <span>${current.badge} ${current.title}</span>
+        <span style="color:var(--accent);">${studyProg.xp} XP</span>
+      </div>
+      <div class="xp-bar-track"><div class="xp-bar-fill" style="width:${pctNext}%;"></div></div>
+      <div style="display:flex;justify-content:space-between;font-size:10.5px;color:var(--text-muted);margin-top:5px;">
+        <span>${next ? `Next: ${next.badge} ${next.title} (${next.minXp} XP)` : '🏆 Max Rank Achieved!'}</span>
+        <span>⚡ Best 60s: ${studyProg.bestSpeed || 0} pts</span>
+      </div>
+    </div>
+
+    <div class="action-row" style="margin-bottom:10px;">
+      <button class="btn btn-primary" id="hubStartDailyBtn">${dailyDone ? '✅ Daily 5 Done (Replay)' : '📅 Start Daily 5 Challenge'}</button>
+      <button class="btn" id="hubStartSpeedBtn">⚡ 60s Time Trial</button>
+    </div>
+
+    <div class="section-label" style="margin-top:4px;">6 Medical Study Units (Click Any Unit to Start)</div>
+    ${STUDY_UNITS.map((u) => {
+      const doneCnt = u.ids.filter((id) => masteredSet.has(id)).length;
+      const pct = Math.round((doneCnt / u.ids.length) * 100);
+      const uTitle = lang === 'bm' ? u.titleBm : u.title;
+      return `
+        <div class="unit-card" data-unit="${u.id}">
+          <div class="unit-icon" style="background:${u.color};">${u.icon}</div>
+          <div class="unit-body">
+            <div class="unit-title">${uTitle}</div>
+            <div class="unit-sub">${u.subtitle}</div>
+            <div class="unit-prog-row">
+              <div class="xp-bar-track" style="flex:1;height:5px;"><div class="xp-bar-fill" style="width:${pct}%;background:${u.color};"></div></div>
+              <span>${doneCnt}/${u.ids.length} ${doneCnt === u.ids.length ? '✅' : ''}</span>
+            </div>
+          </div>
+        </div>
+      `;
+    }).join('')}
+  `;
+
+  document.getElementById('hubStartDailyBtn').addEventListener('click', startDailyChallenge);
+  document.getElementById('hubStartSpeedBtn').addEventListener('click', startSpeedTrial);
+  quizPathHub.querySelectorAll('[data-unit]').forEach((card) => {
+    card.addEventListener('click', () => {
+      const u = STUDY_UNITS.find((x) => x.id === card.dataset.unit);
+      if (u) startUnitQuiz(u);
+    });
+  });
+}
+
+function startUnitQuiz(unit) {
+  quizRunType = 'unit';
+  quizDeck = MEDICAL_EXAM_60.filter((q) => unit.ids.includes(q.id));
+  quizIndex = 0;
+  quizScore = 0;
+  quizAttempted = 0;
+  quizStreak = 0;
+  quizSeconds = 0;
+  quizModeBadge.textContent = `UNIT ${unit.unitNum} · ${unit.icon} (${quizDeck.length} Qs)`;
+  showQuizSubView('runner');
+  startQuizTimer(false);
+  loadOsceStation();
+}
+
+function startDailyChallenge() {
+  quizRunType = 'daily';
+  // Deterministic daily 5-question pick based on today's date (same 5 questions all day!)
+  const today = getTodayStr();
+  let seed = 0;
+  for (let i = 0; i < today.length; i++) seed = (seed * 31 + today.charCodeAt(i)) % 997;
+  const picked = [];
+  const pool = [...MEDICAL_EXAM_60];
+  for (let k = 0; k < 5 && pool.length > 0; k++) {
+    const idx = (seed + k * 13) % pool.length;
+    picked.push(pool.splice(idx, 1)[0]);
+  }
+  quizDeck = picked;
+  quizIndex = 0;
+  quizScore = 0;
+  quizAttempted = 0;
+  quizStreak = 0;
+  quizSeconds = 0;
+  quizModeBadge.textContent = `📅 DAILY CHALLENGE · ${today}`;
+  showQuizSubView('runner');
+  startQuizTimer(false);
+  loadOsceStation();
+}
+
+function startSpeedTrial() {
+  quizRunType = 'speed';
+  quizDeck = MEDICAL_EXAM_60.filter((q) => q.type === 'sba');
+  for (let i = quizDeck.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [quizDeck[i], quizDeck[j]] = [quizDeck[j], quizDeck[i]];
+  }
+  quizIndex = 0;
+  quizScore = 0;
+  quizAttempted = 0;
+  quizStreak = 0;
+  quizCountdown = 60;
+  quizModeBadge.textContent = '⚡ 60-SECOND SPEED TIME TRIAL';
+  showQuizSubView('runner');
+  startQuizTimer(true);
+  loadOsceStation();
+}
+
 function updateQuizScoreLine() {
   const pct = quizAttempted > 0 ? Math.round((quizScore / (quizAttempted * 10)) * 100) : 0;
   quizScoreEl.textContent = `Score: ${quizScore} (${pct}%) · Streak: ${quizStreak} 🔥`;
 }
 
-function startQuizTimer() {
+function startQuizTimer(isCountdown = false) {
   stopQuizTimer();
-  quizTimerHandle = setInterval(() => {
-    quizSeconds += 1;
-    const mm = String(Math.floor(quizSeconds / 60)).padStart(2, '0');
-    const ss = String(quizSeconds % 60).padStart(2, '0');
-    quizTimerEl.textContent = `⏱ ${mm}:${ss}`;
-  }, 1000);
+  if (isCountdown) {
+    quizTimerEl.textContent = `⚡ ${quizCountdown}s left`;
+    quizTimerHandle = setInterval(() => {
+      quizCountdown -= 1;
+      quizTimerEl.textContent = `⚡ ${Math.max(0, quizCountdown)}s left`;
+      if (quizCountdown <= 0) {
+        stopQuizTimer();
+        quizAnswered = true;
+        if (quizScore > (studyProg.bestSpeed || 0)) {
+          studyProg.bestSpeed = quizScore;
+          saveProgress();
+        }
+        quizOptionsEl.querySelectorAll('[data-qopt]').forEach((b) => (b.disabled = true));
+        quizFeedback.className = 'quiz-feedback ok';
+        quizFeedback.innerHTML = `⏱️ <strong>Time's Up!</strong> Final 60s Score: <strong>${quizScore} pts</strong> (Best: ${studyProg.bestSpeed} pts). Click <strong>⚡ 60s Trial</strong> to beat your record!`;
+      }
+    }, 1000);
+  } else {
+    quizTimerEl.textContent = '⏱ 00:00';
+    quizTimerHandle = setInterval(() => {
+      quizSeconds += 1;
+      const mm = String(Math.floor(quizSeconds / 60)).padStart(2, '0');
+      const ss = String(quizSeconds % 60).padStart(2, '0');
+      quizTimerEl.textContent = `⏱ ${mm}:${ss}`;
+    }, 1000);
+  }
 }
 
 function stopQuizTimer() {
@@ -1121,6 +1812,7 @@ function stopQuizTimer() {
 }
 
 function rebuildQuizDeck(filter = quizFilter, doShuffle = false) {
+  quizRunType = 'all';
   quizFilter = filter;
   quizDeck =
     filter === 'spotter'
@@ -1135,6 +1827,7 @@ function rebuildQuizDeck(filter = quizFilter, doShuffle = false) {
     }
   }
   quizIndex = 0;
+  quizModeBadge.textContent = `OXBRIDGE · USMLE EXAM (${quizDeck.length} Qs)`;
   loadOsceStation();
 }
 
@@ -1188,8 +1881,9 @@ function handleSbaAnswer(choiceIdx) {
   if (choiceIdx === q.answer) {
     quizScore += 10;
     quizStreak += 1;
+    awardMastery(q.id, 10);
     quizFeedback.className = 'quiz-feedback ok';
-    quizFeedback.innerHTML = `✅ <strong>Correct!</strong> ${q.explanation}`;
+    quizFeedback.innerHTML = `✅ <strong>Correct (+XP)!</strong> ${q.explanation}`;
   } else {
     quizStreak = 0;
     quizFeedback.className = 'quiz-feedback err';
@@ -1210,9 +1904,10 @@ function handleOsceAnswer(organId) {
     quizAttempted += 1;
     quizScore += 10;
     quizStreak += 1;
+    awardMastery(q.id, 15);
     updateQuizScoreLine();
     quizFeedback.className = 'quiz-feedback ok';
-    quizFeedback.innerHTML = `✅ <strong>Correct! ${target.name}</strong> (<em>${target.latin}</em>). ${q.explanation}`;
+    quizFeedback.innerHTML = `✅ <strong>Correct (+XP)! ${target.name}</strong> (<em>${target.latin}</em>). ${q.explanation}`;
     engine.selectOrgan(q.targetId, null, true);
   } else {
     quizStreak = 0;
@@ -1221,6 +1916,21 @@ function handleOsceAnswer(organId) {
     quizFeedback.innerHTML = `❌ You clicked <strong>${clicked ? clicked.name : 'another organ'}</strong>. Rotate 360° or tap 💡 Hint!`;
   }
 }
+
+document.getElementById('quizTabPathBtn').addEventListener('click', () => showQuizSubView('path'));
+document.getElementById('quizBackPathBtn').addEventListener('click', () => showQuizSubView('path'));
+document.getElementById('quizTabDailyBtn').addEventListener('click', startDailyChallenge);
+document.getElementById('quizTabSpeedBtn').addEventListener('click', startSpeedTrial);
+document.getElementById('quizTabAllBtn').addEventListener('click', () => {
+  quizRunType = 'all';
+  quizScore = 0;
+  quizAttempted = 0;
+  quizStreak = 0;
+  quizSeconds = 0;
+  showQuizSubView('runner');
+  startQuizTimer(false);
+  rebuildQuizDeck('all', false);
+});
 
 document.getElementById('quizFilterRow').addEventListener('click', (e) => {
   const fBtn = e.target.closest('[data-qf]');
@@ -1275,8 +1985,23 @@ function switchMode(newMode) {
   document.querySelectorAll('.mode-btn').forEach((b) => b.classList.toggle('active', b.dataset.mode === newMode));
   hoverTooltip.style.display = 'none';
   stepBanner.classList.toggle('active', false);
+  atlasFloatBar.classList.toggle('hidden', newMode !== 'atlas');
 
-  // Circumcision video stays CLOSED until the user clicks "Watch Video" (never pops up uninvited!)
+  if (newMode !== 'atlas') {
+    if (compareState.active) {
+      compareState.active = false;
+      compareToggleBtn.classList.remove('active');
+      engine.atlasMod.setCompare(null, null);
+    }
+    if (sliceViewActive) {
+      sliceViewActive = false;
+      view3dBtn.classList.add('active');
+      viewSliceBtn.classList.remove('active');
+      ['axial', 'sagittal', 'coronal'].forEach((ax) => engine.atlasMod.setSlice(ax, false, engine.atlasMod.state.slicePos[ax]));
+      engine.atlasMod.setCtContrast(false);
+    }
+  }
+
   if (newMode !== 'surgical') {
     surgicalState.videoOpen = false;
     surgicalVideo.setVisible(false);
@@ -1291,7 +2016,9 @@ function switchMode(newMode) {
   engine.setMode(newMode);
 
   leftPanel.classList.toggle('hidden', newMode !== 'atlas');
+  reopenLeftBtn.classList.toggle('hidden', newMode !== 'atlas' || !leftPanel.classList.contains('collapsed'));
   rightPanel.classList.toggle('hidden', newMode === 'quiz');
+  reopenRightBtn.classList.toggle('hidden', newMode === 'quiz' || !rightPanel.classList.contains('collapsed'));
   quizBanner.classList.toggle('active', newMode === 'quiz');
 
   if (newMode === 'atlas') renderAtlasInspector(engine.selectedOrganId, engine.selectedSubmeshName);
@@ -1307,10 +2034,7 @@ function switchMode(newMode) {
   else if (newMode === 'blood') renderBloodGuide();
   else if (newMode === 'physio') renderPhysioGuide();
   else if (newMode === 'quiz') {
-    quizSeconds = 0;
-    quizTimerEl.textContent = '⏱ 00:00';
-    startQuizTimer();
-    loadOsceStation();
+    showQuizSubView('path');
   }
   renderBottomDock();
 }
