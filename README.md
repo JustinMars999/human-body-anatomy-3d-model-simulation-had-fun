@@ -40,6 +40,7 @@ Open directly on **Laptop, iPad, or Phone** (all 3D medical scan models stream d
 
 ---
 
-## ☁️ 100% Cloud-Hosted & Attribution
-- **0 MB of 3D models or `node_modules` stored locally** — pure HTML, CSS, and ES6 modules hosted on GitHub Pages; real 3D medical meshes stream live from `cdn.humanatlas.io`.
-- **Anatomical 3D Data Attribution:** Human Reference Atlas (HRA) 3D Reference Organ Library, NIH HuBMAP Consortium & Allen Institute for Brain Science (CC-BY 4.0, https://humanatlas.io).
+## ☁️ 100% Cloud-Hosted & Open-Source Attribution
+- **0 MB of 3D models or `node_modules` stored locally** — pure HTML, CSS, and ES6 modules hosted on GitHub Pages; real 3D medical meshes stream live from free open-source cloud CDNs (`cdn.humanatlas.io` & `cdn.jsdelivr.net`).
+- **NIH Human Reference Atlas (CC-BY 4.0):** 3D Reference Organ Library (Heart, Blood Vasculature, Lungs, Brain, Liver, Kidneys, Uterus, Ovaries, Fallopian Tubes, Bladder, Ureters, Pelvis, Skin), NIH HuBMAP Consortium & Allen Institute for Brain Science (https://humanatlas.io).
+- **Z-Anatomy / BodyParts3D (CC BY-SA 4.0):** Full 206-bone 3D human skeletal & musculoskeletal meshes (Skull, Vertebral Column, Pelvis, Ribcage, 27-Bone Hand, 26-Bone Foot, Hand/Leg muscles) derived from [Z-Anatomy](https://github.com/LluisV/Z-Anatomy) (CC BY-SA 4.0) via open-source jsDelivr CDN.

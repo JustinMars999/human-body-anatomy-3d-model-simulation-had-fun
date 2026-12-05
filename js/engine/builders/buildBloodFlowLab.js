@@ -1,25 +1,27 @@
 import * as THREE from 'three';
 import { makePinLabel } from '../labels.js';
+import { loadNihAlignedOrgan } from '../zAnatomyLoader.js';
+import { NIH_ORGANS } from '../../data/nihCatalog.js';
 
-function makeVessel(points, radius, color, opacity = 0.72) {
+function makeFlowPath(points, radius, color, opacity = 0.22) {
   const curve = new THREE.CatmullRomCurve3(points.map((p) => new THREE.Vector3(...p)));
-  const geo = new THREE.TubeGeometry(curve, 36, radius, 10, false);
+  const geo = new THREE.TubeGeometry(curve, 36, radius, 8, false);
   const mat = new THREE.MeshPhysicalMaterial({
     color,
-    roughness: 0.28,
+    roughness: 0.25,
     metalness: 0.05,
     transparent: true,
     opacity,
-    side: THREE.DoubleSide,
+    depthWrite: false,
   });
   return { mesh: new THREE.Mesh(geo, mat), curve, mat };
 }
 
 /**
- * Full-Body Cardiovascular Circulation Simulator:
- * Shows glowing RED (oxygenated) & BLUE (deoxygenated) blood flowing from the beating
- * 4-chamber heart to the Brain/Head, Lungs, Both Arms/Hands, Abdominal Organs, and Both Legs/Feet!
- * Every major vessel & chamber carries a clickable 3D label explaining its clinical function.
+ * REAL NIH CT-Scanned Full-Body Cardiovascular Circulation Simulator:
+ * Streams the genuine Visible Human 3D Heart (beating live at BPM!), Full Blood Vasculature Tree,
+ * Translucent CT Lungs, and Glass Anatomical Body Shell — with live animated red (O₂) & blue (CO₂)
+ * blood flow tracers synced to systole, diastole, and Cardiac Output!
  */
 export function buildBloodFlowLab(onLabelSelect = null) {
   const root = new THREE.Group();
@@ -30,169 +32,262 @@ export function buildBloodFlowLab(onLabelSelect = null) {
     cutaway: false,
     playing: true,
     phase: 0,
+    loaded: false,
   };
 
-  // === TRANSLUCENT FULL-BODY HUMAN SILHOUETTE REFERENCE ===
-  const silMat = new THREE.MeshPhysicalMaterial({
-    color: 0x94a3b8,
-    roughness: 0.4,
-    transparent: true,
-    opacity: 0.14,
-    depthWrite: false,
-  });
-  const silGroup = new THREE.Group();
-  const head = new THREE.Mesh(new THREE.SphereGeometry(0.2, 20, 16), silMat);
-  head.scale.set(0.9, 1.08, 0.96);
-  head.position.set(0, 1.72, 0);
-  const torso = new THREE.Mesh(new THREE.CapsuleGeometry(0.32, 0.85, 10, 18), silMat);
-  torso.scale.set(1.0, 1.0, 0.56);
-  torso.position.set(0, 0.72, 0);
-  silGroup.add(head, torso);
+  // Master NIH CCF anatomical coordinate container (1.65× scale -> full body spans y: -1.50 to +1.50!)
+  const SCALE = 1.65;
+  const ccfGroup = new THREE.Group();
+  ccfGroup.scale.setScalar(SCALE);
+  ccfGroup.position.set(0.02, 0.02, 0);
+  root.add(ccfGroup);
 
-  [-1, 1].forEach((s) => {
-    const arm = new THREE.Mesh(new THREE.CapsuleGeometry(0.085, 1.02, 8, 14), silMat);
-    arm.position.set(s * 0.52, 0.62, 0);
-    arm.rotation.z = s * 0.16;
-    const leg = new THREE.Mesh(new THREE.CapsuleGeometry(0.115, 1.35, 8, 14), silMat);
-    leg.position.set(s * 0.2, -0.68, 0);
-    silGroup.add(arm, leg);
-  });
-  root.add(silGroup);
+  // Heart beat pivot (centered at real NIH male heart center in meters: [0.018, 0.476, 0.037])
+  const HEART_CENTER = new THREE.Vector3(0.018, 0.476, 0.037);
+  const heartBeatPivot = new THREE.Group();
+  heartBeatPivot.position.copy(HEART_CENTER);
+  ccfGroup.add(heartBeatPivot);
 
-  // === BEATING 4-CHAMBER HEART (CENTER THORAX) ===
-  const heartGroup = new THREE.Group();
-  heartGroup.position.set(0.03, 1.02, 0.06);
-  root.add(heartGroup);
+  const heartMats = [];
+  const lungMats = [];
+  const skinMats = [];
+  const vascMats = [];
 
-  const chamberMats = [];
-  const makeCMat = (col) => {
-    const m = new THREE.MeshPhysicalMaterial({ color: col, roughness: 0.3, transparent: true, opacity: 0.92 });
-    chamberMats.push(m);
-    return m;
+  // Subtle loading beacon while NIH CT models stream from cdn.humanatlas.io
+  const loadRing = new THREE.Mesh(
+    new THREE.TorusGeometry(0.16, 0.012, 10, 32),
+    new THREE.MeshBasicMaterial({ color: 0xe11d48, transparent: true, opacity: 0.7 })
+  );
+  loadRing.position.set(0.03, 0.78, 0.06);
+  root.add(loadRing);
+
+  // Lazy-stream the 4 real NIH CT meshes on first visibility (saves bandwidth & RAM until tab opened!)
+  let streamStarted = false;
+  const ensureRealModelsLoaded = () => {
+    if (streamStarted) return;
+    streamStarted = true;
+
+    const heartMeta = NIH_ORGANS.heart;
+    const vascMeta = NIH_ORGANS.blood_vasculature;
+    const lungMeta = NIH_ORGANS.lung;
+    const skinMeta = NIH_ORGANS.skin_shell;
+
+    // 1. REAL NIH CT-SCANNED HEART (mounted inside heartBeatPivot for realistic systole/diastole pulse!)
+    loadNihAlignedOrgan({
+      url: heartMeta.url,
+      tr: heartMeta.tr,
+      dim: heartMeta.dim,
+      name: 'Heart (NIH Visible Human CT)',
+      materialFn: (_n, origMat) => {
+        const cloneOne = (m) => {
+          const cm = m.clone();
+          cm.roughness = 0.34;
+          cm.metalness = 0.06;
+          cm.transparent = true;
+          cm.opacity = state.cutaway ? 0.38 : 0.96;
+          cm.depthWrite = !state.cutaway;
+          heartMats.push(cm);
+          return cm;
+        };
+        return Array.isArray(origMat) ? origMat.map(cloneOne) : cloneOne(origMat);
+      },
+    })
+      .then((model) => {
+        model.position.sub(HEART_CENTER);
+        heartBeatPivot.add(model);
+        loadRing.visible = false;
+        state.loaded = true;
+      })
+      .catch(() => {});
+
+    // 2. REAL NIH CT-SCANNED FULL BLOOD VASCULATURE (Aorta, Venae Cavae, Carotids, Renal, Iliacs!)
+    loadNihAlignedOrgan({
+      url: vascMeta.url,
+      tr: vascMeta.tr,
+      dim: vascMeta.dim,
+      name: 'Systemic Blood Vasculature (NIH CT)',
+      materialFn: (meshName, origMat) => {
+        const isVein = /vein|vena|jugular|cava|saphenous/i.test(meshName || '');
+        const cloneOne = (m) => {
+          const cm = m.clone();
+          if (isVein) {
+            cm.color = new THREE.Color(0x2563eb);
+          } else if (cm.color) {
+            // Enhance clinical arterial crimson clarity while keeping natural CT contrast
+            cm.color.lerp(new THREE.Color(0xdc2626), 0.35);
+          }
+          cm.roughness = 0.3;
+          cm.metalness = 0.08;
+          vascMats.push(cm);
+          return cm;
+        };
+        return Array.isArray(origMat) ? origMat.map(cloneOne) : cloneOne(origMat);
+      },
+    })
+      .then((model) => {
+        ccfGroup.add(model);
+      })
+      .catch(() => {});
+
+    // 3. REAL NIH CT-SCANNED LUNGS (Translucent Glass Pulmonary Oxygenation Bed!)
+    loadNihAlignedOrgan({
+      url: lungMeta.url,
+      tr: lungMeta.tr,
+      dim: lungMeta.dim,
+      name: 'Lungs — Pulmonary Circuit (NIH CT)',
+      materialFn: (_n, origMat) => {
+        const cloneOne = (m) => {
+          const cm = m.clone();
+          cm.color = new THREE.Color(0xf472b6);
+          cm.roughness = 0.45;
+          cm.transparent = true;
+          cm.opacity = 0.16;
+          cm.depthWrite = false;
+          lungMats.push(cm);
+          return cm;
+        };
+        return Array.isArray(origMat) ? origMat.map(cloneOne) : cloneOne(origMat);
+      },
+    })
+      .then((model) => {
+        ccfGroup.add(model);
+      })
+      .catch(() => {});
+
+    // 4. REAL NIH CT-SCANNED MALE BODY CONTOUR (Subtle Clinical Glass Silhouette!)
+    loadNihAlignedOrgan({
+      url: skinMeta.url,
+      tr: skinMeta.tr,
+      dim: skinMeta.dim,
+      name: 'Anatomical Body Contour (NIH CT)',
+      materialFn: () => {
+        const cm = new THREE.MeshPhysicalMaterial({
+          color: 0x94a3b8,
+          roughness: 0.42,
+          metalness: 0.02,
+          transparent: true,
+          opacity: 0.09,
+          depthWrite: false,
+          side: THREE.FrontSide,
+        });
+        skinMats.push(cm);
+        return cm;
+      },
+    })
+      .then((model) => {
+        ccfGroup.add(model);
+      })
+      .catch(() => {});
   };
-  const ra = new THREE.Mesh(new THREE.SphereGeometry(0.085, 18, 16), makeCMat(0x2563eb));
-  ra.position.set(-0.085, 0.07, 0.02);
-  const rv = new THREE.Mesh(new THREE.ConeGeometry(0.095, 0.2, 18), makeCMat(0x1d4ed8));
-  rv.rotation.set(Math.PI, 0, -0.2);
-  rv.position.set(-0.045, -0.06, 0.03);
-  const la = new THREE.Mesh(new THREE.SphereGeometry(0.082, 18, 16), makeCMat(0xdc2626));
-  la.position.set(0.075, 0.08, -0.02);
-  const lv = new THREE.Mesh(new THREE.ConeGeometry(0.105, 0.23, 18), makeCMat(0xb91c1c));
-  lv.rotation.set(Math.PI, 0, -0.3);
-  lv.position.set(0.065, -0.065, 0.0);
-  heartGroup.add(ra, rv, la, lv);
 
-  // Translucent Lungs on either side of Heart (Pulmonary oxygenation beds)
-  const lungMat = new THREE.MeshPhysicalMaterial({ color: 0xf472b6, roughness: 0.5, transparent: true, opacity: 0.22, depthWrite: false });
-  [-0.24, 0.24].forEach((x) => {
-    const l = new THREE.Mesh(new THREE.SphereGeometry(0.18, 18, 14), lungMat);
-    l.scale.set(0.82, 1.35, 0.72);
-    l.position.set(x, 1.08, -0.03);
-    root.add(l);
-  });
-
-  // === FULL-BODY ARTERIES (RED) & VEINS (BLUE) ===
+  // === LIVE ANIMATED BLOOD FLOW TRACERS ALIGNED TO REAL NIH ANATOMICAL COORDINATES (meters) ===
   const particles = [];
-  const rbcGeo = new THREE.SphereGeometry(0.024, 8, 8);
-  const redDot = new THREE.MeshBasicMaterial({ color: 0xff3b4e });
+  const rbcGeo = new THREE.SphereGeometry(0.011, 8, 8);
+  const redDot = new THREE.MeshBasicMaterial({ color: 0xff2e4c });
   const blueDot = new THREE.MeshBasicMaterial({ color: 0x38bdf8 });
 
-  const addCircuit = (pts, radius, isRed, count, speed = 0.28) => {
-    const v = makeVessel(pts, radius, isRed ? 0xe11d48 : 0x2563eb, 0.52);
-    root.add(v.mesh);
+  const addFlowCircuit = (pts, radius, isRed, count, speed = 0.28, tubeOpacity = 0.22) => {
+    const v = makeFlowPath(pts, radius, isRed ? 0xe11d48 : 0x2563eb, tubeOpacity);
+    ccfGroup.add(v.mesh);
     for (let i = 0; i < count; i++) {
       const m = new THREE.Mesh(rbcGeo, isRed ? redDot : blueDot);
-      root.add(m);
+      ccfGroup.add(m);
       particles.push({ mesh: m, curve: v.curve, t: i / count, speed });
     }
     return v;
   };
 
-  // 1. Pulmonary Circuit (Heart <-> Left & Right Lungs)
-  addCircuit([[-0.01, 1.07, 0.08], [-0.05, 1.18, 0.06], [-0.24, 1.12, 0.0]], 0.024, false, 10, 0.45);
-  addCircuit([[-0.01, 1.07, 0.08], [0.06, 1.18, 0.06], [0.24, 1.12, 0.0]], 0.024, false, 10, 0.45);
-  addCircuit([[-0.24, 1.04, -0.04], [-0.08, 1.06, -0.02], [0.08, 1.08, 0.02]], 0.022, true, 10, 0.45);
-  addCircuit([[0.24, 1.04, -0.04], [0.16, 1.07, 0.0], [0.09, 1.08, 0.02]], 0.022, true, 10, 0.45);
+  // 1. Pulmonary Circuit (RV -> Left/Right Lungs -> LA) in exact NIH meter coordinates
+  addFlowCircuit([[0.01, 0.49, 0.05], [-0.04, 0.53, 0.02], [-0.085, 0.50, -0.01]], 0.005, false, 8, 0.46, 0.16);
+  addFlowCircuit([[0.01, 0.49, 0.05], [0.055, 0.53, 0.02], [0.095, 0.50, -0.01]], 0.005, false, 8, 0.46, 0.16);
+  addFlowCircuit([[-0.085, 0.47, -0.02], [-0.03, 0.48, 0.01], [0.02, 0.49, 0.03]], 0.0045, true, 8, 0.46, 0.16);
+  addFlowCircuit([[0.095, 0.47, -0.02], [0.055, 0.48, 0.01], [0.025, 0.49, 0.03]], 0.0045, true, 8, 0.46, 0.16);
 
-  // 2. Head & Brain (Carotid Arteries UP -> Jugular Veins DOWN)
+  // 2. Carotid Arteries UP & Internal Jugular Veins DOWN (Neck & Brain)
   [-1, 1].forEach((s) => {
-    addCircuit([[0.03, 1.2, 0.03], [s * 0.055, 1.42, 0.02], [s * 0.065, 1.72, 0.01]], 0.016, true, 12, 0.36);
-    addCircuit([[s * 0.09, 1.72, 0.0], [s * 0.085, 1.42, 0.01], [-0.04, 1.16, 0.04]], 0.016, false, 12, 0.32);
+    addFlowCircuit([[0.0, 0.54, 0.01], [s * 0.026, 0.65, 0.0], [s * 0.035, 0.78, -0.01]], 0.004, true, 10, 0.38, 0.14);
+    addFlowCircuit([[s * 0.046, 0.78, -0.015], [s * 0.04, 0.65, -0.005], [-0.018, 0.53, 0.02]], 0.004, false, 10, 0.34, 0.14);
   });
 
-  // 3. Both Arms & Hands (Subclavian -> Brachial -> Radial/Ulnar Arteries & Veins!)
+  // 3. Upper Limb Circulation (Subclavian -> Axillary -> Brachial -> Radial/Ulnar inside real NIH arms!)
   [-1, 1].forEach((s) => {
-    addCircuit(
+    addFlowCircuit(
       [
-        [0.03, 1.2, 0.02],
-        [s * 0.25, 1.24, 0.02],
-        [s * 0.44, 1.08, 0.02],
-        [s * 0.52, 0.62, 0.03],
-        [s * 0.62, 0.14, 0.04],
+        [0.0, 0.55, 0.0],
+        [s * 0.12, 0.57, -0.02],
+        [s * 0.21, 0.52, -0.02],
+        [s * 0.27, 0.32, -0.01],
+        [s * 0.36, 0.14, 0.01],
+        [s * 0.45, 0.02, 0.02],
       ],
-      0.017,
+      0.005,
+      true,
+      14,
+      0.28,
+      0.26
+    );
+    addFlowCircuit(
+      [
+        [s * 0.46, 0.01, 0.0],
+        [s * 0.37, 0.14, -0.01],
+        [s * 0.29, 0.32, -0.02],
+        [s * 0.22, 0.51, -0.03],
+        [s * 0.12, 0.55, -0.02],
+        [-0.018, 0.52, 0.02],
+      ],
+      0.005,
+      false,
+      14,
+      0.24,
+      0.24
+    );
+  });
+
+  // 4. Descending Thoracic & Abdominal Aorta + Inferior Vena Cava
+  addFlowCircuit([[0.01, 0.52, 0.02], [0.025, 0.56, -0.01], [0.015, 0.36, -0.04], [0.005, 0.12, -0.03], [0.0, 0.01, -0.02]], 0.007, true, 16, 0.34, 0.14);
+  addFlowCircuit([[-0.018, 0.01, -0.02], [-0.025, 0.16, -0.02], [-0.025, 0.36, -0.01], [-0.02, 0.48, 0.02]], 0.007, false, 16, 0.30, 0.14);
+
+  // 5. Lower Limb Circulation (External Iliac -> Femoral -> Popliteal -> Tibial/Dorsalis Pedis inside real NIH legs!)
+  [-1, 1].forEach((s) => {
+    addFlowCircuit(
+      [
+        [0.0, 0.01, -0.02],
+        [s * 0.075, -0.08, -0.01],
+        [s * 0.095, -0.34, -0.01],
+        [s * 0.095, -0.54, -0.04],
+        [s * 0.10, -0.82, -0.01],
+      ],
+      0.006,
       true,
       18,
-      0.28
+      0.22,
+      0.26
     );
-    addCircuit(
+    addFlowCircuit(
       [
-        [s * 0.65, 0.14, 0.0],
-        [s * 0.56, 0.62, -0.01],
-        [s * 0.47, 1.08, -0.01],
-        [s * 0.26, 1.2, 0.01],
-        [-0.04, 1.14, 0.04],
+        [s * 0.115, -0.82, -0.02],
+        [s * 0.115, -0.54, -0.05],
+        [s * 0.115, -0.34, -0.02],
+        [s * 0.09, -0.08, -0.02],
+        [-0.018, 0.01, -0.02],
       ],
-      0.017,
+      0.006,
       false,
       18,
-      0.25
+      0.19,
+      0.24
     );
   });
 
-  // 4. Descending Aorta & Inferior Vena Cava (Trunk + Renal/Abdominal)
-  addCircuit([[0.03, 1.14, 0.05], [0.04, 1.24, 0.02], [0.06, 0.96, -0.03], [0.03, 0.48, -0.02], [0.02, 0.18, -0.01]], 0.032, true, 24, 0.32);
-  addCircuit([[-0.03, 0.18, -0.01], [-0.04, 0.52, -0.01], [-0.05, 0.96, 0.02], [-0.04, 1.08, 0.05]], 0.032, false, 24, 0.28);
-
-  // 5. Both Legs & Feet (Iliac -> Femoral -> Popliteal -> Tibial Arteries & Veins!)
-  [-1, 1].forEach((s) => {
-    addCircuit(
-      [
-        [0.02, 0.18, -0.01],
-        [s * 0.15, 0.04, 0.03],
-        [s * 0.18, -0.45, 0.03],
-        [s * 0.19, -0.82, -0.01],
-        [s * 0.19, -1.35, 0.03],
-      ],
-      0.02,
-      true,
-      24,
-      0.22
-    );
-    addCircuit(
-      [
-        [s * 0.23, -1.35, 0.0],
-        [s * 0.23, -0.82, -0.03],
-        [s * 0.23, -0.45, 0.01],
-        [s * 0.18, 0.04, 0.01],
-        [-0.03, 0.18, -0.01],
-      ],
-      0.02,
-      false,
-      24,
-      0.20
-    );
-  });
-
-  // === CLICKABLE 3D LABELS ACROSS THE ENTIRE BODY ===
+  // === CLICKABLE 3D CLINICAL LABELS ===
   const vesselLabels = [
-    { name: 'Carotid & Jugular (Brain)', pos: [0.1, 1.62, 0.05], color: '#dc2626', fn: 'Internal Carotid Arteries deliver 15–20% of cardiac output to the brain; Internal Jugular Veins drain venous blood back to the SVC.' },
-    { name: 'Pulmonary Circuit (Lungs)', pos: [-0.32, 1.15, 0.06], color: '#ec4899', fn: 'Pulmonary Arteries carry deoxygenated (blue) blood from RV to lungs for O₂ pickup; Pulmonary Veins return bright red oxygenated blood to LA.' },
-    { name: '4-Chamber Heart & Aorta', pos: [0.06, 1.02, 0.18], color: '#ef4444', fn: 'Dual muscular pump (~5 L/min at rest). Left ventricle ejects oxygenated blood into the Aortic Arch at ~120/80 mmHg.' },
-    { name: 'Brachial & Radial (Arm/Hand)', pos: [0.6, 0.58, 0.08], color: '#dc2626', fn: 'Subclavian → Axillary → Brachial Artery (blood pressure cuff site!) → Radial Artery (wrist pulse check!) supplying upper limb & hand.' },
-    { name: 'Abdominal Aorta & IVC', pos: [0.0, 0.56, 0.08], color: '#2563eb', fn: 'Supplies liver, GI tract (Celiac, SMA, IMA), and kidneys (Renal arteries); IVC returns venous blood from lower body to Right Atrium.' },
-    { name: 'Femoral & Tibial (Leg/Foot)', pos: [0.26, -0.58, 0.08], color: '#dc2626', fn: 'External Iliac → Femoral Artery (groin pulse & catheterization site) → Popliteal → Anterior/Posterior Tibial & Dorsalis Pedis (foot pulse!).' },
-    { name: 'Deep Leg Veins (Muscle Pump)', pos: [-0.28, -0.92, 0.06], color: '#2563eb', fn: 'One-way venous valves + calf muscle contraction pump blood upward against gravity. Clots here cause Deep Vein Thrombosis (DVT).' },
+    { name: 'Carotid & Jugular (Brain)', pos: [0.12, 1.32, 0.06], color: '#dc2626', fn: 'Internal Carotid Arteries deliver 15–20% of cardiac output to the brain; Internal Jugular Veins drain venous blood back to the SVC.' },
+    { name: 'Pulmonary Circuit (CT Lungs)', pos: [-0.36, 0.92, 0.06], color: '#ec4899', fn: 'Pulmonary Arteries carry deoxygenated (blue) blood from RV to lungs for O₂ pickup; Pulmonary Veins return bright red oxygenated blood to LA.' },
+    { name: '4-Chamber Heart & Aortic Arch (NIH CT)', pos: [0.12, 0.80, 0.22], color: '#ef4444', fn: 'Real Visible Human CT heart (~5 L/min at rest). Left ventricle ejects oxygenated blood into the Aortic Arch at ~120/80 mmHg.' },
+    { name: 'Brachial & Radial (Arm/Hand)', pos: [0.64, 0.44, 0.06], color: '#dc2626', fn: 'Subclavian → Axillary → Brachial Artery (blood pressure cuff site!) → Radial Artery (wrist pulse check!) supplying upper limb & hand.' },
+    { name: 'Abdominal Aorta & IVC (NIH CT)', pos: [-0.12, 0.36, 0.12], color: '#2563eb', fn: 'Supplies liver, GI tract (Celiac T12, SMA L1, IMA L3), and kidneys (Renal arteries); IVC returns venous blood from lower body to Right Atrium.' },
+    { name: 'Femoral & Tibial (Leg/Foot)', pos: [0.30, -0.56, 0.08], color: '#dc2626', fn: 'External Iliac → Femoral Artery (groin pulse & catheterization site) → Popliteal → Anterior/Posterior Tibial & Dorsalis Pedis (foot pulse!).' },
+    { name: 'Deep Leg Veins (Muscle Pump)', pos: [-0.30, -0.92, 0.06], color: '#2563eb', fn: 'One-way venous valves + calf muscle contraction pump blood upward against gravity. Clots here cause Deep Vein Thrombosis (DVT).' },
   ];
 
   vesselLabels.forEach((vl) => {
@@ -209,27 +304,41 @@ export function buildBloodFlowLab(onLabelSelect = null) {
     if (typeof params.playing === 'boolean') state.playing = params.playing;
     if (typeof params.cutaway === 'boolean') {
       state.cutaway = params.cutaway;
-      chamberMats.forEach((m) => {
-        m.opacity = state.cutaway ? 0.35 : 0.92;
+      heartMats.forEach((m) => {
+        m.transparent = true;
+        m.opacity = state.cutaway ? 0.36 : 0.96;
         m.depthWrite = !state.cutaway;
+        m.needsUpdate = true;
+      });
+      skinMats.forEach((m) => {
+        m.opacity = state.cutaway ? 0.04 : 0.09;
+        m.needsUpdate = true;
       });
     }
   };
 
-  const update = (_time, dt) => {
+  const update = (time, dt) => {
+    // Stream real NIH CT models automatically when Blood tab becomes visible!
+    if (root.visible && !streamStarted) {
+      ensureRealModelsLoaded();
+    }
+    if (loadRing.visible) {
+      loadRing.rotation.z = time * 2.5;
+    }
     if (!state.playing) return;
+
     const freq = state.bpm / 60;
     state.phase = (state.phase + dt * freq) % 1.0;
 
+    // Realistic physiological cardiac cycle: Atrial kick (0.12) + Ventricular Systole contraction (0.32)!
     const aBeat = Math.exp(-Math.pow((state.phase - 0.12) / 0.06, 2));
     const vBeat = Math.exp(-Math.pow((state.phase - 0.32) / 0.09, 2));
+    const sX = 1.0 - vBeat * 0.09 + aBeat * 0.03;
+    const sY = 1.0 - vBeat * 0.06 - aBeat * 0.03;
+    const sZ = 1.0 - vBeat * 0.09 + aBeat * 0.02;
+    heartBeatPivot.scale.set(sX, sY, sZ);
 
-    ra.scale.setScalar(1 - aBeat * 0.14);
-    la.scale.setScalar(1 - aBeat * 0.14);
-    rv.scale.setScalar(1 - vBeat * 0.16);
-    lv.scale.setScalar(1 - vBeat * 0.16);
-
-    const surge = 0.65 + vBeat * 1.25;
+    const surge = 0.65 + vBeat * 1.3;
     const sf = (state.bpm / 72) * surge;
     for (let i = 0; i < particles.length; i++) {
       const p = particles[i];
@@ -249,7 +358,7 @@ export function buildBloodFlowLab(onLabelSelect = null) {
     update,
     setParams,
     getTelemetry,
-    defaultCamera: { pos: [0.15, 0.22, 4.35], target: [0, 0.18, 0] },
-    heartCamera: { pos: [0.12, 1.05, 1.05], target: [0.02, 1.02, 0.04] },
+    defaultCamera: { pos: [0.18, 0.22, 4.15], target: [0.02, 0.12, 0] },
+    heartCamera: { pos: [0.12, 0.88, 0.95], target: [0.05, 0.80, 0.05] },
   };
 }

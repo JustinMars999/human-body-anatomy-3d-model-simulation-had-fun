@@ -1,6 +1,8 @@
 import * as THREE from 'three';
 import { getMedicalTextures } from '../textures.js';
 import { makePinLabel } from '../labels.js';
+import { loadNihAlignedOrgan, loadZAnatomyBody, buildZAnatomySubset } from '../zAnatomyLoader.js';
+import { NIH_ORGANS } from '../../data/nihCatalog.js';
 
 /**
  * Regional & Microscopic Anatomy Lab with Clickable 3D Labels + Functions:
@@ -233,22 +235,29 @@ export function buildSkinHandLab(onLabelSelect = null) {
   addPin(skinGroup, 'Cutaneous Artery & Vein', [0.55, -0.25, 0.68], '#e11d48', 'Dermal vascular plexus delivering oxygen/nutrients and dilating/constricting for thermoregulation.');
 
   // =========================================================================
-  // SUB-MODE 2: PALMAR SURGICAL HAND & CARPAL TUNNEL (FULLY LABELED!)
+  // SUB-MODE 2: REAL Z-ANATOMY PALMAR SURGICAL HAND & CARPAL TUNNEL RELEASE!
+  // Streams real Z-Anatomy Hand Bones + Forearm/Thenar Muscles + Interactive Carpal Ligament Release!
   // =========================================================================
   const handGroup = new THREE.Group();
   handGroup.visible = false;
   root.add(handGroup);
 
+  const handRealHolder = new THREE.Group();
+  handGroup.add(handRealHolder);
+
+  const handFallbackGroup = new THREE.Group();
+  handGroup.add(handFallbackGroup);
+
   const radius = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.11, 0.95, 16), boneMat);
   radius.position.set(0.18, -1.15, -0.06);
   const ulna = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.095, 0.95, 16), boneMat);
   ulna.position.set(-0.18, -1.15, -0.06);
-  handGroup.add(radius, ulna);
+  handFallbackGroup.add(radius, ulna);
 
   for (let i = -1.5; i <= 1.5; i += 1) {
     const c = new THREE.Mesh(new THREE.SphereGeometry(0.11, 12, 10), boneMat);
     c.position.set(i * 0.16, -0.56, -0.08);
-    handGroup.add(c);
+    handFallbackGroup.add(c);
   }
 
   const fingerX = [-0.42, -0.15, 0.14, 0.42];
@@ -270,7 +279,7 @@ export function buildSkinHandLab(onLabelSelect = null) {
     const lumb = new THREE.Mesh(new THREE.CapsuleGeometry(0.042, 0.34, 6, 10), muscleMat);
     lumb.position.set(fx * 0.72 + 0.06, 0.04, 0.04);
     lumb.rotation.z = -fx * 0.18;
-    handGroup.add(meta, phal, tendon, lumb);
+    handFallbackGroup.add(meta, phal, tendon, lumb);
   });
 
   const thumb = new THREE.Mesh(new THREE.CapsuleGeometry(0.064, 0.56, 8, 12), boneMat);
@@ -282,7 +291,47 @@ export function buildSkinHandLab(onLabelSelect = null) {
   thenar.rotation.z = -0.48;
   const fcu = new THREE.Mesh(new THREE.CapsuleGeometry(0.095, 0.78, 8, 14), muscleMat);
   fcu.position.set(-0.28, -1.08, 0.06);
-  handGroup.add(thumb, thenar, fcu);
+  handFallbackGroup.add(thumb, thenar, fcu);
+
+  let handRealLoaded = false;
+  const ensureRealHandLoaded = () => {
+    if (handRealLoaded) return;
+    handRealLoaded = true;
+    loadZAnatomyBody()
+      .then((scene) => {
+        const handRx =
+          /^(Capitate|Hamate|Lunate|Pisiform|Scaphoid|Trapezium|Trapezoid|Triquetrum)|metacarpal bone|phalanx of .* finger of hand|^(Radius|Ulna)|pollicis|digiti minimi of hand|flexor carpi|flexor digitorum|lumbrical|interosse.*hand/i;
+        const subset = buildZAnatomySubset(scene, (_raw, clean) => handRx.test(clean), {
+          targetHeight: 2.35,
+          targetCenter: [0.02, -0.18, -0.05],
+          rotateX: Math.PI, // orient fingers pointing UPWARD cleanly in studio!
+          rotateY: Math.PI * 0.12,
+          sideFilter: 'left',
+          materialFn: (clean) => {
+            const isMuscle = /pollicis|digiti|flexor|lumbrical|interosse/i.test(clean);
+            if (isMuscle) {
+              return new THREE.MeshPhysicalMaterial({
+                color: 0xb8383c,
+                map: textures.muscle,
+                roughness: 0.42,
+                transparent: true,
+                opacity: 0.88,
+              });
+            }
+            return new THREE.MeshStandardMaterial({
+              color: 0xeee4cc,
+              map: textures.bone,
+              roughness: 0.46,
+            });
+          },
+        });
+        if (subset.userData.meshCount > 0) {
+          handRealHolder.add(subset);
+          handFallbackGroup.visible = false;
+        }
+      })
+      .catch(() => {});
+  };
 
   handGroup.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([new THREE.Vector3(0.02, -1.5, 0.085), new THREE.Vector3(0.02, -0.56, 0.095), new THREE.Vector3(0.08, -0.1, 0.09)]), 18, 0.032, 10, false), nerveMat));
   [0.52, 0.38, 0.14, -0.1].forEach((tx) => {
@@ -305,11 +354,55 @@ export function buildSkinHandLab(onLabelSelect = null) {
   addPin(handGroup, 'Flexor Carpi Ulnaris', [-0.46, -1.02, 0.16], '#b91c1c', 'Medial forearm muscle flexing & adducting the wrist (Ulnar nerve); inserts onto Pisiform bone.');
 
   // =========================================================================
-  // SUB-MODE 3: SURGICAL LEG, KNEE & ARTICULATED FOOT ANATOMY (Upgraded!)
+  // SUB-MODE 3: REAL Z-ANATOMY SURGICAL LEG, KNEE & FOOT ANATOMY!
   // =========================================================================
   const legGroup = new THREE.Group();
   legGroup.visible = false;
   root.add(legGroup);
+
+  const legRealHolder = new THREE.Group();
+  legGroup.add(legRealHolder);
+
+  const legFallbackGroup = new THREE.Group();
+  legGroup.add(legFallbackGroup);
+
+  let legRealLoaded = false;
+  const ensureRealLegLoaded = () => {
+    if (legRealLoaded) return;
+    legRealLoaded = true;
+    loadZAnatomyBody()
+      .then((scene) => {
+        const legRx =
+          /^(Femur|Patella|Tibia|Fibula|Talus|Calcaneus|Navicular|Cuboid|Intermediate cuneiform|Lateral cuneiform|Medial cuneiform)|metatarsal bone|phalanx of .* finger of foot|gastrocnemius|biceps femoris|rectus femoris|vastus|tibialis|soleus|extensor digitorum longus|extensor hallucis/i;
+        const subset = buildZAnatomySubset(scene, (_raw, clean) => legRx.test(clean), {
+          targetHeight: 2.85,
+          targetCenter: [0.02, -0.08, 0.0],
+          sideFilter: 'left',
+          materialFn: (clean) => {
+            const isMuscle = /gastrocnemius|femoris|vastus|tibialis|soleus|extensor|flexor/i.test(clean);
+            if (isMuscle) {
+              return new THREE.MeshPhysicalMaterial({
+                color: 0xbd3a3d,
+                map: textures.muscle,
+                roughness: 0.42,
+                transparent: true,
+                opacity: 0.72,
+              });
+            }
+            return new THREE.MeshStandardMaterial({
+              color: 0xeee4cc,
+              map: textures.bone,
+              roughness: 0.46,
+            });
+          },
+        });
+        if (subset.userData.meshCount > 0) {
+          legRealHolder.add(subset);
+          legFallbackGroup.visible = false;
+        }
+      })
+      .catch(() => {});
+  };
 
   const makeFlaredBone = (len, rMid, rEnd) => {
     const pts = [];
@@ -340,7 +433,7 @@ export function buildSkinHandLab(onLabelSelect = null) {
   const latMall = new THREE.Mesh(new THREE.SphereGeometry(0.06, 12, 10), boneMat);
   latMall.position.set(0.165, -1.29, -0.02);
 
-  legGroup.add(fem, pat, tib, medMall, fib, latMall);
+  legFallbackGroup.add(fem, pat, tib, medMall, fib, latMall);
 
   // Articulated Foot Skeleton: Talus, Calcaneus (Heel), Tarsal Arch, 5 Metatarsals & 5 Toes!
   const talus = new THREE.Mesh(new THREE.SphereGeometry(0.11, 16, 12), boneMat);
@@ -353,7 +446,7 @@ export function buildSkinHandLab(onLabelSelect = null) {
 
   const midfoot = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.1, 0.18), boneMat);
   midfoot.position.set(0.02, -1.4, 0.15);
-  legGroup.add(talus, calcaneus, midfoot);
+  legFallbackGroup.add(talus, calcaneus, midfoot);
 
   // 5 Metatarsals + 5 Toes (Big Toe / Hallux medial on -X -> Little Toe lateral on +X)
   const toeSpecs = [
@@ -387,7 +480,7 @@ export function buildSkinHandLab(onLabelSelect = null) {
       ),
       tendonMat
     );
-    legGroup.add(meta, toe, extT);
+    legFallbackGroup.add(meta, toe, extT);
   });
 
   // Extensor Retinaculum strap across ankle front
@@ -395,7 +488,7 @@ export function buildSkinHandLab(onLabelSelect = null) {
   extRet.rotation.x = Math.PI / 2;
   extRet.rotation.z = Math.PI;
   extRet.position.set(0.02, -1.24, 0.03);
-  legGroup.add(extRet);
+  legFallbackGroup.add(extRet);
 
   // Muscles: Quadriceps (front thigh), Tibialis Anterior (front shin!), Gastrocnemius & Achilles Tendon (back!)
   const qM = new THREE.Mesh(new THREE.CapsuleGeometry(0.135, 0.72, 8, 16), muscleMat);
@@ -406,7 +499,7 @@ export function buildSkinHandLab(onLabelSelect = null) {
   calfM.position.set(0.02, -0.45, -0.155);
   const achT = new THREE.Mesh(new THREE.CylinderGeometry(0.038, 0.03, 0.62, 10), tendonMat);
   achT.position.set(0.015, -1.06, -0.145);
-  legGroup.add(qM, tibAntM, calfM, achT);
+  legFallbackGroup.add(qM, tibAntM, calfM, achT);
 
   // ACL & MCL Knee Ligaments
   const acl = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.026, 0.24, 8), tendonMat);
@@ -414,7 +507,7 @@ export function buildSkinHandLab(onLabelSelect = null) {
   acl.rotation.z = 0.45;
   const mcl = new THREE.Mesh(new THREE.BoxGeometry(0.035, 0.34, 0.08), tendonMat);
   mcl.position.set(-0.14, 0.02, 0.02);
-  legGroup.add(acl, mcl);
+  legFallbackGroup.add(acl, mcl);
 
   // Anatomically Accurate Arteries (NEVER clipping through bone!):
   // Femoral -> Popliteal (behind knee) -> Anterior Tibial (between tibia & fibula) -> Dorsalis Pedis (top of foot!)
@@ -449,81 +542,183 @@ export function buildSkinHandLab(onLabelSelect = null) {
   addPin(legGroup, 'Dorsalis Pedis Artery & 5 Toes', [0.22, -1.4, 0.36], '#e11d48', 'Dorsalis Pedis pulse is palpated on top of the foot lateral to the big toe tendon — essential vascular check after leg/knee trauma!');
 
   // =========================================================================
-  // SUB-MODE 4: FEMALE REPRODUCTIVE SYSTEM 3D (Matching Reference Image 9!)
+  // SUB-MODE 4: REAL NIH CT-SCANNED FEMALE REPRODUCTIVE & PELVIC ANATOMY!
+  // Streams genuine Visible Human Female CT meshes: Uterus & Cervix, Left/Right Fallopian Tubes
+  // (Ampulla, Infundibulum, Fimbriae), Left/Right Ovaries, Anterior Urinary Bladder,
+  // Pelvic Ureters ("Water under the bridge"!), and Translucent Female Bony Pelvis Frame!
   // =========================================================================
   const femaleReproGroup = new THREE.Group();
   femaleReproGroup.visible = false;
   root.add(femaleReproGroup);
 
-  const uterusMat = new THREE.MeshStandardMaterial({ color: 0xe07a72, roughness: 0.42, side: THREE.DoubleSide });
-  const endoMat = new THREE.MeshStandardMaterial({ color: 0xb91c1c, roughness: 0.48, side: THREE.DoubleSide });
-  const ovaryMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.38 });
-  const tubeMat = new THREE.MeshStandardMaterial({ color: 0xe88b82, roughness: 0.4 });
+  const femCcfHolder = new THREE.Group();
+  const FEM_SCALE = 11.8;
+  const FEM_ORIGIN = new THREE.Vector3(-0.014, 0.032, -0.056);
+  femCcfHolder.scale.setScalar(FEM_SCALE);
+  femaleReproGroup.add(femCcfHolder);
 
-  // Pear-shaped Uterus (Myometrium outer wall + Anterior Cutaway revealing Endometrium cavity!)
-  const uterusOuter = new THREE.Mesh(
-    new THREE.SphereGeometry(0.46, 28, 22, 0, Math.PI * 1.45),
-    uterusMat
+  const femLoadRing = new THREE.Mesh(
+    new THREE.TorusGeometry(0.24, 0.015, 10, 32),
+    new THREE.MeshBasicMaterial({ color: 0xe11d48, transparent: true, opacity: 0.72 })
   );
-  uterusOuter.scale.set(1.05, 1.28, 0.78);
-  uterusOuter.rotation.y = Math.PI * 0.78;
-  uterusOuter.position.set(0, 0.45, 0);
+  femaleReproGroup.add(femLoadRing);
 
-  // Inner Endometrium lining (rich vascular cavity visible through cutaway!)
-  const endoCavity = new THREE.Mesh(new THREE.ConeGeometry(0.28, 0.72, 18), endoMat);
-  endoCavity.rotation.x = Math.PI;
-  endoCavity.scale.set(1.0, 1.0, 0.45);
-  endoCavity.position.set(0, 0.42, 0.05);
+  let femaleStreamStarted = false;
+  const ensureFemaleReproLoaded = () => {
+    if (femaleStreamStarted) return;
+    femaleStreamStarted = true;
 
-  // Cervix (lower narrow neck opening into Vaginal canal)
-  const cervix = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.16, 0.28, 20), uterusMat);
-  cervix.position.set(0, -0.18, 0);
+    const addNihFemPart = (cfg) => {
+      loadNihAlignedOrgan(cfg)
+        .then((model) => {
+          model.position.sub(FEM_ORIGIN);
+          if (cfg.hideRegex) {
+            model.traverse((ch) => {
+              if (ch.isMesh && cfg.hideRegex.test(ch.name || '')) ch.visible = false;
+            });
+          }
+          femCcfHolder.add(model);
+          femLoadRing.visible = false;
+        })
+        .catch(() => {});
+    };
 
-  // Vagina (muscular canal below cervix)
-  const vagina = new THREE.Mesh(new THREE.CylinderGeometry(0.19, 0.21, 0.72, 22, 1, false, 0, Math.PI * 1.5), uterusMat);
-  vagina.rotation.y = Math.PI * 0.75;
-  vagina.position.set(0, -0.68, 0);
+    // 1. REAL CT Uterus & Cervix (rich vascular rose-terracotta)
+    addNihFemPart({
+      url: NIH_ORGANS.uterus.urlFemale,
+      tr: NIH_ORGANS.uterus.trFemale,
+      dim: NIH_ORGANS.uterus.dimFemale,
+      name: 'Uterus & Cervix (NIH Visible Human CT)',
+      materialFn: (meshName) => {
+        const isCervix = /cervix|cervicovaginal/i.test(meshName || '');
+        return new THREE.MeshPhysicalMaterial({
+          color: isCervix ? 0xd97380 : 0xdc686e,
+          roughness: 0.36,
+          metalness: 0.04,
+          clearcoat: 0.18,
+          clearcoatRoughness: 0.4,
+        });
+      },
+    });
 
-  femaleReproGroup.add(uterusOuter, endoCavity, cervix, vagina);
+    // 2. REAL CT Left & Right Fallopian Tubes (Ampulla, Infundibulum, Fimbriae)
+    [
+      { meta: NIH_ORGANS.ovary_left, label: 'Left Fallopian Tube (NIH CT)' },
+      { meta: NIH_ORGANS.ovary_right, label: 'Right Fallopian Tube (NIH CT)' },
+    ].forEach(({ meta, label }) => {
+      addNihFemPart({
+        url: meta.urlFemale,
+        tr: meta.trFemale,
+        dim: meta.dimFemale,
+        name: label,
+        materialFn: () =>
+          new THREE.MeshPhysicalMaterial({
+            color: 0xea8690,
+            roughness: 0.38,
+            metalness: 0.04,
+            clearcoat: 0.14,
+          }),
+      });
+    });
 
-  // Left & Right Fallopian Tubes + Fimbriae + Ovaries + Ovarian Ligaments!
-  [-1, 1].forEach((side) => {
-    const fCurve = new THREE.CatmullRomCurve3([
-      new THREE.Vector3(side * 0.36, 0.72, 0),
-      new THREE.Vector3(side * 0.82, 0.88, 0.02),
-      new THREE.Vector3(side * 1.24, 0.74, 0.02),
-      new THREE.Vector3(side * 1.38, 0.42, 0.02),
-    ]);
-    const tube = new THREE.Mesh(new THREE.TubeGeometry(fCurve, 28, 0.068, 12, false), tubeMat);
+    // 3. REAL CT Left & Right Ovaries (distinct warm golden-ochre gonads!)
+    addNihFemPart({
+      url: 'https://cdn.humanatlas.io/digital-objects/ref-organ/ovary-female-left/v1.3/assets/3d-vh-f-ovary-l.glb',
+      tr: [38.22, 48.98, -50.74],
+      dim: [12.3, 23.9, 10.5],
+      name: 'Left Ovary (NIH CT)',
+      materialFn: () =>
+        new THREE.MeshPhysicalMaterial({
+          color: 0xf5b841,
+          roughness: 0.34,
+          metalness: 0.05,
+          clearcoat: 0.2,
+        }),
+    });
+    addNihFemPart({
+      url: 'https://cdn.humanatlas.io/digital-objects/ref-organ/ovary-female-right/v1.3/assets/3d-vh-f-ovary-r.glb',
+      tr: [-76.72, 48.91, -50.82],
+      dim: [12.3, 24.0, 10.6],
+      name: 'Right Ovary (NIH CT)',
+      materialFn: () =>
+        new THREE.MeshPhysicalMaterial({
+          color: 0xf5b841,
+          roughness: 0.34,
+          metalness: 0.05,
+          clearcoat: 0.2,
+        }),
+    });
 
-    // Finger-like Fimbriae sweeping over the ovary
-    for (let f = -2; f <= 2; f++) {
-      const fim = new THREE.Mesh(new THREE.ConeGeometry(0.028, 0.2, 8), tubeMat);
-      fim.position.set(side * 1.36 + f * 0.028, 0.30, f * 0.025);
-      fim.rotation.z = Math.PI + side * (0.25 + f * 0.12);
-      femaleReproGroup.add(fim);
-    }
+    // 4. REAL CT Anterior Urinary Bladder (translucent clinical glass showing anteverted uterine relationship!)
+    addNihFemPart({
+      url: NIH_ORGANS.bladder.urlFemale,
+      tr: NIH_ORGANS.bladder.trFemale,
+      dim: NIH_ORGANS.bladder.dimFemale,
+      name: 'Urinary Bladder (NIH CT — Anterior Landmark)',
+      materialFn: () =>
+        new THREE.MeshPhysicalMaterial({
+          color: 0xc084fc,
+          roughness: 0.25,
+          transparent: true,
+          opacity: 0.32,
+          depthWrite: false,
+        }),
+    });
 
-    // Ovary (almond-shaped golden gonad)
-    const ovary = new THREE.Mesh(new THREE.SphereGeometry(0.18, 20, 16), ovaryMat);
-    ovary.scale.set(1.25, 0.85, 0.78);
-    ovary.position.set(side * 0.96, 0.34, 0.04);
+    // 5. REAL CT Pelvic Ureters ("Water under the bridge" surgical danger landmark!)
+    addNihFemPart({
+      url: 'https://cdn.humanatlas.io/digital-objects/ref-organ/ureter-female-left/v1.2/assets/3d-vh-f-ureter-l.glb',
+      tr: [9.63, 9.13, -87.90],
+      dim: [53.5, 219.7, 36.7],
+      name: 'Left Pelvic Ureter (NIH CT)',
+      hideRegex: /calyx|renal_pelvis/i,
+      materialFn: () =>
+        new THREE.MeshStandardMaterial({
+          color: 0xfde047,
+          roughness: 0.36,
+          transparent: true,
+          opacity: 0.82,
+        }),
+    });
+    addNihFemPart({
+      url: 'https://cdn.humanatlas.io/digital-objects/ref-organ/ureter-female-right/v1.2/assets/3d-vh-f-ureter-r.glb',
+      tr: [-69.74, 11.18, -89.24],
+      dim: [35.3, 224.3, 35.7],
+      name: 'Right Pelvic Ureter (NIH CT)',
+      hideRegex: /calyx|renal_pelvis/i,
+      materialFn: () =>
+        new THREE.MeshStandardMaterial({
+          color: 0xfde047,
+          roughness: 0.36,
+          transparent: true,
+          opacity: 0.82,
+        }),
+    });
 
-    // Ovarian ligament anchoring ovary to uterus
-    const ovLig = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.52, 8), tendonMat);
-    ovLig.rotation.z = Math.PI / 2;
-    ovLig.position.set(side * 0.62, 0.42, 0.02);
+    // 6. REAL CT Female Bony Pelvis Frame (ultra-subtle 13% glass ivory showing true obstetric pelvic inlet!)
+    addNihFemPart({
+      url: NIH_ORGANS.pelvis.urlFemale,
+      tr: NIH_ORGANS.pelvis.trFemale,
+      dim: NIH_ORGANS.pelvis.dimFemale,
+      name: 'Female Bony Pelvis (NIH CT Reference)',
+      materialFn: () =>
+        new THREE.MeshPhysicalMaterial({
+          color: 0xe7dec8,
+          roughness: 0.5,
+          transparent: true,
+          opacity: 0.14,
+          depthWrite: false,
+        }),
+    });
+  };
 
-    femaleReproGroup.add(tube, ovary, ovLig);
-  });
-
-  addPin(femaleReproGroup, 'Uterus (Fundus & Myometrium)', [0, 1.06, 0.12], '#dc2626', 'Hollow thick-walled smooth muscle organ that nourishes and houses a developing fetus during pregnancy.');
-  addPin(femaleReproGroup, 'Endometrium (Inner Lining)', [0.15, 0.48, 0.28], '#b91c1c', 'Vascular inner mucosal lining where a fertilized embryo implants; sheds cyclically during menstruation.');
-  addPin(femaleReproGroup, 'Fallopian Tubes (Ampulla)', [-0.95, 0.96, 0.1], '#ec4899', 'Transports the ovulated egg from ovary to uterus — the Ampulla is the normal site of fertilization (and ectopic pregnancy!).');
-  addPin(femaleReproGroup, 'Fimbriae', [1.45, 0.28, 0.1], '#ec4899', 'Finger-like ciliated projections at the tube end that sweep the released egg from the ovary into the fallopian tube.');
-  addPin(femaleReproGroup, 'Ovaries (Left & Right)', [-1.02, 0.12, 0.16], '#eab308', 'Paired female gonads producing ova (eggs) and key hormones: Estrogen & Progesterone.');
-  addPin(femaleReproGroup, 'Cervix', [0.36, -0.18, 0.12], '#e11d48', 'Narrow fibrous neck between uterus & vagina; dilates up to 10 cm during labor (site of Pap smear screening).');
-  addPin(femaleReproGroup, 'Vagina', [0.36, -0.72, 0.12], '#9333ea', 'Elastic fibromuscular birth canal & passage for menstrual flow.');
+  addPin(femaleReproGroup, 'Uterus — Fundus & Body (NIH CT)', [0.02, 0.42, 0.14], '#dc2626', 'Real Visible Human CT-scanned thick-walled myometrium & endometrium lying anteverted over the urinary bladder.');
+  addPin(femaleReproGroup, 'Fallopian Tubes — Ampulla & Fimbriae (NIH CT)', [-0.62, 0.58, 0.14], '#ec4899', 'Ciliated uterine tubes sweeping ovulated eggs from the ovary — Ampulla is the #1 site of fertilization AND ectopic pregnancy!');
+  addPin(femaleReproGroup, 'Ovaries — Left & Right (NIH CT)', [0.76, 0.42, 0.14], '#eab308', 'Paired CT-reconstructed female gonads producing ova, Estrogen & Progesterone; drain to para-aortic lymph nodes.');
+  addPin(femaleReproGroup, 'Cervix & Cervicovaginal Junction (NIH CT)', [0.22, -0.26, -0.14], '#e11d48', 'Fibrous lower uterine neck opening into vagina; dilates to 10 cm in labor (Pap smear transformation zone).');
+  addPin(femaleReproGroup, 'Anterior Urinary Bladder (Glass Reference)', [0.02, -0.44, 0.42], '#9333ea', 'Sits directly anterior & inferior to the anteverted uterus — emptied before pelvic surgery/C-section to prevent injury.');
+  addPin(femaleReproGroup, 'Pelvic Ureters ("Water Under Bridge")', [-0.46, 0.08, -0.22], '#eab308', 'CRITICAL OB/GYN LANDMARK: Uterine artery crosses superior to the Ureter ~2 cm lateral to the cervix — protect during hysterectomy!');
+  addPin(femaleReproGroup, 'Female Bony Pelvis (Gynecoid Inlet)', [1.12, -0.12, -0.35], '#94a3b8', 'Translucent CT female pelvis showing wider subpubic angle (>90°) and broad gynecoid obstetric inlet.');
 
   // =========================================================================
   // SUB-MODE 5: MALE REPRODUCTIVE SYSTEM 3D (Clean Sagittal Textbook Model + Smooth Before/After!)
@@ -1191,6 +1386,13 @@ export function buildSkinHandLab(onLabelSelect = null) {
   const update = (time, dt) => {
     const k = Math.min(1, dt * 6);
 
+    if (femaleReproGroup.visible) {
+      if (!femaleStreamStarted) ensureFemaleReproLoaded();
+      if (femLoadRing.visible) femLoadRing.rotation.z = time * 2.5;
+    }
+    if (handGroup.visible && !handRealLoaded) ensureRealHandLoaded();
+    if (legGroup.visible && !legRealLoaded) ensureRealLegLoaded();
+
     // Live Skin Thermoregulation Animation (Sweating + Vasodilation vs. Goosebumps + Vasoconstriction!)
     if (skinGroup.visible) {
       const isHot = state.skinTemp === 'hot';
@@ -1282,7 +1484,7 @@ export function buildSkinHandLab(onLabelSelect = null) {
       ear_3d: { pos: [0.62, 0.12, 4.85], target: [0.50, -0.04, 0] },
       male_repro: { pos: [0.58, 0.14, 4.35], target: [0.36, -0.06, 0] },
       nose_mouth_3d: { pos: [0.48, 0.05, 4.35], target: [0.40, -0.08, 0] },
-      female_repro: { pos: [0.48, 0.15, 4.25], target: [0.40, 0.04, 0] },
+      female_repro: { pos: [0.32, 0.28, 3.25], target: [0.05, 0.08, 0.0] },
       eye_3d: { pos: [0.45, 0.08, 4.35], target: [0.38, 0.0, 0] },
       hand_wrist: { pos: [0.48, 0.08, 4.25], target: [0.40, -0.08, 0] },
       leg_knee: { pos: [0.55, 0.02, 4.65], target: [0.45, -0.14, 0] },

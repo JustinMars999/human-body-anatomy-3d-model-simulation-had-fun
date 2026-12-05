@@ -2,12 +2,12 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { CSS2DRenderer } from 'three/addons/renderers/CSS2DRenderer.js';
 import { buildRealBodyAtlas } from './builders/buildRealBodyAtlas.js?v=20';
-import { buildBloodFlowLab } from './builders/buildBloodFlowLab.js?v=14';
+import { buildBloodFlowLab } from './builders/buildBloodFlowLab.js?v=21';
 import { buildMuscleBoneLab } from './builders/buildMuscleBoneLab.js?v=15';
 import { buildChemicalLab } from './builders/buildChemicalLab.js?v=14';
-import { buildSurgicalCircumcisionLab } from './builders/buildSurgicalCircumcisionLab.js?v=17';
-import { buildSkinHandLab } from './builders/buildSkinHandLab.js?v=17';
-import { buildBoneSkeletonLab } from './builders/buildBoneSkeletonLab.js?v=18';
+import { buildSurgicalCircumcisionLab } from './builders/buildSurgicalCircumcisionLab.js?v=21';
+import { buildSkinHandLab } from './builders/buildSkinHandLab.js?v=21';
+import { buildBoneSkeletonLab } from './builders/buildBoneSkeletonLab.js?v=21';
 import { setLabelsVisible } from './labels.js?v=14';
 
 export class AnatomyEngine {
@@ -113,6 +113,7 @@ export class AnatomyEngine {
     this.raycaster = new THREE.Raycaster();
     this.pointer = new THREE.Vector2();
     this.pointerDownPos = { x: 0, y: 0 };
+    this.hoveredModuleMesh = null;
   }
 
   _initModules() {
@@ -351,6 +352,45 @@ export class AnatomyEngine {
     return null;
   }
 
+  _raycastActiveModuleMesh(clientX, clientY) {
+    if (!['skeleton', 'blood', 'skin_hand'].includes(this.mode)) return null;
+    const active = this._getActiveModule();
+    if (!active || !active.root) return null;
+    const rect = this.renderer.domElement.getBoundingClientRect();
+    this.pointer.x = ((clientX - rect.left) / rect.width) * 2 - 1;
+    this.pointer.y = -((clientY - rect.top) / rect.height) * 2 + 1;
+
+    this.raycaster.setFromCamera(this.pointer, this.camera);
+    const hits = this.raycaster.intersectObjects(active.root.children, true);
+    for (const hit of hits) {
+      let obj = hit.object;
+      let vis = true;
+      while (obj) {
+        if (!obj.visible) {
+          vis = false;
+          break;
+        }
+        obj = obj.parent;
+      }
+      if (!vis) continue;
+      const lbl = hit.object.userData?.anatomyLabel;
+      if (!lbl || /Body Surface|Anatomical Body Contour|Bony Pelvis \(NIH CT Reference\)/i.test(lbl)) continue;
+      return { mesh: hit.object, anatomyLabel: lbl };
+    }
+    return null;
+  }
+
+  _clearModuleHover() {
+    if (this.hoveredModuleMesh && this.hoveredModuleMesh.material) {
+      const m = this.hoveredModuleMesh.material;
+      if (m.emissive && m.userData._modOrigEmissive) {
+        m.emissive.copy(m.userData._modOrigEmissive);
+        m.emissiveIntensity = m.userData._modOrigEmissiveInt ?? 1.0;
+      }
+    }
+    this.hoveredModuleMesh = null;
+  }
+
   _bindEvents() {
     const dom = this.renderer.domElement;
 
@@ -361,9 +401,26 @@ export class AnatomyEngine {
 
     dom.addEventListener('pointermove', (e) => {
       if (this.mode !== 'atlas' && this.mode !== 'quiz') {
-        dom.style.cursor = 'grab';
+        const modHit = this._raycastActiveModuleMesh(e.clientX, e.clientY);
+        const nextMesh = modHit ? modHit.mesh : null;
+        if (nextMesh !== this.hoveredModuleMesh) {
+          this._clearModuleHover();
+          if (nextMesh && nextMesh.material && nextMesh.material.emissive) {
+            const m = nextMesh.material;
+            if (!m.userData._modOrigEmissive) {
+              m.userData._modOrigEmissive = m.emissive.clone();
+              m.userData._modOrigEmissiveInt = m.emissiveIntensity;
+            }
+            m.emissive.setHex(0x0ea5e9);
+            m.emissiveIntensity = 0.32;
+            this.hoveredModuleMesh = nextMesh;
+          }
+          dom.style.cursor = nextMesh ? 'pointer' : 'grab';
+        }
+        if (this.callbacks.onHover) this.callbacks.onHover(modHit, e.clientX, e.clientY);
         return;
       }
+      this._clearModuleHover();
       const hit = this._raycastAtlas(e.clientX, e.clientY);
       const oid = hit ? hit.organId : null;
       if (oid !== this.hoveredOrganId) {
@@ -383,6 +440,14 @@ export class AnatomyEngine {
           if (this.callbacks.onQuizClick) this.callbacks.onQuizClick(hit.organId);
         } else {
           this.selectOrgan(hit.organId, hit.submeshName, false);
+        }
+      } else {
+        const modHit = this._raycastActiveModuleMesh(e.clientX, e.clientY);
+        if (modHit && this.callbacks.onPinInfo) {
+          this.callbacks.onPinInfo(
+            modHit.anatomyLabel,
+            `Real 3D CT/Z-Anatomy mesh selected directly in the scene. Drag to rotate 360°, zoom in to inspect surface landmarks, or click any clinical pin for exam pearls!`
+          );
         }
       }
     });

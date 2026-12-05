@@ -30,63 +30,158 @@ export function buildSurgicalCircumcisionLab(onLabelSelect = null) {
     return p;
   };
 
-  // Materials
-  const trayMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.35, metalness: 0.15 });
-  const padMat = new THREE.MeshStandardMaterial({ color: 0xf0c2a8, roughness: 0.52 });
-  const glansMat = new THREE.MeshStandardMaterial({ color: 0xd98a92, roughness: 0.42 });
-  const cuffMat = new THREE.MeshStandardMaterial({ color: 0xe2989e, roughness: 0.44 });
-  const prepuceMat = new THREE.MeshPhysicalMaterial({ color: 0xeeb99c, roughness: 0.48, transparent: true, opacity: 0.96, side: THREE.DoubleSide });
-  const excisedMat = new THREE.MeshPhysicalMaterial({ color: 0xe5a98b, roughness: 0.52, transparent: true, opacity: 0.85, side: THREE.DoubleSide });
-  const steelMat = new THREE.MeshStandardMaterial({ color: 0xdbe4ee, roughness: 0.22, metalness: 0.85 });
+  // Procedural micro-textured medical skin & woven sterile OR drape textures (0 KB disk footprint!)
+  function makeSkinTexture() {
+    const c = document.createElement('canvas');
+    c.width = 256;
+    c.height = 256;
+    const ctx = c.getContext('2d');
+    const grad = ctx.createLinearGradient(0, 0, 256, 256);
+    grad.addColorStop(0, '#ecc0a6');
+    grad.addColorStop(0.5, '#e6b498');
+    grad.addColorStop(1, '#e1ae91');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, 256, 256);
+    for (let i = 0; i < 1600; i++) {
+      const x = Math.random() * 256;
+      const y = Math.random() * 256;
+      const a = 0.03 + Math.random() * 0.04;
+      ctx.fillStyle = Math.random() > 0.5 ? `rgba(180,105,82,${a})` : `rgba(255,236,224,${a})`;
+      ctx.fillRect(x, y, 2, 2);
+    }
+    const tex = new THREE.CanvasTexture(c);
+    tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+    tex.repeat.set(2, 2);
+    return tex;
+  }
+
+  function makeDrapeTexture() {
+    const c = document.createElement('canvas');
+    c.width = 128;
+    c.height = 128;
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = '#0f766e';
+    ctx.fillRect(0, 0, 128, 128);
+    ctx.strokeStyle = 'rgba(255,255,255,0.05)';
+    ctx.lineWidth = 1;
+    for (let i = 0; i < 128; i += 4) {
+      ctx.beginPath(); ctx.moveTo(i, 0); ctx.lineTo(i, 128); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(0, i); ctx.lineTo(128, i); ctx.stroke();
+    }
+    const tex = new THREE.CanvasTexture(c);
+    tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+    tex.repeat.set(6, 6);
+    return tex;
+  }
+
+  const skinTex = makeSkinTexture();
+  const drapeTex = makeDrapeTexture();
+
+  // Clinical Studio PBR Materials
+  const trayMat = new THREE.MeshStandardMaterial({ color: 0xcbd5e1, roughness: 0.24, metalness: 0.72 });
+  const drapeMat = new THREE.MeshStandardMaterial({ color: 0x0f766e, map: drapeTex, roughness: 0.82, metalness: 0.02 });
+  const drapeBorderMat = new THREE.MeshStandardMaterial({ color: 0x14b8a6, roughness: 0.72 });
+  const padMat = new THREE.MeshPhysicalMaterial({ color: 0xebbda2, map: skinTex, roughness: 0.46, clearcoat: 0.1, clearcoatRoughness: 0.55 });
+  const glansMat = new THREE.MeshPhysicalMaterial({ color: 0xd68992, map: skinTex, roughness: 0.36, clearcoat: 0.22, clearcoatRoughness: 0.38 });
+  const cuffMat = new THREE.MeshPhysicalMaterial({ color: 0xdfa0a2, map: skinTex, roughness: 0.4, clearcoat: 0.14 });
+  const prepuceMat = new THREE.MeshPhysicalMaterial({ color: 0xe9b99c, map: skinTex, roughness: 0.45, clearcoat: 0.1, transparent: true, opacity: 0.96, side: THREE.DoubleSide });
+  const excisedMat = new THREE.MeshPhysicalMaterial({ color: 0xe3a98d, map: skinTex, roughness: 0.5, transparent: true, opacity: 0.86, side: THREE.DoubleSide });
+  const steelMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.18, metalness: 0.88 });
   const inkMat = new THREE.MeshBasicMaterial({ color: 0x6366f1 });
-  const bellMat = new THREE.MeshPhysicalMaterial({ color: 0xbae6fd, roughness: 0.15, transparent: true, opacity: 0.78 });
-  const sutureMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.4 });
+  const bellMat = new THREE.MeshPhysicalMaterial({ color: 0xbae6fd, roughness: 0.12, clearcoat: 0.35, transparent: true, opacity: 0.76 });
+  const sutureMat = new THREE.MeshStandardMaterial({ color: 0x1e1b4b, roughness: 0.38 });
   const blockMat = new THREE.MeshBasicMaterial({ color: 0x06b6d4, transparent: true, opacity: 0.34 });
-  const stWhite = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.28, metalness: 0.08 });
-  const stRed = new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.32, metalness: 0.12 });
-  const siliconeRingMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.3 });
+  const stWhite = new THREE.MeshPhysicalMaterial({ color: 0xf8fafc, roughness: 0.22, clearcoat: 0.28, metalness: 0.06 });
+  const stRed = new THREE.MeshPhysicalMaterial({ color: 0xdc2626, roughness: 0.26, clearcoat: 0.22, metalness: 0.1 });
+  const siliconeRingMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.28 });
 
   // =========================================================================
-  // ANATOMICAL SILICONE SURGICAL SKILLS TRAINER (Shared by ALL 5 Methods!)
+  // STERILE FENESTRATED OR SURGICAL FIELD & ANATOMICAL SKILLS TRAINER
   // =========================================================================
-  const board = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.12, 1.85), trayMat);
-  board.position.set(-0.2, -0.46, 0);
-  const pad = new THREE.Mesh(new THREE.BoxGeometry(2.15, 0.16, 1.5), padMat);
-  pad.position.set(-0.2, -0.33, 0);
-  root.add(board, pad);
+  // Rounded Stainless-Steel OR Surgical Tray (replaces sharp gray slab!)
+  const trayShape = new THREE.Shape();
+  const tw = 1.48, td = 1.02, cr = 0.22;
+  trayShape.moveTo(-tw + cr, -td);
+  trayShape.lineTo(tw - cr, -td);
+  trayShape.quadraticCurveTo(tw, -td, tw, -td + cr);
+  trayShape.lineTo(tw, td - cr);
+  trayShape.quadraticCurveTo(tw, td, tw - cr, td);
+  trayShape.lineTo(-tw + cr, td);
+  trayShape.quadraticCurveTo(-tw, td, -tw, td - cr);
+  trayShape.lineTo(-tw, -td + cr);
+  trayShape.quadraticCurveTo(-tw, -td, -tw + cr, -td);
+  const board = new THREE.Mesh(
+    new THREE.ExtrudeGeometry(trayShape, { depth: 0.08, bevelEnabled: true, bevelThickness: 0.025, bevelSize: 0.025, bevelSegments: 4 }),
+    trayMat
+  );
+  board.rotation.x = Math.PI / 2;
+  board.position.set(0.15, -0.34, 0);
+
+  // Softly Sculpted Sterile Teal-Green OR Surgical Drape (replaces boxy tan slab!)
+  const drapeGeo = new THREE.CylinderGeometry(1.36, 1.48, 0.16, 40);
+  const pad = new THREE.Mesh(drapeGeo, drapeMat);
+  pad.scale.set(1.06, 0.72, 0.74);
+  pad.position.set(0.15, -0.27, 0);
+
+  // Clean Sterile Fenestration Collar (where anatomical trainer emerges cleanly through OR drape)
+  const fenRing = new THREE.Mesh(new THREE.TorusGeometry(0.32, 0.026, 12, 32), drapeBorderMat);
+  fenRing.rotation.y = Math.PI / 2;
+  fenRing.position.set(-1.12, 0.02, 0);
+
+  root.add(board, pad, fenRing);
 
   const modelRoot = new THREE.Group();
   modelRoot.position.set(-0.55, -0.1, 0);
   root.add(modelRoot);
 
-  // Shaft + Mucosal Cuff (5mm preserved behind corona) + Corona + Glans
-  const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.29, 1.0, 28), padMat);
+  // Continuous Organic Sculpted Clinical Trainer Shaft + Subtle Coronal Sulcus + Natural Glans (NO harsh rubber-band torus!)
+  const shaftLathePts = [
+    new THREE.Vector2(0.305, -0.68),
+    new THREE.Vector2(0.285, -0.42),
+    new THREE.Vector2(0.268, -0.05),
+    new THREE.Vector2(0.258, 0.24),
+    new THREE.Vector2(0.254, 0.28),
+  ];
+  const shaft = new THREE.Mesh(new THREE.LatheGeometry(shaftLathePts, 36), padMat);
   shaft.rotation.z = -Math.PI / 2;
-  shaft.position.set(-0.18, 0.12, 0);
+  shaft.position.set(0, 0.12, 0);
 
-  const mucosalCuff = new THREE.Mesh(new THREE.CylinderGeometry(0.258, 0.262, 0.11, 28), cuffMat);
+  const cuffLathePts = [
+    new THREE.Vector2(0.254, 0.27),
+    new THREE.Vector2(0.250, 0.33),
+    new THREE.Vector2(0.256, 0.37),
+  ];
+  const mucosalCuff = new THREE.Mesh(new THREE.LatheGeometry(cuffLathePts, 36), cuffMat);
   mucosalCuff.rotation.z = -Math.PI / 2;
-  mucosalCuff.position.set(0.32, 0.12, 0);
+  mucosalCuff.position.set(0, 0.12, 0);
 
-  const corona = new THREE.Mesh(new THREE.TorusGeometry(0.266, 0.032, 12, 28), glansMat);
-  corona.rotation.y = Math.PI / 2;
-  corona.position.set(0.38, 0.12, 0);
+  // Smooth Continuous Anatomical Corona & Glans Dome (single organic LatheGeometry!)
+  const glansLathePts = [
+    new THREE.Vector2(0.255, 0.365),
+    new THREE.Vector2(0.286, 0.415), // natural rounded coronal ridge (blends organically!)
+    new THREE.Vector2(0.284, 0.50),
+    new THREE.Vector2(0.252, 0.64),
+    new THREE.Vector2(0.185, 0.77),
+    new THREE.Vector2(0.095, 0.86),
+    new THREE.Vector2(0.015, 0.89),
+  ];
+  const glans = new THREE.Mesh(new THREE.LatheGeometry(glansLathePts, 36), glansMat);
+  glans.rotation.z = -Math.PI / 2;
+  glans.position.set(0, 0.12, 0);
+  const corona = new THREE.Group(); // preserved variable reference for clean compatibility
 
-  const glans = new THREE.Mesh(new THREE.SphereGeometry(0.275, 28, 22), glansMat);
-  glans.scale.set(1.22, 0.94, 0.94);
-  glans.position.set(0.57, 0.12, 0);
-
-  // Intact Smooth Tapered Prepuce (LatheGeometry — zero flat hollow cylinder edges!)
+  // Intact Smooth Tapered Prepuce (continuous smooth sleeve with realistic folded tip!)
   const prepuceGroup = new THREE.Group();
   const prepLathePts = [
-    new THREE.Vector2(0.285, 0.28),
-    new THREE.Vector2(0.295, 0.45),
-    new THREE.Vector2(0.292, 0.68),
-    new THREE.Vector2(0.245, 0.88),
-    new THREE.Vector2(0.165, 1.02),
-    new THREE.Vector2(0.115, 1.07),
+    new THREE.Vector2(0.262, 0.24),
+    new THREE.Vector2(0.292, 0.42),
+    new THREE.Vector2(0.294, 0.66),
+    new THREE.Vector2(0.250, 0.86),
+    new THREE.Vector2(0.172, 1.00),
+    new THREE.Vector2(0.118, 1.05),
+    new THREE.Vector2(0.105, 1.01),
   ];
-  const prepBody = new THREE.Mesh(new THREE.LatheGeometry(prepLathePts, 32), prepuceMat);
+  const prepBody = new THREE.Mesh(new THREE.LatheGeometry(prepLathePts, 36), prepuceMat);
   prepBody.rotation.z = -Math.PI / 2;
   prepBody.position.set(0, 0.12, 0);
   prepuceGroup.add(prepBody);
@@ -612,6 +707,6 @@ export function buildSurgicalCircumcisionLab(onLabelSelect = null) {
     update,
     setParams,
     getTelemetry,
-    defaultCamera: { pos: [0.85, 1.32, 4.95], target: [0.75, 0.62, 0] },
+    defaultCamera: { pos: [0.55, 1.08, 4.25], target: [0.22, 0.24, 0] },
   };
 }

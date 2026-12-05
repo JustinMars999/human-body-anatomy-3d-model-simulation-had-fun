@@ -1,4 +1,4 @@
-import { AnatomyEngine } from './engine/AnatomyEngine.js?v=20';
+import { AnatomyEngine } from './engine/AnatomyEngine.js?v=21';
 import { NIH_ORGANS, NIH_ORGAN_LIST, NIH_SYSTEMS } from './data/nihCatalog.js?v=14';
 import { MEDICAL_EXAM_60 } from './data/medicalExamBank.js?v=19';
 import { BM_SYSTEMS, BM_ORGANS, UI_LABELS, STUDY_UNITS, MEDICAL_RANKS, CLINICAL_QUICK_NOTES, MODULE_QUICK_NOTES } from './data/i18nGlossary.js?v=20';
@@ -124,9 +124,18 @@ const engine = new AnatomyEngine(viewport, {
       hoverTooltip.style.display = 'none';
       return;
     }
-    const meta = NIH_ORGANS[hit.organId];
-    if (!meta) return;
-    const label = hit.submeshName && hit.submeshName !== meta.name ? `${meta.name} — ${hit.submeshName}` : meta.name;
+    let label = null;
+    if (hit.anatomyLabel) {
+      label = hit.anatomyLabel;
+    } else if (hit.organId) {
+      const meta = NIH_ORGANS[hit.organId];
+      if (!meta) return;
+      label = hit.submeshName && hit.submeshName !== meta.name ? `${meta.name} — ${hit.submeshName}` : meta.name;
+    }
+    if (!label) {
+      hoverTooltip.style.display = 'none';
+      return;
+    }
     hoverTooltip.textContent = label;
     hoverTooltip.style.left = `${x + 14}px`;
     hoverTooltip.style.top = `${y - 12}px`;
