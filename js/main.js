@@ -1,7 +1,7 @@
-import { AnatomyEngine } from './engine/AnatomyEngine.js?v=23';
+import { AnatomyEngine } from './engine/AnatomyEngine.js?v=24';
 import { NIH_ORGANS, NIH_ORGAN_LIST, NIH_SYSTEMS } from './data/nihCatalog.js?v=14';
 import { MEDICAL_EXAM_60 } from './data/medicalExamBank.js?v=19';
-import { BM_SYSTEMS, BM_ORGANS, UI_LABELS, STUDY_UNITS, MEDICAL_RANKS, CLINICAL_QUICK_NOTES, MODULE_QUICK_NOTES } from './data/i18nGlossary.js?v=23';
+import { BM_SYSTEMS, BM_ORGANS, UI_LABELS, STUDY_UNITS, MEDICAL_RANKS, CLINICAL_QUICK_NOTES, MODULE_QUICK_NOTES } from './data/i18nGlossary.js?v=24';
 import { SurgicalVideoPlayer } from './ui/surgicalVideoPlayer.js?v=14';
 
 // === DOM ===
@@ -90,7 +90,18 @@ const nervousState = { subMode: 'brain_3d', glassCortex: false, demyelinated: fa
 const surgicalState = { method: 'stapler_zsr', stage: 2, walkthroughPlaying: false, videoOpen: false };
 const skinHandState = { subMode: 'female_repro', carpalReleased: false, maleCircumcised: false, skinTemp: 'hot', showMuscles: true };
 const bloodState = { bpm: 72, cutaway: false, playing: true };
-const physioState = { sub: 'muscle', region: 'arm', flexionDeg: 50, autoAnimate: true, chemSub: 'gas_exchange' };
+const physioState = {
+  sub: 'digestive',
+  region: 'arm',
+  flexionDeg: 50,
+  autoAnimate: true,
+  chemSub: 'gas_exchange',
+  digestSub: 'gi_tract',
+  digestPlaying: true,
+  celiacAtrophy: false,
+  cckMeal: false,
+  renalMode: 'normal',
+};
 
 const surgicalVideo = new SurgicalVideoPlayer(document.getElementById('surgicalVideoCard'), () => {
   surgicalState.videoOpen = false;
@@ -404,6 +415,35 @@ function getGlobalSearchItems() {
         switchMode('nervous');
         const cam = engine.nervousMod.getCameraForSubMode(sub);
         if (cam) engine.flyTo(cam.pos, cam.target, 0.45);
+      },
+    });
+  });
+  [
+    ['gi_tract', 'Eating & 5-Stage Digestive Process (Real CT GI)', 'Mouth/Esophagus Peristalsis, Stomach HCl/Pepsin, Bile/Pancreas, Portal Vein & Colon'],
+    ['villus_micro', 'Microscopic Gut Villus & Celiac Disease', 'Brush-Border Microvilli, Enterocytes, Glucose Blood Capillary vs. Fat Lacteal'],
+    ['liver_bile', 'Liver Function, Hepatic Lobule & Green Bile', 'Counter-Current Portal Triad, Central Vein, CYP450 Detox & Gallbladder CCK Squeeze'],
+    ['renal_urinary', 'Kidney Filtration, 3D Nephron & Bladder Function', 'Real CT Kidneys & Bladder, Loop of Henle, High-ADH Aquaporin-2 & Micturition'],
+  ].forEach(([sub, title, subText]) => {
+    items.push({
+      title,
+      sub: subText,
+      tag: 'Physio & GI',
+      go: () => {
+        physioState.sub = 'digestive';
+        physioState.digestSub = sub;
+        switchMode('physio');
+        engine.setPhysioSub('digestive');
+        engine.digestMod.setParams({
+          subMode: sub,
+          playing: physioState.digestPlaying,
+          celiacAtrophy: physioState.celiacAtrophy,
+          cckMeal: physioState.cckMeal,
+          renalMode: physioState.renalMode,
+        });
+        const cam = engine.digestMod.getCameraForSubMode(sub);
+        if (cam) engine.flyTo(cam.pos, cam.target, 0.45);
+        renderPhysioGuide();
+        renderBottomDock();
       },
     });
   });
@@ -1354,6 +1394,75 @@ function renderBloodGuide() {
 }
 
 function renderPhysioGuide() {
+  if (physioState.sub === 'digestive') {
+    if (physioState.digestSub === 'gi_tract') {
+      rightPanelTitle.textContent = '🍽️ Eating & 5-Stage Digestive Process';
+      rightPanelBody.innerHTML = `
+        ${pinFocusHtml()}
+        <span class="badge">REAL NIH CT LIVER · PANCREAS · SMALL &amp; LARGE INTESTINE</span>
+        <p class="inspect-summary">Watch a meal travel live from <strong>Mouth &amp; Esophagus (Peristalsis)</strong> → <strong>Stomach Acid Churning</strong> → <strong>Duodenum (Green Bile &amp; Cyan Pancreatic Enzymes!)</strong> → <strong>Small Intestine → Hepatic Portal Vein</strong> → <strong>Colon</strong>!</p>
+        <div class="info-box clinical-box">
+          <h4>🧪 5-Stage Digestive Physiology (OSCE Essential!)</h4>
+          <ul>
+            <li><strong>1. Mouth &amp; Esophagus (pH 6.8):</strong> Chewing + <strong>Salivary α-Amylase</strong> (starch → maltose); peristalsis passes the Lower Esophageal Sphincter.</li>
+            <li><strong>2. Stomach (pH 1.5–2.0):</strong> Parietal cells make <strong>HCl &amp; Intrinsic Factor</strong> (required for B12!); Chief cells make <strong>Pepsinogen → Pepsin</strong>.</li>
+            <li><strong>3. Duodenum (pH 7.5–8.0):</strong> <strong>Secretin</strong> releases pancreatic <strong>HCO₃⁻</strong>; <strong>CCK</strong> squeezes green <strong>Bile</strong> (emulsifies fat) + Pancreatic Lipase, Amylase &amp; Trypsin.</li>
+            <li><strong>4. Jejunum &amp; Ileum:</strong> Absorbs &gt;90% nutrients (<strong>Iron</strong> Duodenum · <strong>Folate</strong> Jejunum · <strong>Vit B12 &amp; Bile Salts</strong> Terminal Ileum) → <strong>Hepatic Portal Vein</strong>!</li>
+            <li><strong>5. Colon:</strong> Absorbs ~1.5 L water/electrolytes &amp; microbiome synthesizes <strong>Vitamin K</strong>.</li>
+          </ul>
+        </div>
+      `;
+    } else if (physioState.digestSub === 'villus_micro') {
+      rightPanelTitle.textContent = '🔬 Gut Villus & Brush-Border Absorption';
+      rightPanelBody.innerHTML = `
+        ${pinFocusHtml()}
+        <span class="badge">${physioState.celiacAtrophy ? '⚠️ CELIAC DISEASE — VILLOUS ATROPHY (MALABSORPTION!)' : '✅ HEALTHY VILLI — ~600× ABSORPTIVE SURFACE AREA'}</span>
+        <p class="inspect-summary">See how <strong>Cyan Glucose &amp; Amino Acids</strong> enter Blood Capillaries (→ Hepatic Portal Vein), while <strong>Gold Fat Chylomicrons</strong> enter the central <strong>Green Lacteal</strong> (→ Lymphatic Thoracic Duct!). Toggle <strong>Celiac Disease</strong> below!</p>
+        <div class="info-box clinical-box">
+          <h4>🏥 High-Yield Malabsorption Pearls</h4>
+          <ul>
+            <li><strong>SGLT1 Co-Transporter:</strong> Na⁺ + Glucose co-transport pulls water osmotically — exact mechanism of <strong>WHO Oral Rehydration Salts</strong>!</li>
+            <li><strong>Celiac Disease:</strong> Gluten triggers T-cell attack flattening villi → bloating, steatorrhea, iron &amp; folate deficiency anemia (screen with <strong>Anti-tTG IgA</strong>).</li>
+          </ul>
+        </div>
+      `;
+    } else if (physioState.digestSub === 'liver_bile') {
+      rightPanelTitle.textContent = '🟢 Liver Function & Green Bile Production';
+      rightPanelBody.innerHTML = `
+        ${pinFocusHtml()}
+        <span class="badge">${physioState.cckMeal ? '🍔 FATTY MEAL · CCK SQUEEZING GALLBLADDER BILE!' : 'REAL NIH CT LIVER + HEXAGONAL HEPATIC LOBULE'}</span>
+        <p class="inspect-summary">Watch the Liver's famous <strong>Counter-Current Lobule Flow</strong>: <strong>Violet Portal Vein + Red Hepatic Artery blood</strong> flows <em>INWARD</em> to the Central Vein, while Hepatocytes synthesize <strong>Emerald-Green Bile</strong> flowing <em>OUTWARD</em> into Bile Ducts &amp; the Gallbladder!</p>
+        <div class="info-box clinical-box">
+          <h4>🧫 5 Vital Jobs of Hepatocytes (Medical Exam Classic!)</h4>
+          <ul>
+            <li><strong>1. Green Bile Production (~800 mL/day):</strong> Bile salts emulsify fats; Bilirubin (from recycled RBCs) gives bile its green-gold pigment.</li>
+            <li><strong>2. CYP450 Detox &amp; Urea Cycle:</strong> Neutralizes drugs/alcohol &amp; converts toxic Ammonia (NH₃) → Urea!</li>
+            <li><strong>3. Blood Sugar Buffer:</strong> Stores excess glucose as <strong>Glycogen</strong> &amp; performs gluconeogenesis during fasting.</li>
+            <li><strong>4. Plasma Proteins &amp; Clotting:</strong> Synthesizes <strong>Albumin</strong> (prevents edema/ascites!) &amp; Clotting Factors <strong>II, VII, IX, X</strong>.</li>
+            <li><strong>5. Immune Defense:</strong> Sinusoidal <strong>Kupffer Macrophages</strong> clear gut bacteria arriving via the Portal Vein!</li>
+          </ul>
+        </div>
+      `;
+    } else {
+      rightPanelTitle.textContent = '🫘 Kidney Filtration, Nephron & Bladder';
+      rightPanelBody.innerHTML = `
+        ${pinFocusHtml()}
+        <span class="badge">${physioState.renalMode === 'adh_dehydrated' ? '🏜️ DEHYDRATED · HIGH ADH (AQUAPORIN-2 OPEN!)' : physioState.renalMode === 'voiding' ? '🚽 VOIDING · PARASYMPATHETIC S2–S4 DETRUSOR' : '💧 NORMAL FILTRATION · GFR 125 mL/min (180 L/day)'}</span>
+        <p class="inspect-summary">Real <strong>NIH CT Kidneys &amp; Urinary Bladder</strong> paired with a live <strong>3D Nephron</strong>! Switch between <strong>Normal Hydration</strong>, <strong>Dehydrated (High ADH pulling cyan H₂O out of the Collecting Duct!)</strong>, and <strong>Void Bladder</strong> below.</p>
+        <div class="info-box clinical-box">
+          <h4>🩺 Nephron &amp; Bladder Exam Pearls ("A WET BED")</h4>
+          <ul>
+            <li><strong>Glomerulus &amp; PCT:</strong> Filters 180 L/day plasma; PCT reabsorbs <strong>100% of Glucose &amp; Amino Acids</strong> + 65% Na⁺/H₂O (glycosuria occurs when glucose &gt;10 mmol/L in Diabetes!).</li>
+            <li><strong>Loop of Henle:</strong> Thick Ascending Limb (NKCC2) builds medullary concentration gradient (blocked by <strong>Furosemide</strong>!).</li>
+            <li><strong>ADH (Vasopressin):</strong> Opens <strong>Aquaporin-2</strong> water channels in Collecting Duct to conserve water &amp; make dark concentrated urine.</li>
+            <li><strong>Bladder Voiding:</strong> Parasympathetic <strong>S2–S4</strong> contracts Detrusor muscle &amp; relaxes internal sphincter!</li>
+          </ul>
+        </div>
+      `;
+    }
+    insertModuleQuickNote(physioState.digestSub);
+    return;
+  }
   if (physioState.sub === 'muscle') {
     rightPanelTitle.textContent = '💪 Multi-Region Muscle & Bone';
     rightPanelBody.innerHTML = `
@@ -1735,6 +1844,10 @@ function renderBottomDock() {
   } else if (currentMode === 'physio') {
     bottomDock.innerHTML = `
       <div class="chip-grid">
+        <button class="chip-btn ${physioState.sub === 'digestive' && physioState.digestSub === 'gi_tract' ? 'active' : ''}" data-ps="gi_tract">🍽️ Eating &amp; GI</button>
+        <button class="chip-btn ${physioState.sub === 'digestive' && physioState.digestSub === 'liver_bile' ? 'active' : ''}" data-ps="liver_bile">🟢 Liver &amp; Bile</button>
+        <button class="chip-btn ${physioState.sub === 'digestive' && physioState.digestSub === 'renal_urinary' ? 'active' : ''}" data-ps="renal_urinary">🫘 Kidney &amp; Bladder</button>
+        <button class="chip-btn ${physioState.sub === 'digestive' && physioState.digestSub === 'villus_micro' ? 'active' : ''}" data-ps="villus_micro">🔬 Gut Villus</button>
         <button class="chip-btn ${physioState.sub === 'muscle' && physioState.region === 'arm' ? 'active' : ''}" data-ps="arm">💪 Arm/Elbow</button>
         <button class="chip-btn ${physioState.sub === 'muscle' && physioState.region === 'knee' ? 'active' : ''}" data-ps="knee">🦵 Leg/Knee</button>
         <button class="chip-btn ${physioState.sub === 'muscle' && physioState.region === 'ankle' ? 'active' : ''}" data-ps="ankle">🦶 Ankle/Foot</button>
@@ -1743,7 +1856,28 @@ function renderBottomDock() {
         <button class="chip-btn ${physioState.sub === 'chemical' && physioState.chemSub === 'muscle_atp' ? 'active' : ''}" data-ps="atp">⚡ Muscle ATP</button>
       </div>
       ${
-        physioState.sub === 'muscle'
+        physioState.sub === 'digestive' && physioState.digestSub === 'gi_tract'
+          ? `<div class="chip-grid">
+              <button class="btn btn-primary" style="flex:0 0 auto;padding:5px 10px;" id="giPlayBtn">${physioState.digestPlaying ? '⏸ Pause' : '▶ Eat / Play'}</button>
+              <button class="chip-btn" data-gistage="0">1. Eat/Esoph</button>
+              <button class="chip-btn" data-gistage="1">2. Stomach</button>
+              <button class="chip-btn" data-gistage="2">3. Bile/Panc</button>
+              <button class="chip-btn" data-gistage="3">4. Absorb</button>
+              <button class="chip-btn" data-gistage="4">5. Colon</button>
+              <span class="telemetry-pill" id="telePhysio">1. Mouth &amp; Esophagus · pH 6.8</span>
+            </div>`
+          : physioState.sub === 'digestive' && physioState.digestSub === 'villus_micro'
+          ? `<button class="btn btn-primary" style="flex:0 0 auto;padding:5px 11px;" id="celiacBtn">${physioState.celiacAtrophy ? '✅ Restore Healthy Villi' : '🌾 Simulate Celiac Villous Atrophy'}</button><span class="telemetry-pill" id="telePhysio">${physioState.celiacAtrophy ? 'Flattened Villi — Malabsorption!' : 'Healthy Brush Border (~600× Area)'}</span>`
+          : physioState.sub === 'digestive' && physioState.digestSub === 'liver_bile'
+          ? `<button class="btn btn-primary" style="flex:0 0 auto;padding:5px 11px;" id="cckBtn">${physioState.cckMeal ? '😌 Fasting Baseline' : '🍔 Trigger Fatty Meal (CCK Bile Squeeze!)'}</button><span class="telemetry-pill" id="telePhysio">${physioState.cckMeal ? 'CCK Active — Squirting Bile!' : 'Blood INWARD · Green Bile OUTWARD'}</span>`
+          : physioState.sub === 'digestive' && physioState.digestSub === 'renal_urinary'
+          ? `<div class="chip-grid">
+              <button class="chip-btn ${physioState.renalMode === 'normal' ? 'active' : ''}" data-rmode="normal">💧 Normal Hydration</button>
+              <button class="chip-btn ${physioState.renalMode === 'adh_dehydrated' ? 'active' : ''}" data-rmode="adh_dehydrated">🏜️ Dehydrated (High ADH)</button>
+              <button class="chip-btn ${physioState.renalMode === 'voiding' ? 'active' : ''}" data-rmode="voiding">🚽 Void Bladder</button>
+              <span class="telemetry-pill" id="telePhysio">GFR 125 mL/min</span>
+            </div>`
+          : physioState.sub === 'muscle'
           ? `<div class="slider-row" style="min-width:130px;margin-top:0;"><span>Move</span><input type="range" id="flexSlider" min="5" max="132" value="${physioState.flexionDeg}" /></div><span class="telemetry-pill" id="telePhysio">Active</span>`
           : physioState.chemSub === 'muscle_atp'
           ? `<button class="btn btn-primary" style="flex:0 0 auto;padding:5px 11px;" id="fireImpBtn">⚡ Fire Impulse</button><span class="telemetry-pill" id="telePhysio">Ready</span>`
@@ -1754,7 +1888,20 @@ function renderBottomDock() {
       b.addEventListener('click', () => {
         const v = b.dataset.ps;
         activePinCard = null;
-        if (['arm', 'knee', 'ankle', 'breathing'].includes(v)) {
+        if (['gi_tract', 'villus_micro', 'liver_bile', 'renal_urinary'].includes(v)) {
+          physioState.sub = 'digestive';
+          physioState.digestSub = v;
+          engine.setPhysioSub('digestive');
+          engine.digestMod.setParams({
+            subMode: v,
+            playing: physioState.digestPlaying,
+            celiacAtrophy: physioState.celiacAtrophy,
+            cckMeal: physioState.cckMeal,
+            renalMode: physioState.renalMode,
+          });
+          const cam = engine.digestMod.getCameraForSubMode(v);
+          if (cam) engine.flyTo(cam.pos, cam.target, 0.45);
+        } else if (['arm', 'knee', 'ankle', 'breathing'].includes(v)) {
           physioState.sub = 'muscle';
           physioState.region = v;
           physioState.autoAnimate = true;
@@ -1768,6 +1915,45 @@ function renderBottomDock() {
           engine.setPhysioSub('chemical');
           engine.chemMod.setParams({ subMode: physioState.chemSub });
         }
+        renderPhysioGuide();
+        renderBottomDock();
+      });
+    });
+    const giPlay = document.getElementById('giPlayBtn');
+    if (giPlay) {
+      giPlay.addEventListener('click', () => {
+        physioState.digestPlaying = !physioState.digestPlaying;
+        engine.digestMod.setParams({ playing: physioState.digestPlaying });
+        renderBottomDock();
+      });
+    }
+    bottomDock.querySelectorAll('[data-gistage]').forEach((b) => {
+      b.addEventListener('click', () => {
+        engine.digestMod.setParams({ stageIdx: parseInt(b.dataset.gistage, 10) });
+      });
+    });
+    const celBtn = document.getElementById('celiacBtn');
+    if (celBtn) {
+      celBtn.addEventListener('click', () => {
+        physioState.celiacAtrophy = !physioState.celiacAtrophy;
+        engine.digestMod.setParams({ celiacAtrophy: physioState.celiacAtrophy });
+        renderPhysioGuide();
+        renderBottomDock();
+      });
+    }
+    const cckBtn = document.getElementById('cckBtn');
+    if (cckBtn) {
+      cckBtn.addEventListener('click', () => {
+        physioState.cckMeal = !physioState.cckMeal;
+        engine.digestMod.setParams({ cckMeal: physioState.cckMeal });
+        renderPhysioGuide();
+        renderBottomDock();
+      });
+    }
+    bottomDock.querySelectorAll('[data-rmode]').forEach((b) => {
+      b.addEventListener('click', () => {
+        physioState.renalMode = b.dataset.rmode;
+        engine.digestMod.setParams({ renalMode: physioState.renalMode });
         renderPhysioGuide();
         renderBottomDock();
       });
@@ -1800,14 +1986,19 @@ function updateTelemetry(mode, data) {
     const el = document.getElementById('teleBlood');
     if (el) el.textContent = `${data.bpm} BPM · CO: ${data.cardiacOutput} · ${data.cyclePhase}`;
   } else if (mode === 'physio') {
+    stepBanner.classList.remove('active');
     const el = document.getElementById('telePhysio');
-    if (!el) return;
-    if (physioState.sub === 'muscle' && data.flexionDeg !== undefined) {
-      el.textContent = `${data.bicepsState}`;
-      const sl = document.getElementById('flexSlider');
-      if (sl && physioState.autoAnimate) sl.value = data.flexionDeg;
-    } else if (data.stepLabel) {
-      el.textContent = data.stepLabel;
+    if (physioState.sub === 'digestive') {
+      if (el && data.stageLabel) el.textContent = data.stageLabel;
+    } else {
+      if (!el) return;
+      if (physioState.sub === 'muscle' && data.flexionDeg !== undefined) {
+        el.textContent = `${data.bicepsState}`;
+        const sl = document.getElementById('flexSlider');
+        if (sl && physioState.autoAnimate) sl.value = data.flexionDeg;
+      } else if (data.stepLabel) {
+        el.textContent = data.stepLabel;
+      }
     }
   }
 }
@@ -2246,7 +2437,19 @@ function switchMode(newMode) {
     renderSkinHandGuide();
   }
   else if (newMode === 'blood') renderBloodGuide();
-  else if (newMode === 'physio') renderPhysioGuide();
+  else if (newMode === 'physio') {
+    engine.setPhysioSub(physioState.sub);
+    if (physioState.sub === 'digestive') {
+      engine.digestMod.setParams({
+        subMode: physioState.digestSub,
+        playing: physioState.digestPlaying,
+        celiacAtrophy: physioState.celiacAtrophy,
+        cckMeal: physioState.cckMeal,
+        renalMode: physioState.renalMode,
+      });
+    }
+    renderPhysioGuide();
+  }
   else if (newMode === 'quiz') {
     showQuizSubView('path');
   }

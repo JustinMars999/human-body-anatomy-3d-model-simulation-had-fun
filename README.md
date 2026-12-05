@@ -41,8 +41,12 @@ Open directly on **Laptop, iPad, or Phone** (all 3D medical scan models stream d
    - **ENT & Special Senses:** Human Eye cross-section with live light refraction, Otoscopic Human Ear (Cone of Light, Malleus/Incus/Stirrup Stapes, Mastoid Air Cells, Semicircular Canals, Cochlea & CN VII/VIII), and Mid-Sagittal Hemisected Real Z-Anatomy Skull + ENT Airway & Animated Nasal Airflow.
    - **Microscopic Skin Histology & Surgical Hand/Leg:** Thermoregulation sweating/goosebumps block, Real Z-Anatomy Carpal Tunnel Release with Ghost Muscles, and Real Z-Anatomy Surgical Leg/Knee/Foot with Femoral–Dorsalis Pedis artery & Common Fibular nerve danger zone.
 
-6. **❤️ Blood Flow Hemodynamics + 💪 Real Articulated Muscle & Chemical Labs**
-   - Real NIH CT beating 4-chamber heart & full-body vasculature (**45–180 BPM** & Cardiac Output telemetry), **Real Z-Anatomy articulated Arm/Elbow, Leg/Knee, Ankle/Foot & NIH CT Lungs Breathing Biomechanics**, **Alveolar $O_2/CO_2$ Gas Exchange**, and **Neuromuscular Junction $Ca^{2+}$ + ATP Sliding Filament** simulation.
+6. **❤️ Blood Flow Hemodynamics + 💪 Physio & Organ Systems (Eating/GI, Liver & Bile, Kidney & Bladder, MSK & Chem)**
+   - **Real NIH CT Digestive Process (Eating → Absorption):** 5-stage bolus→chyme→stool journey with peristalsis, gastric acid churning, live green bile & cyan pancreatic enzyme secretion, and Hepatic Portal Vein nutrient transport.
+   - **Liver Function & Green Bile Production:** Translucent real NIH CT Liver + 3D Hexagonal Hepatic Lobule showing counter-current blood (inward) vs. green bile (outward) flow + interactive **Fatty Meal (CCK Gallbladder Squeeze)**!
+   - **Kidney Filtration, 3D Nephron & Bladder Function:** Real NIH CT Kidneys & Bladder with peristaltic ureter drops, side-by-side 3D Nephron (Glomerulus → PCT → Loop of Henle → Collecting Duct), and **Normal / Dehydrated (High ADH Aquaporin-2) / Void Bladder** controls.
+   - **Microscopic Gut Villus & Celiac Disease:** Brush-border enterocytes, blood capillaries (glucose/amino acids) vs. central lymphatic lacteal (fat chylomicrons) + **Celiac Villous Atrophy** simulation.
+   - Real NIH CT beating 4-chamber heart (**45–180 BPM**), **Real Z-Anatomy articulated Arm/Elbow, Leg/Knee, Ankle/Foot & NIH CT Lungs Breathing**, **Alveolar $O_2/CO_2$ Gas Exchange**, and **Neuromuscular Junction $Ca^{2+}$ + ATP Sliding Filament**.
 
 7. **🎯 Oxbridge / USMLE Study Path & 60-Question Exam Bank**
    - 6 Duolingo-style study units, 12 real 3D organ spotters, 48 clinical SBAs, Daily 5 Challenge, 60s Time Trial, Bilingual EN/BM support, and compact **Critical Bio, Enzymes & NHS Quick-Notes** on every tab.
