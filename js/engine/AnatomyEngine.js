@@ -2,12 +2,13 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { CSS2DRenderer } from 'three/addons/renderers/CSS2DRenderer.js';
 import { buildRealBodyAtlas } from './builders/buildRealBodyAtlas.js?v=20';
-import { buildBloodFlowLab } from './builders/buildBloodFlowLab.js?v=21';
-import { buildMuscleBoneLab } from './builders/buildMuscleBoneLab.js?v=15';
-import { buildChemicalLab } from './builders/buildChemicalLab.js?v=14';
-import { buildSurgicalCircumcisionLab } from './builders/buildSurgicalCircumcisionLab.js?v=21';
-import { buildSkinHandLab } from './builders/buildSkinHandLab.js?v=21';
-import { buildBoneSkeletonLab } from './builders/buildBoneSkeletonLab.js?v=21';
+import { buildBloodFlowLab } from './builders/buildBloodFlowLab.js?v=23';
+import { buildMuscleBoneLab } from './builders/buildMuscleBoneLab.js?v=23';
+import { buildChemicalLab } from './builders/buildChemicalLab.js?v=23';
+import { buildSurgicalCircumcisionLab } from './builders/buildSurgicalCircumcisionLab.js?v=23';
+import { buildSkinHandLab } from './builders/buildSkinHandLab.js?v=23';
+import { buildBoneSkeletonLab } from './builders/buildBoneSkeletonLab.js?v=23';
+import { buildNervousSystemLab } from './builders/buildNervousSystemLab.js?v=23';
 import { setLabelsVisible } from './labels.js?v=14';
 
 export class AnatomyEngine {
@@ -133,10 +134,11 @@ export class AnatomyEngine {
     this.skinHandMod = buildSkinHandLab(onPinInfo);
     this.boneMod = buildBoneSkeletonLab(onPinInfo);
     this.bloodMod = buildBloodFlowLab(onPinInfo);
+    this.nervousMod = buildNervousSystemLab(onPinInfo);
     this.muscleMod = buildMuscleBoneLab(onPinInfo);
-    this.chemMod = buildChemicalLab();
+    this.chemMod = buildChemicalLab(onPinInfo);
 
-    [this.atlasMod, this.boneMod, this.surgicalMod, this.skinHandMod, this.bloodMod, this.muscleMod, this.chemMod].forEach((m) => {
+    [this.atlasMod, this.boneMod, this.surgicalMod, this.skinHandMod, this.bloodMod, this.nervousMod, this.muscleMod, this.chemMod].forEach((m) => {
       m.root.visible = false;
       this.scene.add(m.root);
     });
@@ -169,7 +171,7 @@ export class AnatomyEngine {
   setShowLabels(show) {
     this.showLabels = show;
     this.atlasMod.setShowLabels(show);
-    [this.boneMod, this.surgicalMod, this.skinHandMod, this.bloodMod, this.muscleMod, this.chemMod].forEach((m) => {
+    [this.boneMod, this.surgicalMod, this.skinHandMod, this.bloodMod, this.nervousMod, this.muscleMod, this.chemMod].forEach((m) => {
       setLabelsVisible(m.root, show);
     });
     this._syncActiveLabelVisibility();
@@ -183,6 +185,7 @@ export class AnatomyEngine {
       [this.surgicalMod.root, this.mode === 'surgical' && this.showLabels],
       [this.skinHandMod.root, this.mode === 'skin_hand' && this.showLabels],
       [this.bloodMod.root, this.mode === 'blood' && this.showLabels],
+      [this.nervousMod.root, this.mode === 'nervous' && this.showLabels],
       [this.muscleMod.root, this.mode === 'physio' && this.physioSub === 'muscle' && this.showLabels],
       [this.chemMod.root, this.mode === 'physio' && this.physioSub === 'chemical' && this.showLabels],
     ];
@@ -206,6 +209,7 @@ export class AnatomyEngine {
     this.surgicalMod.root.visible = newMode === 'surgical';
     this.skinHandMod.root.visible = newMode === 'skin_hand';
     this.bloodMod.root.visible = newMode === 'blood';
+    this.nervousMod.root.visible = newMode === 'nervous';
     this.muscleMod.root.visible = newMode === 'physio' && this.physioSub === 'muscle';
     this.chemMod.root.visible = newMode === 'physio' && this.physioSub === 'chemical';
 
@@ -237,6 +241,7 @@ export class AnatomyEngine {
     if (this.mode === 'surgical') return this.surgicalMod;
     if (this.mode === 'skin_hand') return this.skinHandMod;
     if (this.mode === 'blood') return this.bloodMod;
+    if (this.mode === 'nervous') return this.nervousMod;
     if (this.mode === 'physio') return this.physioSub === 'muscle' ? this.muscleMod : this.chemMod;
     return this.atlasMod;
   }
@@ -353,7 +358,7 @@ export class AnatomyEngine {
   }
 
   _raycastActiveModuleMesh(clientX, clientY) {
-    if (!['skeleton', 'blood', 'skin_hand'].includes(this.mode)) return null;
+    if (!['skeleton', 'blood', 'skin_hand', 'nervous', 'physio'].includes(this.mode)) return null;
     const active = this._getActiveModule();
     if (!active || !active.root) return null;
     const rect = this.renderer.domElement.getBoundingClientRect();

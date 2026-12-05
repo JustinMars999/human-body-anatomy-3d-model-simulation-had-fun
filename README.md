@@ -19,7 +19,15 @@ Open directly on **Laptop, iPad, or Phone** (all 3D medical scan models stream d
    - **3D Surgical Cross-Section Slicing Planes:** Live **Axial, Sagittal, and Coronal** CT slicing planes cut straight through real 3D organs.
    - **Dissection Controls:** Click any organ or internal sub-mesh to inspect **Surgical Landmarks, Clinical Pearls, and Exam Mnemonics**, plus **Hide/Peel, Isolate, Explode, X-Ray Mode**, and on-demand HD **Full Vasculature** & **Body Skin Shell**.
 
-2. **🔪 Surgical Skills Trainer: Male Circumcision (5 Real Hospital Methods)**
+2. **🦴 Real Z-Anatomy 206-Bone Osteology & Microstructure Lab**
+   - Streams all **206 real CT-derived human bones** from Z-Anatomy (`body.glb`) across 8 interactive stations: **Full Skeleton (206)**, **Skull (22)**, **Spine & Pelvis**, **Ribcage & Shoulder**, **Hand & Wrist (27)**, **Foot & Ankle (26)**, **Coronal-Clipped Real Femur Cutaway (Red/Yellow Marrow & Epiphyseal Line)**, and **Microscopic Haversian Osteon Wedge (Lamellae, Osteocytes, Canaliculi, Volkmann's Canals & Sharpey's Fibers)**.
+
+3. **🧠 Nervous System, Allen 3D Brain & Neurophysiology Lab**
+   - **Real Allen Institute 3D Human Brain (141 Regions):** Click any gyrus or toggle **Glass Cortex** to inspect deep Thalamus, Hippocampus, Amygdala, Cerebellum & Brainstem.
+   - **Full-Body CNS & PNS Pathways:** Real Allen Brain + Real NIH CT Spinal Cord inside a translucent body contour with animated Motor (Efferent) & Sensory (Afferent) impulses through Brachial, Vagus & Sciatic/Femoral plexuses.
+   - **Myelinated Motor Neuron & Synaptic Cleft:** Compare healthy **Saltatory Conduction (120 m/s)** vs. simulated **Multiple Sclerosis (MS) Demyelination (12 m/s)**.
+
+4. **🔪 Surgical Skills Trainer: Male Circumcision (5 Real Hospital Methods)**
    - Clean medical silicone-trainer simulator covering all 5 clinical techniques:
      - **01 Forceps-Guided Method** (WHO Standard)
      - **02 Sleeve Resection Method** (Precision dual-cuff technique)
@@ -28,15 +36,16 @@ Open directly on **Laptop, iPad, or Phone** (all 3D medical scan models stream d
      - **05 Disposable Circular Stapler (ZSR)** — Interactive animated 3D stapler with labeled clinical parts (*Inner & Outer Bell, Circular Blade, Stapling Mechanism, Protective Cap, Host Shell, Handles, Adjusting Knob*).
    - Includes **Dorsal Penile Nerve Block (DPNB) Anesthesia Safety Protocol** (plain 1% Lidocaine without adrenaline!), **Instrument Tray Checklist**, and **Before vs. After Clinical Table**.
 
-3. **🔬 Microscopic Skin Histology & Surgical Hand Lab**
-   - **3D Skin Histology Block:** Epidermis, Dermis, Hypodermis (adipose), Hair Follicles, Arrector Pili Muscle, Sebaceous & Eccrine Sweat Glands, Pacinian Corpuscle, Cutaneous Vascular Plexus, Sensory Nerves + **1st/2nd/3rd Degree Burn Depth Guide**.
-   - **Surgical Hand & Wrist (Carpal Tunnel):** Palmar anatomy showing **Transverse Carpal Ligament, Median Nerve, 9 Flexor Tendons, Lumbricals, Abductor Pollicis Brevis, Flexor Carpi Ulnaris**, with an interactive **"Release Carpal Ligament (Surgery)"** button!
+5. **🔬 Organs, ENT, Reproductive & Microscopic Labs**
+   - **Female & Male Pelvic Anatomy:** Real NIH Visible Human CT Uterus, Fallopian Tubes, Ovaries, Ureters, Bladder, Prostate & clipped Bony Pelvis.
+   - **ENT & Special Senses:** Human Eye cross-section with live light refraction, Otoscopic Human Ear (Cone of Light, Malleus/Incus/Stirrup Stapes, Mastoid Air Cells, Semicircular Canals, Cochlea & CN VII/VIII), and Mid-Sagittal Hemisected Real Z-Anatomy Skull + ENT Airway & Animated Nasal Airflow.
+   - **Microscopic Skin Histology & Surgical Hand/Leg:** Thermoregulation sweating/goosebumps block, Real Z-Anatomy Carpal Tunnel Release with Ghost Muscles, and Real Z-Anatomy Surgical Leg/Knee/Foot with Femoral–Dorsalis Pedis artery & Common Fibular nerve danger zone.
 
-4. **❤️ Blood Flow Hemodynamics + 🧪 Muscle & Chemical Labs**
-   - Beating 4-chamber heart with **Heart Rate (45–180 BPM)** and **Cardiac Output** telemetry, **Elbow Class-3 Lever Biomechanics**, **Alveolar $O_2/CO_2$ Gas Exchange**, and **Neuromuscular Junction $Ca^{2+}$ + ATP Sliding Filament** simulation.
+6. **❤️ Blood Flow Hemodynamics + 💪 Real Articulated Muscle & Chemical Labs**
+   - Real NIH CT beating 4-chamber heart & full-body vasculature (**45–180 BPM** & Cardiac Output telemetry), **Real Z-Anatomy articulated Arm/Elbow, Leg/Knee, Ankle/Foot & NIH CT Lungs Breathing Biomechanics**, **Alveolar $O_2/CO_2$ Gas Exchange**, and **Neuromuscular Junction $Ca^{2+}$ + ATP Sliding Filament** simulation.
 
-5. **🎯 OSCE Surgical Anatomy Exam Quiz**
-   - 10 clinical OSCE stations directly on the real NIH Visible Human 3D organs with surgical hints, score, and streak tracking.
+7. **🎯 Oxbridge / USMLE Study Path & 60-Question Exam Bank**
+   - 6 Duolingo-style study units, 12 real 3D organ spotters, 48 clinical SBAs, Daily 5 Challenge, 60s Time Trial, Bilingual EN/BM support, and compact **Critical Bio, Enzymes & NHS Quick-Notes** on every tab.
 
 ---
 

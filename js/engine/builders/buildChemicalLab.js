@@ -1,8 +1,16 @@
 import * as THREE from 'three';
+import { makePinLabel } from '../labels.js';
 
-export function buildChemicalLab() {
+export function buildChemicalLab(onLabelSelect = null) {
   const root = new THREE.Group();
   root.name = 'ChemicalLabRoot';
+
+  const addPin = (parent, text, pos, color, fn) => {
+    const p = makePinLabel(text, { color, onClick: () => onLabelSelect && onLabelSelect(text, fn) });
+    p.position.set(...pos);
+    parent.add(p);
+    return p;
+  };
 
   const state = {
     subMode: 'gas_exchange', // 'gas_exchange' | 'muscle_atp'
@@ -117,6 +125,10 @@ export function buildChemicalLab() {
     });
   }
 
+  addPin(gasGroup, 'Alveolus (Type I & II Pneumocytes)', [0.0, 1.48, 0.12], '#ec4899', 'Air sac coated in DPPC Surfactant (reduces surface tension to prevent alveolar collapse / neonatal RDS!).');
+  addPin(gasGroup, 'Respiratory Membrane (0.5 μm)', [0.82, -0.26, 0.16], '#0284c7', 'Ultra-thin diffusion barrier: Alveolar epithelium + fused Basement Membrane + Capillary endothelium (Fick\'s Law!).');
+  addPin(gasGroup, 'Pulmonary Capillary & Hemoglobin (Hb)', [-1.25, -0.78, 0.18], '#dc2626', 'Venous Hb picks up 4 O₂ molecules (turning bright crimson) while Carbonic Anhydrase converts HCO₃⁻ → CO₂ for exhalation!');
+
   // =========================================================================
   // SUB-MODE 2: NEUROMUSCULAR JUNCTION & SLIDING FILAMENT (Ca2+ + ATP!)
   // =========================================================================
@@ -224,6 +236,10 @@ export function buildChemicalLab() {
       z: 0.12 + (Math.random() - 0.5) * 0.2,
     });
   }
+
+  addPin(atpGroup, 'Motor Neuron Terminal (ACh Release)', [0.42, 1.38, 0.14], '#eab308', 'Action potential opens presynaptic Ca²⁺ channels → releases Acetylcholine across the Neuromuscular Junction (blocked in Myasthenia Gravis!).');
+  addPin(atpGroup, 'Z-Discs & Thin Actin Filaments', [-1.52, 0.44, 0.18], '#0284c7', 'Ca²⁺ binds Troponin C → shifts Tropomyosin off Actin binding sites so Myosin heads pull Z-discs inward!');
+  addPin(atpGroup, 'Myosin Thick Filament & ATP Power Stroke', [0.0, -0.96, 0.18], '#dc2626', 'Myosin ATPase hydrolyzes ATP → ADP + Pi to cock & pull Actin; fresh ATP is required to DETACH (no ATP after death = Rigor Mortis!).');
 
   const triggerImpulse = () => {
     state.impulseTimer = 0.001; // starts a 4.2s full contraction chemistry cycle

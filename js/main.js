@@ -1,7 +1,7 @@
-import { AnatomyEngine } from './engine/AnatomyEngine.js?v=21';
+import { AnatomyEngine } from './engine/AnatomyEngine.js?v=23';
 import { NIH_ORGANS, NIH_ORGAN_LIST, NIH_SYSTEMS } from './data/nihCatalog.js?v=14';
 import { MEDICAL_EXAM_60 } from './data/medicalExamBank.js?v=19';
-import { BM_SYSTEMS, BM_ORGANS, UI_LABELS, STUDY_UNITS, MEDICAL_RANKS, CLINICAL_QUICK_NOTES, MODULE_QUICK_NOTES } from './data/i18nGlossary.js?v=20';
+import { BM_SYSTEMS, BM_ORGANS, UI_LABELS, STUDY_UNITS, MEDICAL_RANKS, CLINICAL_QUICK_NOTES, MODULE_QUICK_NOTES } from './data/i18nGlossary.js?v=23';
 import { SurgicalVideoPlayer } from './ui/surgicalVideoPlayer.js?v=14';
 
 // === DOM ===
@@ -85,9 +85,10 @@ let quizSeconds = 0;
 let quizCountdown = 60;
 let quizTimerHandle = null;
 
-const boneState = { subMode: 'full_skeleton', showOutline: false, view: 'anterior' };
+const boneState = { subMode: 'full_skeleton', showOutline: false, view: 'anterior', cutaway: true };
+const nervousState = { subMode: 'brain_3d', glassCortex: false, demyelinated: false, playing: true };
 const surgicalState = { method: 'stapler_zsr', stage: 2, walkthroughPlaying: false, videoOpen: false };
-const skinHandState = { subMode: 'female_repro', carpalReleased: false, maleCircumcised: false, skinTemp: 'hot' };
+const skinHandState = { subMode: 'female_repro', carpalReleased: false, maleCircumcised: false, skinTemp: 'hot', showMuscles: true };
 const bloodState = { bpm: 72, cutaway: false, playing: true };
 const physioState = { sub: 'muscle', region: 'arm', flexionDeg: 50, autoAnimate: true, chemSub: 'gas_exchange' };
 
@@ -193,6 +194,7 @@ rightPanelBody.addEventListener('click', (e) => {
 function refreshCurrentRightPanel() {
   if (currentMode === 'atlas') renderAtlasInspector(engine.selectedOrganId, engine.selectedSubmeshName);
   else if (currentMode === 'skeleton') renderBoneSkeletonGuide();
+  else if (currentMode === 'nervous') renderNervousGuide();
   else if (currentMode === 'surgical') renderSurgicalCircumcisionGuide();
   else if (currentMode === 'skin_hand') renderSkinHandGuide();
   else if (currentMode === 'blood') renderBloodGuide();
@@ -388,9 +390,29 @@ function getGlobalSearchItems() {
       },
     });
   });
+  [
+    ['brain_3d', 'Allen 3D Human Brain (141 Regions + Deep Limbic)', 'Frontal, Parietal, Temporal, Occipital, Cerebellum, Brainstem, Thalamus, Hippocampus'],
+    ['cns_pns', 'Full-Body Nervous System (CNS & PNS Plexuses)', 'Brain, Spinal Cord, Vagus CN X, Brachial Plexus, Sciatic & Femoral Nerves'],
+    ['neuron_synapse', 'Myelinated Motor Neuron & Synaptic Cleft', 'Saltatory Conduction, Nodes of Ranvier, Multiple Sclerosis Demyelination, ACh'],
+  ].forEach(([sub, title, subText]) => {
+    items.push({
+      title,
+      sub: subText,
+      tag: 'Nervous',
+      go: () => {
+        nervousState.subMode = sub;
+        switchMode('nervous');
+        const cam = engine.nervousMod.getCameraForSubMode(sub);
+        if (cam) engine.flyTo(cam.pos, cam.target, 0.45);
+      },
+    });
+  });
   items.push(
     { title: 'Full-Body Blood Circulation & Heart', sub: 'BPM, Cardiac Output, Carotid/Brachial/Radial/Femoral pulses', tag: 'Blood', go: () => switchMode('blood') },
-    { title: 'Chest & Breathing (Lungs & Diaphragm)', sub: 'Boyle\'s Law, Phrenic Nerve C3–C5, Intercostals & Airflow', tag: 'Muscle/Chem', go: () => { physioState.sub = 'muscle'; physioState.region = 'breathing'; switchMode('physio'); engine.setPhysioSub('muscle'); engine.muscleMod.setParams({ region: 'breathing', autoAnimate: true }); renderBottomDock(); } },
+    { title: 'Arm & Elbow Biomechanics (Biceps · Triceps)', sub: 'Real Z-Anatomy Humerus, Radius, Ulna, 27-Bone Hand · Class 3 Lever', tag: 'Muscle/Chem', go: () => { physioState.sub = 'muscle'; physioState.region = 'arm'; switchMode('physio'); engine.setPhysioSub('muscle'); engine.muscleMod.setParams({ region: 'arm', autoAnimate: true }); engine.flyTo(engine.muscleMod.getCameraForRegion('arm').pos, engine.muscleMod.getCameraForRegion('arm').target, 0.45); renderBottomDock(); } },
+    { title: 'Leg & Knee Biomechanics (Quads · Hamstrings)', sub: 'Real Z-Anatomy Femur, Patella, Tibia, Fibula & 26-Bone Foot', tag: 'Muscle/Chem', go: () => { physioState.sub = 'muscle'; physioState.region = 'knee'; switchMode('physio'); engine.setPhysioSub('muscle'); engine.muscleMod.setParams({ region: 'knee', autoAnimate: true }); engine.flyTo(engine.muscleMod.getCameraForRegion('knee').pos, engine.muscleMod.getCameraForRegion('knee').target, 0.45); renderBottomDock(); } },
+    { title: 'Ankle & Foot Biomechanics (Achilles · Class 2 Lever)', sub: 'Real Z-Anatomy Tibia, Fibula, 26-Bone Foot, Gastrocnemius & Soleus', tag: 'Muscle/Chem', go: () => { physioState.sub = 'muscle'; physioState.region = 'ankle'; switchMode('physio'); engine.setPhysioSub('muscle'); engine.muscleMod.setParams({ region: 'ankle', autoAnimate: true }); engine.flyTo(engine.muscleMod.getCameraForRegion('ankle').pos, engine.muscleMod.getCameraForRegion('ankle').target, 0.45); renderBottomDock(); } },
+    { title: 'Chest & Breathing (Real CT Lungs & Diaphragm)', sub: 'Real Z-Anatomy Ribcage, NIH CT Lungs/Trachea, Boyle\'s Law & Phrenic C3–C5', tag: 'Muscle/Chem', go: () => { physioState.sub = 'muscle'; physioState.region = 'breathing'; switchMode('physio'); engine.setPhysioSub('muscle'); engine.muscleMod.setParams({ region: 'breathing', autoAnimate: true }); engine.flyTo(engine.muscleMod.getCameraForRegion('breathing').pos, engine.muscleMod.getCameraForRegion('breathing').target, 0.45); renderBottomDock(); } },
     { title: 'Alveolar Gas Exchange (O₂ / CO₂)', sub: 'Hemoglobin binding Hb(O₂)₄ & Bicarbonate buffer', tag: 'Chemistry', go: () => { physioState.sub = 'chemical'; physioState.chemSub = 'gas_exchange'; switchMode('physio'); engine.setPhysioSub('chemical'); engine.chemMod.setParams({ subMode: 'gas_exchange' }); renderPhysioGuide(); renderBottomDock(); } },
     { title: 'Muscle Contraction Chemistry (Ca²⁺ + ATP)', sub: 'Neuromuscular junction, Troponin, Actin-Myosin power stroke', tag: 'Chemistry', go: () => { physioState.sub = 'chemical'; physioState.chemSub = 'muscle_atp'; switchMode('physio'); engine.setPhysioSub('chemical'); engine.chemMod.setParams({ subMode: 'muscle_atp' }); renderPhysioGuide(); renderBottomDock(); } }
   );
@@ -990,6 +1012,58 @@ function renderBoneSkeletonGuide() {
   insertModuleQuickNote(boneState.subMode);
 }
 
+function renderNervousGuide() {
+  if (nervousState.subMode === 'brain_3d') {
+    rightPanelTitle.textContent = '🧠 Allen 3D Human Brain (141 Regions)';
+    rightPanelBody.innerHTML = `
+      ${pinFocusHtml()}
+      <span class="badge">ALLEN INSTITUTE 3D BRAIN · MRI / CT MESH</span>
+      <p class="inspect-summary">Hover or click any cortical gyrus directly on the real <strong>Allen Institute 3D Human Brain</strong>! Toggle <strong>🔮 Glass Cortex</strong> below to reveal the glowing deep <strong>Thalamus, Hippocampus, Amygdala &amp; Brainstem</strong>.</p>
+      <div class="info-box clinical-box">
+        <h4>🩺 High-Yield Neuroanatomy Localization</h4>
+        <ul>
+          <li><strong>Frontal Lobe:</strong> Primary Motor Cortex (precentral gyrus) &amp; <strong>Broca's Area</strong> (expressive non-fluent aphasia!).</li>
+          <li><strong>Temporal Lobe:</strong> <strong>Wernicke's Area</strong> (receptive fluent aphasia) + medial <strong>Hippocampus</strong> (memory).</li>
+          <li><strong>Cerebellum ("DANISH"):</strong> Dysdiadochokinesia, Ataxia, Nystagmus, Intention tremor, Slurred speech, Hypotonia.</li>
+          <li><strong>Circle of Willis:</strong> Anterior/Middle/Posterior Cerebral Arteries — MCA stroke causes contralateral face/arm weakness + aphasia!</li>
+        </ul>
+      </div>
+    `;
+  } else if (nervousState.subMode === 'cns_pns') {
+    rightPanelTitle.textContent = '⚡ Full-Body CNS & PNS Pathways';
+    rightPanelBody.innerHTML = `
+      ${pinFocusHtml()}
+      <span class="badge">GOLD = MOTOR (EFFERENT) · CYAN = SENSORY (AFFERENT)</span>
+      <p class="inspect-summary">Real <strong>Allen Brain + NIH CT Spinal Cord</strong> inside a translucent body shell showing live <strong>Motor (Gold)</strong> &amp; <strong>Sensory (Cyan)</strong> action potentials flowing through the Brachial, Vagus &amp; Lumbosacral plexuses!</p>
+      <div class="info-box mnemonic-box">
+        <h4>💡 Classic Neuro Exam Mnemonics</h4>
+        <ul>
+          <li><strong>"SAME DAVE":</strong> <strong>S</strong>ensory <strong>A</strong>fferent (Dorsal root) · <strong>M</strong>otor <strong>E</strong>fferent (Ventral root)!</li>
+          <li><strong>Brachial Plexus (C5–T1):</strong> <em>"Randy Travis Drinks Cold Beer"</em> (Roots → Trunks → Divisions → Cords → Branches).</li>
+          <li><strong>Lumbar Puncture Safety:</strong> Adult spinal cord ends at <strong>L1–L2</strong> (Conus Medullaris) → insert needle safely at <strong>L3/L4 or L4/L5</strong>!</li>
+        </ul>
+      </div>
+    `;
+  } else {
+    rightPanelTitle.textContent = '🔬 Motor Neuron & Synaptic Cleft';
+    rightPanelBody.innerHTML = `
+      ${pinFocusHtml()}
+      <span class="badge">${nervousState.demyelinated ? '⚠️ MULTIPLE SCLEROSIS DEMYELINATION (12 m/s)' : '⚡ SALTATORY CONDUCTION (120 m/s)'}</span>
+      <p class="inspect-summary">Watch the electrical <strong>Action Potential</strong> leap between <strong>Nodes of Ranvier</strong> and trigger neurotransmitter vesicle release across the <strong>Synaptic Cleft</strong>. Toggle <strong>Demyelination (MS)</strong> below to compare conduction speed!</p>
+      <div class="info-box clinical-box">
+        <h4>⚡ Action Potential Ion Phases (OSCE Classic!)</h4>
+        <ul>
+          <li><strong>Resting Potential (-70 mV):</strong> Maintained by <strong>Na⁺/K⁺-ATPase</strong> (3 Na⁺ out, 2 K⁺ in).</li>
+          <li><strong>Depolarization (-55 mV → +30 mV):</strong> Voltage-gated <strong>Na⁺ channels</strong> open rapidly at the Axon Hillock.</li>
+          <li><strong>Repolarization:</strong> Na⁺ channels inactivate &amp; voltage-gated <strong>K⁺ channels</strong> open.</li>
+          <li><strong>Myelin &amp; Disease:</strong> CNS = <strong>Oligodendrocytes</strong> (damaged in Multiple Sclerosis); PNS = <strong>Schwann Cells</strong> (damaged in Guillain-Barré Syndrome!).</li>
+        </ul>
+      </div>
+    `;
+  }
+  insertModuleQuickNote(nervousState.subMode);
+}
+
 function renderSurgicalCircumcisionGuide() {
   rightPanelTitle.textContent = '🔪 NHS Surgical Guide: Circumcision';
   const methodGuides = {
@@ -1407,6 +1481,8 @@ function renderBottomDock() {
               <button class="chip-btn ${boneState.view === 'posterior' ? 'active' : ''}" data-bv="posterior">Posterior</button>
               <button class="chip-btn ${boneState.showOutline ? 'active' : ''}" id="boneOutlineBtn">👻 Outline</button>
             </div>`
+          : boneState.subMode === 'long_bone'
+          ? `<button class="btn btn-primary" style="flex:0 0 auto;padding:5px 11px;" id="femurCutBtn">${boneState.cutaway ? '🦴 Show Intact Femur' : '🔪 Coronal Marrow Cutaway'}</button>`
           : ''
       }
     `;
@@ -1415,7 +1491,7 @@ function renderBottomDock() {
         boneState.subMode = b.dataset.bs;
         boneState.view = 'anterior';
         activePinCard = null;
-        engine.boneMod.setParams({ subMode: boneState.subMode });
+        engine.boneMod.setParams({ subMode: boneState.subMode, cutaway: boneState.cutaway });
         const cam = engine.boneMod.getCameraForSubMode(boneState.subMode, 'anterior');
         if (cam) engine.flyTo(cam.pos, cam.target, 0.45);
         renderBoneSkeletonGuide();
@@ -1435,6 +1511,71 @@ function renderBottomDock() {
       outBtn.addEventListener('click', () => {
         boneState.showOutline = !boneState.showOutline;
         engine.boneMod.setParams({ showOutline: boneState.showOutline });
+        renderBottomDock();
+      });
+    }
+    const femCutBtn = document.getElementById('femurCutBtn');
+    if (femCutBtn) {
+      femCutBtn.addEventListener('click', () => {
+        boneState.cutaway = !boneState.cutaway;
+        engine.boneMod.setParams({ cutaway: boneState.cutaway });
+        renderBottomDock();
+      });
+    }
+  } else if (currentMode === 'nervous') {
+    bottomDock.innerHTML = `
+      <div class="chip-grid">
+        <button class="chip-btn ${nervousState.subMode === 'brain_3d' ? 'active' : ''}" data-ns="brain_3d">🧠 3D Brain (141)</button>
+        <button class="chip-btn ${nervousState.subMode === 'cns_pns' ? 'active' : ''}" data-ns="cns_pns">⚡ Full CNS &amp; PNS</button>
+        <button class="chip-btn ${nervousState.subMode === 'neuron_synapse' ? 'active' : ''}" data-ns="neuron_synapse">🔬 Neuron &amp; Synapse</button>
+      </div>
+      ${
+        nervousState.subMode === 'brain_3d'
+          ? `<button class="btn btn-primary" style="flex:0 0 auto;padding:5px 11px;" id="glassCortexBtn">${nervousState.glassCortex ? '🧠 Solid Cortex' : '🔮 Glass Cortex (Deep Limbic)'}</button>`
+          : nervousState.subMode === 'neuron_synapse'
+          ? `<button class="btn btn-primary" style="flex:0 0 auto;padding:5px 11px;" id="demyelinBtn">${nervousState.demyelinated ? '⚡ Restore Healthy Myelin' : '⚠️ Simulate MS Demyelination'}</button><span class="telemetry-pill" id="teleNervous">${nervousState.demyelinated ? '12 m/s (MS)' : '120 m/s (Saltatory)'}</span>`
+          : `<button class="chip-btn ${nervousState.playing ? 'active' : ''}" id="cnsPlayBtn">${nervousState.playing ? '⏸ Pause Impulses' : '▶ Play Impulses'}</button><span class="telemetry-pill">Gold: Motor · Cyan: Sensory</span>`
+      }
+    `;
+    bottomDock.querySelectorAll('[data-ns]').forEach((b) => {
+      b.addEventListener('click', () => {
+        nervousState.subMode = b.dataset.ns;
+        activePinCard = null;
+        engine.nervousMod.setParams({
+          subMode: nervousState.subMode,
+          glassCortex: nervousState.glassCortex,
+          demyelinated: nervousState.demyelinated,
+          playing: nervousState.playing,
+        });
+        const cam = engine.nervousMod.getCameraForSubMode(nervousState.subMode);
+        if (cam) engine.flyTo(cam.pos, cam.target, 0.45);
+        renderNervousGuide();
+        renderBottomDock();
+      });
+    });
+    const gcBtn = document.getElementById('glassCortexBtn');
+    if (gcBtn) {
+      gcBtn.addEventListener('click', () => {
+        nervousState.glassCortex = !nervousState.glassCortex;
+        engine.nervousMod.setParams({ glassCortex: nervousState.glassCortex });
+        renderNervousGuide();
+        renderBottomDock();
+      });
+    }
+    const dmBtn = document.getElementById('demyelinBtn');
+    if (dmBtn) {
+      dmBtn.addEventListener('click', () => {
+        nervousState.demyelinated = !nervousState.demyelinated;
+        engine.nervousMod.setParams({ demyelinated: nervousState.demyelinated });
+        renderNervousGuide();
+        renderBottomDock();
+      });
+    }
+    const cpBtn = document.getElementById('cnsPlayBtn');
+    if (cpBtn) {
+      cpBtn.addEventListener('click', () => {
+        nervousState.playing = !nervousState.playing;
+        engine.nervousMod.setParams({ playing: nervousState.playing });
         renderBottomDock();
       });
     }
@@ -1510,7 +1651,9 @@ function renderBottomDock() {
               <button class="chip-btn ${skinHandState.skinTemp === 'cold' ? 'active' : ''}" data-temp="cold">🥶 Cold (Goosebumps)</button>
             </div>`
           : skinHandState.subMode === 'hand_wrist'
-          ? `<button class="btn btn-primary" style="flex:0 0 auto;padding:5px 11px;" id="carpalRelBtn">${skinHandState.carpalReleased ? '↩ Restore Ligament' : '🔪 Release Carpal Ligament'}</button>`
+          ? `<div class="chip-grid"><button class="btn btn-primary" style="flex:0 0 auto;padding:5px 11px;" id="carpalRelBtn">${skinHandState.carpalReleased ? '↩ Restore Ligament' : '🔪 Release Carpal Ligament'}</button><button class="chip-btn ${!skinHandState.showMuscles ? 'active' : ''}" id="ghostMusclesBtn">${skinHandState.showMuscles ? '◐ Ghost Muscles' : '💪 Show Muscles'}</button></div>`
+          : skinHandState.subMode === 'leg_knee'
+          ? `<button class="chip-btn ${!skinHandState.showMuscles ? 'active' : ''}" id="ghostMusclesBtn">${skinHandState.showMuscles ? '◐ Ghost Muscles (See Bones & Nerves)' : '💪 Show Leg Muscles'}</button>`
           : skinHandState.subMode === 'male_repro'
           ? `<button class="btn btn-primary" style="flex:0 0 auto;padding:5px 11px;" id="maleCircBtn">${skinHandState.maleCircumcised ? '↩ Show Before Circumcision' : '✨ Show After Circumcision'}</button>`
           : ''
@@ -1528,7 +1671,7 @@ function renderBottomDock() {
       b.addEventListener('click', () => {
         skinHandState.subMode = b.dataset.sh;
         activePinCard = null;
-        engine.skinHandMod.setParams({ subMode: skinHandState.subMode, maleCircumcised: skinHandState.maleCircumcised });
+        engine.skinHandMod.setParams({ subMode: skinHandState.subMode, maleCircumcised: skinHandState.maleCircumcised, showMuscles: skinHandState.showMuscles });
         const cam = engine.skinHandMod.getCameraForSubMode && engine.skinHandMod.getCameraForSubMode(skinHandState.subMode);
         if (cam) engine.flyTo(cam.pos, cam.target, 0.45);
         renderSkinHandGuide();
@@ -1540,6 +1683,14 @@ function renderBottomDock() {
       relBtn.addEventListener('click', () => {
         skinHandState.carpalReleased = !skinHandState.carpalReleased;
         engine.skinHandMod.setParams({ carpalReleased: skinHandState.carpalReleased });
+        renderBottomDock();
+      });
+    }
+    const gmBtn = document.getElementById('ghostMusclesBtn');
+    if (gmBtn) {
+      gmBtn.addEventListener('click', () => {
+        skinHandState.showMuscles = !skinHandState.showMuscles;
+        engine.skinHandMod.setParams({ showMuscles: skinHandState.showMuscles });
         renderBottomDock();
       });
     }
@@ -1609,6 +1760,8 @@ function renderBottomDock() {
           physioState.autoAnimate = true;
           engine.setPhysioSub('muscle');
           engine.muscleMod.setParams({ region: v, autoAnimate: true });
+          const cam = engine.muscleMod.getCameraForRegion && engine.muscleMod.getCameraForRegion(v);
+          if (cam) engine.flyTo(cam.pos, cam.target, 0.45);
         } else {
           physioState.sub = 'chemical';
           physioState.chemSub = v === 'gas' ? 'gas_exchange' : 'muscle_atp';
@@ -1640,6 +1793,9 @@ function updateTelemetry(mode, data) {
       surgicalState.walkthroughPlaying = data.walkthroughPlaying;
       renderBottomDock();
     }
+  } else if (mode === 'nervous') {
+    const el = document.getElementById('teleNervous');
+    if (el && data.conductionVelocity) el.textContent = data.conductionVelocity;
   } else if (mode === 'blood') {
     const el = document.getElementById('teleBlood');
     if (el) el.textContent = `${data.bpm} BPM · CO: ${data.cardiacOutput} · ${data.cyclePhase}`;
@@ -2074,6 +2230,15 @@ function switchMode(newMode) {
   else if (newMode === 'skeleton') {
     engine.boneMod.setParams({ subMode: boneState.subMode, showOutline: boneState.showOutline });
     renderBoneSkeletonGuide();
+  }
+  else if (newMode === 'nervous') {
+    engine.nervousMod.setParams({
+      subMode: nervousState.subMode,
+      glassCortex: nervousState.glassCortex,
+      demyelinated: nervousState.demyelinated,
+      playing: nervousState.playing,
+    });
+    renderNervousGuide();
   }
   else if (newMode === 'surgical') renderSurgicalCircumcisionGuide();
   else if (newMode === 'skin_hand') {

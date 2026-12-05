@@ -53,8 +53,78 @@ export function buildBoneSkeletonLab(onLabelSelect = null) {
   const state = {
     subMode: 'full_skeleton',
     showOutline: false,
+    cutaway: true,
     loaded: false,
   };
+
+  // Procedural high-detail Lamellar Osteon & Spongy Trabecular Bone Textures (0 KB disk!)
+  function makeTrabecularTexture() {
+    const c = document.createElement('canvas');
+    c.width = 256;
+    c.height = 256;
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = '#991b1b';
+    ctx.fillRect(0, 0, 256, 256);
+    // Bone trabeculae honeycomb struts over deep vascular red marrow
+    ctx.strokeStyle = '#efe3c6';
+    for (let i = 0; i < 160; i++) {
+      ctx.lineWidth = 2 + Math.random() * 3.5;
+      const x = Math.random() * 256;
+      const y = Math.random() * 256;
+      const r = 6 + Math.random() * 14;
+      ctx.beginPath();
+      ctx.arc(x, y, r, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+    for (let i = 0; i < 110; i++) {
+      ctx.fillStyle = Math.random() > 0.35 ? 'rgba(136,19,55,0.78)' : 'rgba(220,38,38,0.65)';
+      ctx.beginPath();
+      ctx.arc(Math.random() * 256, Math.random() * 256, 3 + Math.random() * 7, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    const tex = new THREE.CanvasTexture(c);
+    tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+    tex.repeat.set(2, 2);
+    return tex;
+  }
+
+  function makeLamellaeTexture(angleDeg = 35) {
+    const c = document.createElement('canvas');
+    c.width = 256;
+    c.height = 256;
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = '#efe4c8';
+    ctx.fillRect(0, 0, 256, 256);
+    ctx.save();
+    ctx.translate(128, 128);
+    ctx.rotate((angleDeg * Math.PI) / 180);
+    ctx.strokeStyle = 'rgba(161, 134, 94, 0.38)';
+    ctx.lineWidth = 2;
+    for (let y = -220; y <= 220; y += 7) {
+      ctx.beginPath();
+      ctx.moveTo(-220, y);
+      ctx.lineTo(220, y);
+      ctx.stroke();
+    }
+    ctx.restore();
+    // Tiny dark lacunae & radiating canaliculi specks
+    for (let i = 0; i < 65; i++) {
+      const x = Math.random() * 256;
+      const y = Math.random() * 256;
+      ctx.fillStyle = 'rgba(88, 28, 135, 0.55)';
+      ctx.beginPath();
+      ctx.ellipse(x, y, 3.2, 1.5, 0.3, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    const tex = new THREE.CanvasTexture(c);
+    tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+    tex.repeat.set(2, 2);
+    return tex;
+  }
+
+  const trabecularTex = makeTrabecularTexture();
+  const lamellaTexA = makeLamellaeTexture(32);
+  const lamellaTexB = makeLamellaeTexture(-32);
 
   const addPin = (parent, text, pos, color, fn) => {
     const p = makePinLabel(text, { color, onClick: () => onLabelSelect && onLabelSelect(text, fn) });
@@ -71,12 +141,15 @@ export function buildBoneSkeletonLab(onLabelSelect = null) {
   const darkBoneMat = makeBoneMat(0xd6c7a9, 0.54);
   const toothMat = new THREE.MeshStandardMaterial({ color: 0xfafaf9, roughness: 0.18, metalness: 0.05 });
   const cartMat = new THREE.MeshPhysicalMaterial({ color: 0x9ec5df, roughness: 0.26, metalness: 0.04, clearcoat: 0.15 });
-  const spongyMat = new THREE.MeshStandardMaterial({ color: 0xc95b5b, roughness: 0.72 });
-  const yellowMarrowMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.42 });
-  const periosteumMat = new THREE.MeshStandardMaterial({ color: 0xe6d3b8, roughness: 0.55, side: THREE.DoubleSide });
-  const endosteumMat = new THREE.MeshStandardMaterial({ color: 0xd4c3a3, roughness: 0.6, side: THREE.DoubleSide });
-  const artMat = new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.3 });
-  const veinMat = new THREE.MeshStandardMaterial({ color: 0x2563eb, roughness: 0.3 });
+  const spongyMat = new THREE.MeshStandardMaterial({ color: 0xd96b6b, map: trabecularTex, roughness: 0.72, side: THREE.DoubleSide });
+  const yellowMarrowMat = new THREE.MeshPhysicalMaterial({ color: 0xfacc15, roughness: 0.36, clearcoat: 0.18 });
+  const periosteumMat = new THREE.MeshStandardMaterial({ color: 0xe6d3b8, map: textures.bone, roughness: 0.58, side: THREE.DoubleSide });
+  const endosteumMat = new THREE.MeshStandardMaterial({ color: 0xd6c4a4, roughness: 0.56, side: THREE.DoubleSide });
+  const artMat = new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.28 });
+  const veinMat = new THREE.MeshStandardMaterial({ color: 0x2563eb, roughness: 0.28 });
+  const nerveMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, emissive: 0x422006, roughness: 0.32 });
+  const lamellaMatA = new THREE.MeshStandardMaterial({ color: 0xf1e6cc, map: lamellaTexA, roughness: 0.44, side: THREE.DoubleSide });
+  const lamellaMatB = new THREE.MeshStandardMaterial({ color: 0xdfd0ae, map: lamellaTexB, roughness: 0.48, side: THREE.DoubleSide });
 
   // Regional clinical museum osteology palettes (natural realistic bone tones with crisp didactic distinction!)
   const skullPalette = {
@@ -237,6 +310,27 @@ export function buildBoneSkeletonLab(onLabelSelect = null) {
         });
         footGroup.add(realFoot);
 
+        // 7. REAL Z-ANATOMY FEMUR FOR LONGITUDINAL CUTAWAY (Clipped coronally to reveal internal marrow!)
+        const realFemur = buildZAnatomySubset(scene, (_raw, clean) => /^Femur/i.test(clean), {
+          targetHeight: 2.38,
+          targetCenter: [0, 0.0, 0],
+          sideFilter: 'left',
+          materialFn: () => {
+            const fm = boneMat.clone();
+            fm.side = THREE.DoubleSide;
+            fm.clippingPlanes = state.cutaway ? [femurClipPlane] : [];
+            femurRealMats.push(fm);
+            return fm;
+          },
+        });
+        if (realFemur.userData.meshCount > 0) {
+          realFemur.traverse((ch) => {
+            if (ch.isMesh) ch.userData.anatomyLabel = 'Femur — Compact Cortical Bone (Real Z-Anatomy CT)';
+          });
+          longBoneRealHolder.add(realFemur);
+          longBoneFallbackShell.visible = false;
+        }
+
         loadRing.visible = false;
         state.loaded = true;
       })
@@ -288,7 +382,7 @@ export function buildBoneSkeletonLab(onLabelSelect = null) {
   // 2. Real Z-Anatomy Skull Pins
   addPin(skullDetailGroup, 'Frontal Bone (Forehead)', [-0.48, 0.72, 0.46], '#d97706', 'Forms forehead, superior orbital rims & houses the Frontal Sinus.');
   addPin(skullDetailGroup, 'Parietal Bone (Vault & Sutures)', [0.58, 0.74, -0.12], '#94a3b8', 'Paired vault bones joined along the Sagittal Suture and to the Frontal bone at the Coronal Suture.');
-  addPin(skullDetailGroup, 'Occipital Bone & Foramen Magnum', [0.12, 0.04, -0.82], '#0284c7', 'Posterior skull base containing the Foramen Magnum where the Brainstem becomes the Spinal Cord!');
+  addPin(skullDetailGroup, 'Occipital Bone & Foramen Magnum', [0.64, -0.44, -0.78], '#0284c7', 'Posterior skull base containing the Foramen Magnum where the Brainstem becomes the Spinal Cord!');
   addPin(skullDetailGroup, 'Temporal Bone & Pterion (MMA)', [0.76, -0.06, -0.18], '#ec4899', 'Houses Middle & Inner Ear; Pterion overlies the Middle Meningeal Artery — epidural hematoma danger!');
   addPin(skullDetailGroup, 'Sphenoid Bone (Greater Wing)', [-0.72, 0.10, 0.24], '#7c3aed', 'Butterfly-shaped keystone bone articulating with ALL cranial bones & housing the Pituitary (Sella Turcica)!');
   addPin(skullDetailGroup, 'Nasal & Zygomatic Bones', [-0.64, -0.14, 0.58], '#f59e0b', 'Nasal bones (#1 fractured facial bone!) & Zygomatic arches forming cheeks and lateral orbital rim.');
@@ -312,12 +406,12 @@ export function buildBoneSkeletonLab(onLabelSelect = null) {
   addPin(ribShoulderGroup, 'False Ribs (8–10 — Costal Margin)', [0.72, -0.24, 0.22], '#eab308', 'Ribs 8–10 attach indirectly upward into the 7th costal cartilage forming the inferior costal arch.');
   addPin(ribShoulderGroup, 'Floating Ribs (11–12 — Coral)', [-0.58, -0.66, -0.06], '#dc2626', 'Ribs 11–12 have NO anterior sternal attachment — they protect the posterior Kidneys & Spleen!');
 
-  // 5. Real Z-Anatomy 27-Bone Hand Pins
-  addPin(handBonesGroup, 'Scaphoid & Lunate (Proximal Carpals)', [0.46, -0.78, 0.14], '#eab308', 'Scaphoid = #1 fractured carpal (anatomical snuffbox tenderness, AVN risk!); Lunate = #1 dislocated carpal!');
-  addPin(handBonesGroup, 'Triquetrum & Pisiform', [-0.46, -0.78, 0.14], '#64748b', 'Medial proximal wrist bones; Pisiform is a pea-shaped sesamoid bone inside the FCU tendon.');
-  addPin(handBonesGroup, 'Trapezium & Trapezoid', [0.54, -0.52, 0.14], '#0284c7', 'Trapezium forms the saddle joint at the base of the Thumb; Trapezoid supports the Index finger.');
-  addPin(handBonesGroup, 'Capitate & Hamate (Distal Carpals)', [-0.48, -0.50, 0.14], '#7c3aed', 'Capitate = largest central carpal; Hamate has a bony hook protecting the Ulnar Nerve in Guyon\'s canal.');
-  addPin(handBonesGroup, '5 Metacarpal Bones (Palm — Coral)', [-0.52, -0.06, 0.14], '#ec4899', '5 palm bones; 5th Metacarpal neck break = classic "Boxer\'s Fracture"!');
+  // 5. Real Z-Anatomy 27-Bone Hand Pins (Thumb/Radial on -X, Pinky/Ulnar on +X — 100% anatomically accurate!)
+  addPin(handBonesGroup, 'Scaphoid & Lunate (Radial Proximal)', [-0.46, -0.82, 0.14], '#eab308', 'Scaphoid (thumb side!) = #1 fractured carpal (anatomical snuffbox tenderness, AVN risk!); Lunate = #1 dislocated carpal!');
+  addPin(handBonesGroup, 'Triquetrum & Pisiform (Ulnar Proximal)', [0.48, -0.80, 0.14], '#64748b', 'Medial (pinky-side) proximal wrist bones; Pisiform is a pea-shaped sesamoid bone inside the FCU tendon.');
+  addPin(handBonesGroup, 'Trapezium & Trapezoid (Thumb Base)', [-0.56, -0.52, 0.14], '#0284c7', 'Trapezium forms the saddle joint directly under the Thumb (1st Metacarpal); Trapezoid supports the Index finger.');
+  addPin(handBonesGroup, 'Capitate & Hamate (Ulnar Distal)', [0.50, -0.50, 0.14], '#7c3aed', 'Capitate = largest central carpal; Hamate sits on the pinky side with a bony hook protecting the Ulnar Nerve in Guyon\'s canal.');
+  addPin(handBonesGroup, '5 Metacarpal Bones (Palm — Coral)', [0.52, -0.06, 0.14], '#ec4899', '5 palm bones; 5th Metacarpal (pinky side) neck break = classic "Boxer\'s Fracture"!');
   addPin(handBonesGroup, 'Proximal Phalanges (Amber)', [0.48, 0.42, 0.14], '#d97706', '5 proximal finger bones articulating at the MCP knuckles.');
   addPin(handBonesGroup, 'Middle Phalanges (Lavender — 2–5)', [-0.48, 0.72, 0.14], '#7c3aed', 'Present only in Index, Middle, Ring & Pinky fingers (Thumb has ONLY 2 phalanges!).');
   addPin(handBonesGroup, 'Distal Phalanges (Teal — Fingertips)', [0.22, 1.04, 0.14], '#0284c7', '5 terminal fingertip bones supporting fingernails & tactile pads.');
@@ -331,245 +425,421 @@ export function buildBoneSkeletonLab(onLabelSelect = null) {
   addPin(footGroup, 'Proximal · Middle · Distal Phalanges', [0.38, -0.78, 0.24], '#0284c7', '14 toe phalanges (Big Toe / Hallux has 2 phalanges; toes 2–5 have 3 phalanges each).');
 
   // =========================================================================
-  // SUB-MODE 7: LONG BONE LONGITUDINAL CUTAWAY (FEMUR MARROW & GROWTH PLATE!)
+  // SUB-MODE 7: REAL Z-ANATOMY LONG BONE LONGITUDINAL CUTAWAY (FEMUR MARROW & GROWTH PLATE!)
+  // Streams real Z-Anatomy Left Femur sliced coronally to reveal trabecular spongy bone,
+  // red & yellow bone marrow, epiphyseal growth line, endosteum, periosteum & nutrient vessels!
   // =========================================================================
   const longBoneGroup = new THREE.Group();
   longBoneGroup.visible = false;
   root.add(longBoneGroup);
 
-  const shaftOuter = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.18, 0.19, 1.55, 28, 1, false, Math.PI * 0.45, Math.PI * 1.15),
+  const femurClipPlane = new THREE.Plane(new THREE.Vector3(0, 0, -1), 0.018);
+  const femurRealMats = [];
+  const longBoneRealHolder = new THREE.Group();
+  const longBoneInterior = new THREE.Group();
+  const longBoneFallbackShell = new THREE.Group();
+  longBoneGroup.add(longBoneRealHolder, longBoneInterior, longBoneFallbackShell);
+
+  // Clean fallback silhouette while Z-Anatomy streams (hidden automatically once real Femur loads)
+  const fbShaft = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.11, 0.12, 1.85, 24, 1, false, Math.PI * 0.5, Math.PI),
     boneMat
   );
-  shaftOuter.position.set(0, -0.05, 0);
+  longBoneFallbackShell.add(fbShaft);
 
-  const endosteumTube = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.125, 0.132, 1.50, 24, 1, true, Math.PI * 0.45, Math.PI * 1.15),
-    endosteumMat
-  );
-  endosteumTube.position.set(0, -0.05, 0.005);
+  // 1. Proximal Epiphysis Interior (Left Femur: Head medially at -X, Greater Trochanter laterally at +X!)
+  const proxSpongyHead = new THREE.Mesh(new THREE.SphereGeometry(0.155, 22, 16), spongyMat);
+  proxSpongyHead.scale.set(1.05, 0.96, 0.32);
+  proxSpongyHead.position.set(-0.22, 1.07, 0.005);
+  proxSpongyHead.userData.anatomyLabel = 'Femoral Head — Spongy Bone & Red Marrow';
 
-  [-1, 1].forEach((s) => {
-    const cutWall = new THREE.Mesh(new THREE.BoxGeometry(0.055, 1.52, 0.025), darkBoneMat);
-    cutWall.position.set(s * 0.155, -0.05, 0.04);
-    longBoneGroup.add(cutWall);
-  });
+  const proxSpongyNeck = new THREE.Mesh(new THREE.CapsuleGeometry(0.088, 0.26, 8, 14), spongyMat);
+  proxSpongyNeck.position.set(-0.04, 0.95, 0.005);
+  proxSpongyNeck.rotation.z = 0.88;
+  proxSpongyNeck.scale.set(1.0, 1.0, 0.38);
+  proxSpongyNeck.userData.anatomyLabel = 'Femoral Neck & Greater Trochanter — Trabecular Stress Arcs';
 
-  const lowerIntact = new THREE.Mesh(new THREE.CylinderGeometry(0.195, 0.24, 0.65, 28), boneMat);
-  lowerIntact.position.set(0, -0.62, 0);
+  const proxTrochSpongy = new THREE.Mesh(new THREE.SphereGeometry(0.145, 20, 16), spongyMat);
+  proxTrochSpongy.scale.set(0.92, 1.18, 0.34);
+  proxTrochSpongy.position.set(0.11, 0.94, 0.005);
+  proxTrochSpongy.userData.anatomyLabel = 'Greater Trochanter — Red Bone Marrow';
 
-  const perioFlap = new THREE.Mesh(new THREE.PlaneGeometry(0.24, 0.34), periosteumMat);
-  perioFlap.position.set(-0.18, -0.32, 0.16);
-  perioFlap.rotation.y = -0.58;
-  perioFlap.rotation.z = 0.22;
-
-  const nutrientArt = new THREE.Mesh(
-    new THREE.TubeGeometry(
-      new THREE.CatmullRomCurve3([
-        new THREE.Vector3(-0.24, -0.78, 0.20),
-        new THREE.Vector3(-0.18, -0.52, 0.21),
-        new THREE.Vector3(-0.04, -0.32, 0.16),
-        new THREE.Vector3(0.02, -0.06, 0.08),
-      ]),
-      24,
-      0.018,
-      8,
-      false
-    ),
-    artMat
-  );
-
-  const yellowMarrow = new THREE.Mesh(new THREE.CylinderGeometry(0.112, 0.112, 0.34, 20), yellowMarrowMat);
-  yellowMarrow.position.set(0, -0.22, 0.02);
-
-  const proxOuter = new THREE.Mesh(new THREE.SphereGeometry(0.32, 24, 18, Math.PI * 0.5, Math.PI), boneMat);
-  proxOuter.scale.set(1.25, 1.05, 0.85);
-  proxOuter.position.set(0.14, 0.94, 0);
-
-  const femHeadBall = new THREE.Mesh(new THREE.SphereGeometry(0.24, 24, 18), boneMat);
-  femHeadBall.position.set(0.36, 1.12, 0);
-  const proxCart = new THREE.Mesh(new THREE.SphereGeometry(0.248, 24, 16, 0, Math.PI * 2, 0, Math.PI * 0.52), cartMat);
-  proxCart.position.set(0.36, 1.12, 0);
-  proxCart.rotation.z = -0.62;
-
-  const spongyFill = new THREE.Mesh(new THREE.SphereGeometry(0.25, 20, 16), spongyMat);
-  spongyFill.scale.set(1.28, 1.02, 0.36);
-  spongyFill.position.set(0.08, 0.94, 0.02);
-  for (let i = 0; i < 24; i++) {
-    const pore = new THREE.Mesh(new THREE.SphereGeometry(0.018, 6, 6), boneMat);
-    const a = (i / 24) * Math.PI * 2;
-    const rr = 0.06 + (i % 4) * 0.045;
-    pore.position.set(0.08 + Math.cos(a) * rr * 1.2, 0.94 + Math.sin(a) * rr * 0.9, 0.11);
-    longBoneGroup.add(pore);
+  // Delicate 3D Trabecular Compression & Tension Stress Arcs inside Proximal Femur!
+  for (let i = 0; i < 16; i++) {
+    const a = (i / 16) * Math.PI * 2;
+    const rr = 0.045 + (i % 3) * 0.042;
+    const trab = new THREE.Mesh(new THREE.CapsuleGeometry(0.008, 0.055, 4, 6), boneMat);
+    trab.position.set(-0.20 + Math.cos(a) * rr, 1.06 + Math.sin(a) * rr, 0.025);
+    trab.rotation.z = a + 0.5;
+    longBoneInterior.add(trab);
   }
 
-  const epiphysealLine = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.024, 0.14), cartMat);
-  epiphysealLine.position.set(0.02, 0.72, 0.06);
-  epiphysealLine.rotation.z = -0.14;
+  // Hyaline Articular Cartilage cap over Femoral Head & Distal Condyles
+  const proxCart = new THREE.Mesh(new THREE.SphereGeometry(0.185, 24, 16, 0, Math.PI * 2, 0, Math.PI * 0.56), cartMat);
+  proxCart.position.set(-0.23, 1.09, -0.01);
+  proxCart.rotation.z = 0.72;
+  proxCart.userData.anatomyLabel = 'Hyaline Articular Cartilage (Hip Joint Surface)';
 
-  const condL = new THREE.Mesh(new THREE.SphereGeometry(0.21, 20, 16), boneMat);
-  condL.scale.set(0.95, 1.1, 0.9);
-  condL.position.set(-0.15, -1.04, 0);
-  const condR = new THREE.Mesh(new THREE.SphereGeometry(0.21, 20, 16), boneMat);
-  condR.scale.set(0.95, 1.1, 0.9);
-  condR.position.set(0.15, -1.04, 0);
-  const distCart = new THREE.Mesh(new THREE.SphereGeometry(0.29, 22, 14, 0, Math.PI * 2, Math.PI * 0.56, Math.PI * 0.44), cartMat);
-  distCart.scale.set(1.25, 0.85, 0.85);
-  distCart.position.set(0, -1.02, 0);
+  // Organic undulating Proximal Epiphyseal Line (Physeal Scar)
+  const epiCurve = new THREE.CatmullRomCurve3([
+    new THREE.Vector3(-0.34, 1.02, 0.028),
+    new THREE.Vector3(-0.22, 1.05, 0.032),
+    new THREE.Vector3(-0.11, 0.98, 0.028),
+  ]);
+  const epiphysealLine = new THREE.Mesh(new THREE.TubeGeometry(epiCurve, 18, 0.012, 8, false), cartMat);
+  epiphysealLine.userData.anatomyLabel = 'Epiphyseal Line (Fused Childhood Growth Plate)';
 
-  longBoneGroup.add(
-    shaftOuter, endosteumTube, lowerIntact, perioFlap, nutrientArt, yellowMarrow,
-    proxOuter, femHeadBall, proxCart, spongyFill, epiphysealLine, condL, condR, distCart
+  // 2. Diaphysis Medullary Canal, Endosteum Lining & Lobulated Adipose Yellow Bone Marrow!
+  const canalCurve = new THREE.CatmullRomCurve3([
+    new THREE.Vector3(0.06, 0.82, -0.01),
+    new THREE.Vector3(0.03, 0.25, -0.005),
+    new THREE.Vector3(0.00, -0.35, -0.005),
+    new THREE.Vector3(-0.02, -0.96, -0.01),
+  ]);
+  const endosteumCanal = new THREE.Mesh(new THREE.TubeGeometry(canalCurve, 28, 0.062, 14, false), endosteumMat);
+  endosteumCanal.scale.set(1.0, 1.0, 0.42);
+  endosteumCanal.userData.anatomyLabel = 'Endosteum (Inner Osteogenic Membrane Lining Medullary Cavity)';
+
+  // Glistening Yellow Bone Marrow Adipose Lobules packed inside Medullary Cavity
+  for (let i = 0; i < 26; i++) {
+    const t = 0.14 + (i / 25) * 0.72;
+    const p = canalCurve.getPointAt(t);
+    const lob = new THREE.Mesh(new THREE.SphereGeometry(0.036 + (i % 3) * 0.008, 12, 10), yellowMarrowMat);
+    lob.scale.set(1.05, 1.25, 0.55);
+    lob.position.set(p.x + ((i % 2 === 0 ? 1 : -1) * 0.022), p.y, 0.018 + (i % 3) * 0.004);
+    lob.userData.anatomyLabel = 'Yellow Bone Marrow (Adipose Reserve inside Medullary Cavity)';
+    longBoneInterior.add(lob);
+  }
+
+  // 3. Distal Epiphysis (Medial & Lateral Femoral Condyles) Spongy Bone + Red Marrow + Distal Articular Cartilage!
+  const distSpongy = new THREE.Mesh(new THREE.SphereGeometry(0.185, 22, 16), spongyMat);
+  distSpongy.scale.set(1.26, 0.88, 0.34);
+  distSpongy.position.set(-0.02, -1.04, 0.005);
+  distSpongy.userData.anatomyLabel = 'Distal Femoral Condyles — Spongy (Trabecular) Bone';
+
+  const distEpiCurve = new THREE.CatmullRomCurve3([
+    new THREE.Vector3(-0.18, -0.88, 0.028),
+    new THREE.Vector3(-0.02, -0.92, 0.032),
+    new THREE.Vector3(0.15, -0.87, 0.028),
+  ]);
+  const distEpiLine = new THREE.Mesh(new THREE.TubeGeometry(distEpiCurve, 18, 0.011, 8, false), cartMat);
+  distEpiLine.userData.anatomyLabel = 'Distal Epiphyseal Line (Knee Growth Plate Scar)';
+
+  const distCart = new THREE.Mesh(
+    new THREE.SphereGeometry(0.21, 22, 14, 0, Math.PI * 2, Math.PI * 0.58, Math.PI * 0.42),
+    cartMat
+  );
+  distCart.scale.set(1.28, 0.72, 0.75);
+  distCart.position.set(-0.02, -1.08, -0.01);
+  distCart.userData.anatomyLabel = 'Distal Articular Cartilage (Femoral Condyles — Knee Joint)';
+
+  // 4. Peeled-Back Fibrous Periosteum Flap + White Sharpey's Perforating Fibers + Nutrient Artery & Vein!
+  const perioCurvePts = [];
+  for (let i = 0; i <= 10; i++) {
+    const t = i / 10;
+    perioCurvePts.push(new THREE.Vector3(0.11 + t * 0.16, -0.34 + Math.sin(t * Math.PI) * 0.04, 0.04 + Math.pow(t, 1.4) * 0.15));
+  }
+  const perioFlap = new THREE.Mesh(new THREE.PlaneGeometry(0.20, 0.38, 8, 4), periosteumMat);
+  perioFlap.position.set(0.18, -0.32, 0.11);
+  perioFlap.rotation.y = 0.65;
+  perioFlap.rotation.z = -0.18;
+  perioFlap.userData.anatomyLabel = 'Periosteum (Peeled Outer Fibrous & Osteogenic Membrane)';
+
+  // Fine white Sharpey's collagen fibers anchoring Periosteum to Compact Bone
+  const sharpeyMat = new THREE.MeshBasicMaterial({ color: 0xf8fafc });
+  for (let s = 0; s < 5; s++) {
+    const sf = new THREE.Mesh(new THREE.CylinderGeometry(0.004, 0.004, 0.12, 6), sharpeyMat);
+    sf.rotation.z = Math.PI / 2 - 0.15;
+    sf.position.set(0.13, -0.44 + s * 0.06, 0.06);
+    longBoneInterior.add(sf);
+  }
+
+  // Bifurcating Nutrient Artery & Nutrient Vein entering Diaphysis Nutrient Foramen -> Medullary Canal!
+  const nutArtMain = new THREE.CatmullRomCurve3([
+    new THREE.Vector3(0.24, -0.56, 0.16),
+    new THREE.Vector3(0.15, -0.34, 0.12),
+    new THREE.Vector3(0.04, -0.16, 0.04),
+    new THREE.Vector3(0.03, 0.36, 0.03),
+  ]);
+  const nutArtDown = new THREE.CatmullRomCurve3([
+    new THREE.Vector3(0.04, -0.16, 0.04),
+    new THREE.Vector3(0.01, -0.48, 0.03),
+    new THREE.Vector3(-0.01, -0.82, 0.03),
+  ]);
+  const nutVeinMain = new THREE.CatmullRomCurve3([
+    new THREE.Vector3(0.27, -0.58, 0.15),
+    new THREE.Vector3(0.17, -0.36, 0.11),
+    new THREE.Vector3(0.06, -0.18, 0.035),
+    new THREE.Vector3(0.05, 0.32, 0.025),
+  ]);
+  const nutrientArt = new THREE.Mesh(new THREE.TubeGeometry(nutArtMain, 26, 0.014, 8, false), artMat);
+  nutrientArt.userData.anatomyLabel = 'Nutrient Artery (Medullary & Endosteal Blood Supply)';
+  const nutrientArtBr = new THREE.Mesh(new THREE.TubeGeometry(nutArtDown, 18, 0.012, 8, false), artMat);
+  const nutrientVein = new THREE.Mesh(new THREE.TubeGeometry(nutVeinMain, 26, 0.013, 8, false), veinMat);
+  nutrientVein.userData.anatomyLabel = 'Nutrient Vein';
+
+  longBoneInterior.add(
+    proxSpongyHead, proxSpongyNeck, proxTrochSpongy, proxCart, epiphysealLine,
+    endosteumCanal, distSpongy, distEpiLine, distCart, perioFlap,
+    nutrientArt, nutrientArtBr, nutrientVein
   );
 
-  addPin(longBoneGroup, 'Articular Cartilage (Hyaline)', [0.58, 1.24, 0.1], '#0284c7', 'Smooth friction-free hyaline cartilage capping joint surfaces; wears down in Osteoarthritis!');
-  addPin(longBoneGroup, 'Spongy Bone & Red Bone Marrow', [0.32, 0.96, 0.16], '#dc2626', 'Porous trabecular bone network housing Red Bone Marrow — site of hematopoiesis (RBC, WBC & platelet production!).');
-  addPin(longBoneGroup, 'Epiphyseal Line (Growth Plate)', [-0.30, 0.74, 0.14], '#0ea5e9', 'Cartilaginous epiphyseal plate drives lengthwise bone growth in childhood & fuses into the bony epiphyseal line in adulthood.');
-  addPin(longBoneGroup, 'Compact Bone & Endosteum', [0.28, 0.24, 0.12], '#b45309', 'Dense outer cortical bone shaft (Diaphysis) resisting bending/weight; Endosteum lines the inner canal for bone remodeling.');
-  addPin(longBoneGroup, 'Medullary Cavity & Yellow Marrow', [0.22, -0.22, 0.14], '#eab308', 'Hollow central shaft filled with adipose Yellow Bone Marrow (energy reserve; can reconvert to red marrow in severe anemia!).');
-  addPin(longBoneGroup, 'Periosteum & Nutrient Artery', [-0.34, -0.44, 0.24], '#e11d48', 'Tough pain-sensitive outer fibrous membrane supplying osteogenic cells & blood via the Nutrient Artery for fracture healing!');
-  addPin(longBoneGroup, 'Distal Epiphysis (Knee Condyles)', [0.32, -1.16, 0.12], '#0284c7', 'Flared distal femoral condyles coated in articular cartilage forming the upper knee joint.');
+  addPin(longBoneGroup, 'Articular Cartilage (Femoral Head)', [-0.46, 1.22, 0.08], '#0284c7', 'Smooth friction-free hyaline cartilage capping the hip joint surface; wears down in Osteoarthritis!');
+  addPin(longBoneGroup, 'Spongy Bone & Red Bone Marrow', [0.32, 1.02, 0.12], '#dc2626', 'Porous trabecular bone network inside proximal Femur housing Red Bone Marrow — active hematopoiesis (RBC, WBC & platelet factory!).');
+  addPin(longBoneGroup, 'Epiphyseal Line (Growth Plate)', [-0.44, 0.88, 0.10], '#0ea5e9', 'Cartilaginous epiphyseal plate drives lengthwise bone growth in childhood & fuses into the bony epiphyseal line in adulthood (Salter-Harris fracture site!).');
+  addPin(longBoneGroup, 'Compact Bone & Endosteum', [-0.28, 0.24, 0.12], '#b45309', 'Dense outer cortical bone shaft (Diaphysis) resisting bending/weight; Endosteum lines the inner canal for bone remodeling.');
+  addPin(longBoneGroup, 'Medullary Cavity & Yellow Marrow', [-0.30, -0.22, 0.12], '#eab308', 'Hollow central shaft filled with adipose Yellow Bone Marrow (energy reserve; can reconvert to red marrow in severe anemia!).');
+  addPin(longBoneGroup, 'Periosteum, Sharpey\'s Fibers & Nutrient Artery', [0.40, -0.36, 0.18], '#e11d48', 'Tough pain-sensitive outer fibrous membrane anchored by Sharpey\'s fibers, supplying osteogenic cells & blood via the Nutrient Artery for fracture healing!');
+  addPin(longBoneGroup, 'Distal Epiphysis (Femoral Condyles)', [0.34, -1.10, 0.12], '#0284c7', 'Flared distal femoral condyles coated in hyaline articular cartilage forming the upper knee joint.');
 
   // =========================================================================
-  // SUB-MODE 8: MICROSCOPIC COMPACT & SPONGY BONE (OSTEON / HAVERSIAN!)
+  // SUB-MODE 8: PUBLICATION-GRADE MICROSCOPIC COMPACT & SPONGY BONE (OSTEON / HAVERSIAN!)
+  // Curved cortical pie-sector wedge with alternating helical Collagen Lamellae,
+  // Telescoping Hero Osteon, Stellate Osteocytes + Canaliculi, Haversian & Volkmann Canals,
+  // Peeled Periosteum with Sharpey's Fibers, and 3D Trabecular Spongy Bone Lattice!
   // =========================================================================
   const osteonGroup = new THREE.Group();
   osteonGroup.visible = false;
   root.add(osteonGroup);
 
-  const outerCortical = new THREE.Mesh(
-    new THREE.CylinderGeometry(1.02, 0.98, 1.28, 36, 1, false, Math.PI * 0.45, Math.PI * 1.55),
-    boneMat
+  // 1. Curved Radial Pie-Sector Wedge of Cortical Compact Bone (Outer -> Inner Circumferential Lamellae!)
+  const wedgeShape = new THREE.Shape();
+  const rInner = 0.44, rOuter = 1.06;
+  const angStart = -0.35, angEnd = Math.PI * 0.62;
+  wedgeShape.absarc(0, 0, rOuter, angStart, angEnd, false);
+  wedgeShape.absarc(0, 0, rInner, angEnd, angStart, true);
+  wedgeShape.closePath();
+
+  const wedgeGeo = new THREE.ExtrudeGeometry(wedgeShape, {
+    depth: 1.18,
+    bevelEnabled: true,
+    bevelThickness: 0.015,
+    bevelSize: 0.012,
+    bevelSegments: 2,
+    curveSegments: 32,
+  });
+  wedgeGeo.rotateX(Math.PI / 2); // vertical along Y: top face at y = +0.54, bottom at y = -0.64!
+  const corticalWedge = new THREE.Mesh(wedgeGeo, lamellaMatA);
+  corticalWedge.position.set(0, 0.54, 0);
+  corticalWedge.userData.anatomyLabel = 'Compact (Cortical) Bone — Interstitial & Circumferential Lamellae';
+  osteonGroup.add(corticalWedge);
+
+  // Outer & Inner Circumferential Lamellae Rim Arcs on Top Cross-Section
+  [1.03, 0.99, 0.48, 0.45].forEach((rr) => {
+    const arc = new THREE.Mesh(
+      new THREE.RingGeometry(rr - 0.008, rr + 0.008, 36, 1, -angEnd, angEnd - angStart),
+      darkBoneMat
+    );
+    arc.rotation.x = -Math.PI / 2;
+    arc.position.y = 0.558;
+    osteonGroup.add(arc);
+  });
+
+  // 2. 3D Spongy (Trabecular) Bone Honeycomb Lattice lining the Inner Medullary Cavity!
+  const spongyInnerCore = new THREE.Mesh(
+    new THREE.CylinderGeometry(rInner + 0.01, rInner - 0.01, 1.16, 24, 1, false, Math.PI * 0.5 - angEnd, angEnd - angStart),
+    spongyMat
   );
-  outerCortical.position.set(0, -0.1, 0);
-  osteonGroup.add(outerCortical);
+  spongyInnerCore.position.set(0, -0.05, 0);
+  spongyInnerCore.userData.anatomyLabel = 'Spongy (Trabecular) Bone & Red Marrow Sinusoids';
+  osteonGroup.add(spongyInnerCore);
 
-  const cutFaceMat = new THREE.MeshStandardMaterial({ color: 0xe7d9be, map: textures.bone, roughness: 0.52, side: THREE.DoubleSide });
-  const faceL = new THREE.Mesh(new THREE.PlaneGeometry(0.68, 1.26), cutFaceMat);
-  faceL.position.set(-0.08, -0.1, 0.65);
-  faceL.rotation.y = Math.PI * 0.05;
-  const faceR = new THREE.Mesh(new THREE.PlaneGeometry(0.68, 1.26), cutFaceMat);
-  faceR.position.set(0.62, -0.1, 0.08);
-  faceR.rotation.y = Math.PI * 0.5;
-  osteonGroup.add(faceL, faceR);
-
-  const spongyCore = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.38, 1.24, 20), spongyMat);
-  spongyCore.position.set(0, -0.1, 0);
-  osteonGroup.add(spongyCore);
-  for (let i = 0; i < 28; i++) {
-    const a = (i / 28) * Math.PI * 2;
-    const y = -0.62 + (i % 7) * 0.19;
-    const strut = new THREE.Mesh(new THREE.CapsuleGeometry(0.025, 0.16, 4, 6), darkBoneMat);
-    strut.position.set(Math.cos(a) * 0.34, y, Math.sin(a) * 0.34);
-    strut.rotation.set(a, y, a * 0.7);
+  // Sculpted Curved 3D Trabecular Bone Arches & Endosteal Struts projecting into the medullary space!
+  for (let i = 0; i < 34; i++) {
+    const t = i / 33;
+    const a = angStart + 0.08 + ((i * 0.618033) % 1) * (angEnd - angStart - 0.16);
+    const y = -0.56 + t * 1.04;
+    const r0 = 0.16 + (i % 3) * 0.085;
+    const strutCurve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(Math.cos(a) * r0, y, -Math.sin(a) * r0),
+      new THREE.Vector3(Math.cos(a + 0.18) * (r0 + 0.12), y + 0.06, -Math.sin(a + 0.18) * (r0 + 0.12)),
+      new THREE.Vector3(Math.cos(a + 0.08) * (rInner - 0.01), y - 0.04, -Math.sin(a + 0.08) * (rInner - 0.01)),
+    ]);
+    const strut = new THREE.Mesh(new THREE.TubeGeometry(strutCurve, 10, 0.022, 6, false), boneMat);
+    strut.userData.anatomyLabel = 'Trabeculae (Spongy Bone Stress Struts)';
     osteonGroup.add(strut);
   }
 
-  const ostRingAngles = [0.2, 0.72, 1.24, 1.76, 2.28, 3.3, 3.85, 4.4, 4.95, 5.5];
-  ostRingAngles.forEach((ang) => {
-    const ox = Math.cos(ang) * 0.72;
-    const oz = Math.sin(ang) * 0.72;
-    [0.14, 0.095, 0.05].forEach((r) => {
-      const lam = new THREE.Mesh(new THREE.TorusGeometry(r, 0.008, 6, 20), darkBoneMat);
+  // 3. Packed Cross-Sectional Osteons on the Top Cortical Surface (Concentric Lamellae + Central Vessels!)
+  const osteonSpots = [
+    [0.74, 0.02], [0.84, 0.34], [0.62, 0.32], [0.86, 0.68],
+    [0.64, 0.68], [0.82, 1.02], [0.60, 1.04], [0.76, 1.38], [0.60, 1.56], [0.88, 1.66],
+  ];
+  osteonSpots.forEach(([rad, ang]) => {
+    const ox = Math.cos(ang) * rad;
+    const oz = -Math.sin(ang) * rad;
+    [0.115, 0.082, 0.052].forEach((r, idx) => {
+      const lam = new THREE.Mesh(new THREE.TorusGeometry(r, 0.007, 6, 22), idx % 2 === 0 ? darkBoneMat : boneMat);
       lam.rotation.x = Math.PI / 2;
-      lam.position.set(ox, 0.545, oz);
+      lam.position.set(ox, 0.558, oz);
       osteonGroup.add(lam);
     });
-    const dot = new THREE.Mesh(new THREE.CircleGeometry(0.026, 10), artMat);
-    dot.rotation.x = -Math.PI / 2;
-    dot.position.set(ox, 0.548, oz);
-    osteonGroup.add(dot);
+    const hHole = new THREE.Mesh(new THREE.CircleGeometry(0.024, 12), new THREE.MeshBasicMaterial({ color: 0x3b1820 }));
+    hHole.rotation.x = -Math.PI / 2;
+    hHole.position.set(ox, 0.560, oz);
+    const hArtDot = new THREE.Mesh(new THREE.SphereGeometry(0.012, 8, 8), artMat);
+    hArtDot.position.set(ox - 0.007, 0.564, oz);
+    const hVeinDot = new THREE.Mesh(new THREE.SphereGeometry(0.011, 8, 8), veinMat);
+    hVeinDot.position.set(ox + 0.008, 0.564, oz);
+    osteonGroup.add(hHole, hArtDot, hVeinDot);
   });
 
+  // 4. Telescoping 4-Tier HERO OSTEON (Alternating Helical Collagen Lamellae + Stellate Osteocytes & Canaliculi!)
   const heroOsteon = new THREE.Group();
-  heroOsteon.position.set(-0.56, 0.56, 0.42);
-  const ostOuterCyl = new THREE.Mesh(new THREE.CylinderGeometry(0.21, 0.21, 0.68, 24), boneMat);
-  ostOuterCyl.position.y = 0.24;
-  const ostMidCyl = new THREE.Mesh(new THREE.CylinderGeometry(0.145, 0.145, 0.80, 22), darkBoneMat);
-  ostMidCyl.position.y = 0.34;
-  const ostInnerCyl = new THREE.Mesh(new THREE.CylinderGeometry(0.088, 0.088, 0.90, 20), boneMat);
-  ostInnerCyl.position.y = 0.42;
+  heroOsteon.position.set(0.36, 0.56, -0.68);
 
-  const havArt = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 1.02, 10), artMat);
-  havArt.position.set(-0.024, 0.46, 0);
-  const havVein = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 1.02, 10), veinMat);
-  havVein.position.set(0.024, 0.46, 0);
+  const tierSpecs = [
+    { r: 0.205, h: 0.52, y: 0.18, mat: lamellaMatA, lbl: 'Outer Concentric Lamella (Helical Collagen +32°)' },
+    { r: 0.155, h: 0.66, y: 0.28, mat: lamellaMatB, lbl: 'Middle Concentric Lamella (Helical Collagen -32°)' },
+    { r: 0.108, h: 0.80, y: 0.37, mat: lamellaMatA, lbl: 'Inner Concentric Lamella (Alternating Fibers Resist Torsion!)' },
+    { r: 0.068, h: 0.92, y: 0.44, mat: lamellaMatB, lbl: 'Innermost Haversian Lamella' },
+  ];
+  tierSpecs.forEach((t) => {
+    const cyl = new THREE.Mesh(new THREE.CylinderGeometry(t.r, t.r, t.h, 28), t.mat);
+    cyl.position.y = t.y;
+    cyl.userData.anatomyLabel = t.lbl;
+    heroOsteon.add(cyl);
+  });
 
-  const osteocyteMat = new THREE.MeshBasicMaterial({ color: 0x3b0764 });
-  for (let i = 0; i < 12; i++) {
-    const a = (i / 12) * Math.PI * 2;
-    const oc = new THREE.Mesh(new THREE.SphereGeometry(0.015, 6, 6), osteocyteMat);
-    oc.position.set(Math.cos(a) * 0.175, 0.59, Math.sin(a) * 0.175);
+  // Central Haversian Neurovascular Triad (Arteriole + Venule + Unmyelinated Nerve!)
+  const havArt = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.016, 1.12, 10), artMat);
+  havArt.position.set(-0.019, 0.50, 0.006);
+  havArt.userData.anatomyLabel = 'Haversian Arteriole (Central Canal)';
+  const havVein = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.016, 1.12, 10), veinMat);
+  havVein.position.set(0.019, 0.50, -0.006);
+  havVein.userData.anatomyLabel = 'Haversian Venule (Central Canal)';
+  const havNerve = new THREE.Mesh(new THREE.CylinderGeometry(0.009, 0.009, 1.10, 8), nerveMat);
+  havNerve.position.set(0.0, 0.49, 0.022);
+  havNerve.userData.anatomyLabel = 'Haversian Nerve Fiber';
+
+  // Stellate Osteocytes inside Lacunae with delicate radiating Canaliculi channels!
+  const osteocyteMat = new THREE.MeshStandardMaterial({ color: 0x581c87, roughness: 0.35 });
+  const canaliculiMat = new THREE.MeshBasicMaterial({ color: 0x7c3aed });
+  for (let i = 0; i < 14; i++) {
+    const a = (i / 14) * Math.PI * 2;
+    const tierR = i % 2 === 0 ? 0.178 : 0.130;
+    const tierY = i % 2 === 0 ? 0.445 : 0.615;
+    const ox = Math.cos(a) * tierR;
+    const oz = Math.sin(a) * tierR;
+    const oc = new THREE.Mesh(new THREE.SphereGeometry(0.014, 8, 8), osteocyteMat);
+    oc.scale.set(1.4, 0.65, 0.9);
+    oc.position.set(ox, tierY, oz);
+    oc.rotation.y = -a;
+    oc.userData.anatomyLabel = 'Osteocyte inside Lacuna (Connected via Canaliculi)';
     heroOsteon.add(oc);
+    // Radial canaliculi micro-ray linking to adjacent lamella
+    const ray = new THREE.Mesh(new THREE.CylinderGeometry(0.0028, 0.0028, 0.052, 5), canaliculiMat);
+    ray.rotation.z = Math.PI / 2;
+    ray.rotation.y = -a;
+    ray.position.set(Math.cos(a) * (tierR - 0.018), tierY, Math.sin(a) * (tierR - 0.018));
+    heroOsteon.add(ray);
   }
-  heroOsteon.add(ostOuterCyl, ostMidCyl, ostInnerCyl, havArt, havVein);
+  heroOsteon.add(havArt, havVein, havNerve);
   osteonGroup.add(heroOsteon);
 
-  const canalV1 = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 1.12, 10), artMat);
-  canalV1.position.set(0.64, -0.1, 0.22);
-  const canalV2 = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 1.12, 10), artMat);
-  canalV2.position.set(0.64, -0.1, -0.14);
-  const volk1 = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.48, 10), artMat);
-  volk1.rotation.x = Math.PI / 2;
-  volk1.position.set(0.64, -0.16, 0.04);
-  const volk2 = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.56, 10), artMat);
-  volk2.rotation.z = Math.PI / 2;
-  volk2.position.set(-0.34, -0.24, 0.68);
-  osteonGroup.add(canalV1, canalV2, volk1, volk2);
+  // 5. Cut-Face Longitudinal Haversian Canals + Horizontal Volkmann's Perforating Canals!
+  const volkCutGroup = new THREE.Group();
+  const makeVesselTube = (pts, r, mat, lbl) => {
+    const m = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map((p) => new THREE.Vector3(...p))), 20, r, 8, false), mat);
+    m.userData.anatomyLabel = lbl;
+    return m;
+  };
+  // Cut face along angStart (-0.35 rad -> front-right face!)
+  const cosS = Math.cos(angStart), sinS = -Math.sin(angStart);
+  const fPt = (r, y, off = 0.018) => [cosS * r - sinS * off, y, sinS * r + cosS * off];
 
-  const periostOuter = new THREE.Mesh(
-    new THREE.CylinderGeometry(1.045, 1.005, 0.92, 20, 1, true, Math.PI * 0.72, Math.PI * 0.34),
-    periosteumMat
+  volkCutGroup.add(
+    makeVesselTube([fPt(0.62, -0.58), fPt(0.62, 0.56)], 0.015, artMat, 'Haversian Canal Arteriole'),
+    makeVesselTube([fPt(0.65, -0.58), fPt(0.65, 0.56)], 0.014, veinMat, 'Haversian Canal Venule'),
+    makeVesselTube([fPt(0.88, -0.58), fPt(0.88, 0.56)], 0.015, artMat, 'Haversian Canal Arteriole'),
+    makeVesselTube([fPt(0.91, -0.58), fPt(0.91, 0.56)], 0.014, veinMat, 'Haversian Canal Venule'),
+    // Horizontal Volkmann's Perforating Canals linking Periosteum -> Outer Osteon -> Inner Osteon -> Marrow!
+    makeVesselTube([fPt(1.16, -0.18, 0.06), fPt(0.88, -0.14), fPt(0.62, -0.12), fPt(0.42, -0.10)], 0.015, artMat, 'Volkmann\'s (Perforating) Canal — Artery'),
+    makeVesselTube([fPt(1.16, -0.22, 0.06), fPt(0.91, -0.18), fPt(0.65, -0.16), fPt(0.42, -0.14)], 0.013, veinMat, 'Volkmann\'s (Perforating) Canal — Vein'),
+    makeVesselTube([fPt(0.88, 0.22), fPt(0.62, 0.20)], 0.013, artMat, 'Volkmann\'s Anastomosing Canal')
   );
-  periostOuter.position.set(-0.08, -0.24, 0.04);
-  const periArt = new THREE.Mesh(
-    new THREE.TubeGeometry(
-      new THREE.CatmullRomCurve3([
-        new THREE.Vector3(-0.76, -0.68, 0.68),
-        new THREE.Vector3(-0.72, -0.22, 0.72),
-        new THREE.Vector3(-0.52, 0.16, 0.82),
-      ]),
-      18,
-      0.024,
-      8,
-      false
-    ),
-    artMat
-  );
-  osteonGroup.add(periostOuter, periArt);
+  osteonGroup.add(volkCutGroup);
 
-  addPin(osteonGroup, 'Osteon (Haversian System)', [-0.72, 1.14, 0.46], '#d97706', 'Basic structural cylinder of compact bone: concentric rings (Lamellae) around a central blood-vessel canal.');
-  addPin(osteonGroup, 'Lamellae, Osteocytes & Canaliculi', [-0.94, 0.78, 0.42], '#7c3aed', 'Osteocytes live inside tiny lacunae between Lamellae rings and share nutrients through microscopic Canaliculi channels!');
-  addPin(osteonGroup, 'Haversian (Central) Canal', [-0.28, 1.04, 0.44], '#dc2626', 'Vertical tunnel running up the center of every Osteon containing an arteriole, venule & nerve fibers.');
-  addPin(osteonGroup, 'Spongy (Trabecular) Bone', [0.22, 0.58, 0.05], '#e11d48', 'Lightweight honeycombed inner lattice aligned along stress lines; absorbs shock & houses Red Bone Marrow.');
-  addPin(osteonGroup, 'Volkmann\'s (Perforating) Canal', [0.74, -0.18, 0.12], '#dc2626', 'Horizontal cross-tunnels connecting neighboring Haversian Canals to the outer Periosteum blood supply.');
-  addPin(osteonGroup, 'Periosteum (Outer Membrane)', [-0.96, -0.22, 0.64], '#b45309', 'Fibrous vascular outer covering anchoring tendons (Sharpey\'s fibers) & supplying osteoblasts for bone repair.');
+  // 6. Peeled-Back Vascular Periosteum + White Sharpey's Perforating Fibers!
+  const periFlapShape = new THREE.PlaneGeometry(0.56, 0.88, 12, 4);
+  const posAttr = periFlapShape.attributes.position;
+  for (let i = 0; i < posAttr.count; i++) {
+    const px = posAttr.getX(i);
+    const t = (px + 0.28) / 0.56;
+    posAttr.setZ(i, t * t * 0.08);
+  }
+  periFlapShape.computeVertexNormals();
+  const smoothPerioMat = new THREE.MeshStandardMaterial({
+    color: 0xe6d3b8,
+    emissive: 0x3b2e1e,
+    emissiveIntensity: 0.16,
+    map: textures.bone,
+    roughness: 0.58,
+    metalness: 0.0,
+    side: THREE.DoubleSide,
+  });
+  const periostOuter = new THREE.Mesh(periFlapShape, smoothPerioMat);
+  periostOuter.position.set(1.20, -0.10, 0.34);
+  periostOuter.rotation.y = Math.PI * 0.30;
+  periostOuter.userData.anatomyLabel = 'Periosteum (Outer Fibrous & Cellular Membrane)';
+
+  // Sharpey's Collagen Fibers bridging the peeled Periosteum into the Outer Circumferential Lamellae!
+  for (let i = 0; i < 7; i++) {
+    const sfCurve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(0.98, -0.45 + i * 0.14, 0.34),
+      new THREE.Vector3(1.14, -0.44 + i * 0.14, 0.36 + (i % 2) * 0.02),
+    ]);
+    const sf = new THREE.Mesh(new THREE.TubeGeometry(sfCurve, 8, 0.005, 6, false), sharpeyMat);
+    sf.userData.anatomyLabel = 'Sharpey\'s Perforating Collagen Fibers (Periosteal Anchor)';
+    osteonGroup.add(sf);
+  }
+
+  const periArt = makeVesselTube(
+    [[1.12, -0.58, 0.30], [1.14, -0.22, 0.36], [1.18, 0.18, 0.42]],
+    0.018,
+    artMat,
+    'Periosteal Artery (Feeds Volkmann\'s Canals)'
+  );
+  const periVein = makeVesselTube(
+    [[1.14, -0.58, 0.26], [1.16, -0.22, 0.32], [1.20, 0.18, 0.38]],
+    0.016,
+    veinMat,
+    'Periosteal Vein'
+  );
+  osteonGroup.add(periostOuter, periArt, periVein);
+
+  addPin(osteonGroup, 'Osteon (Haversian System — Telescoping)', [0.36, 1.48, -0.68], '#d97706', 'Basic structural cylinder of compact bone: alternating helical collagen Lamellae resist both bending and twisting forces!');
+  addPin(osteonGroup, 'Lamellae, Osteocytes & Canaliculi', [0.06, 1.06, -0.84], '#7c3aed', 'Stellate Osteocytes live inside lacunae between concentric Lamellae and exchange nutrients via microscopic Canaliculi!');
+  addPin(osteonGroup, 'Haversian (Central) Canal Triad', [0.64, 1.32, -0.62], '#dc2626', 'Vertical central tunnel inside every Osteon housing an arteriole, venule & nerve fiber.');
+  addPin(osteonGroup, 'Spongy (Trabecular) Bone & Endosteum', [0.08, 0.42, -0.14], '#e11d48', 'Lightweight 3D honeycombed trabecular arches aligned along mechanical load lines (Wolff\'s Law) enclosing Red Marrow.');
+  addPin(osteonGroup, 'Volkmann\'s (Perforating) Canals', [0.84, -0.18, 0.34], '#dc2626', 'Horizontal cross-tunnels connecting neighboring Haversian Canals to the outer Periosteum blood supply.');
+  addPin(osteonGroup, 'Periosteum & Sharpey\'s Fibers', [1.28, -0.16, 0.44], '#b45309', 'Fibrous vascular outer covering anchored by Sharpey\'s collagen fibers, supplying osteoblasts for fracture healing.');
 
   const getCameraForSubMode = (sub, view = 'anterior') => {
     if (sub === 'full_skeleton') {
-      if (view === 'posterior') return { pos: [-0.25, 0.12, -4.45], target: [-0.12, 0.04, 0] };
-      if (view === 'lateral') return { pos: [4.35, 0.12, 0.35], target: [0.0, 0.04, 0.15] };
-      return { pos: [0.22, 0.12, 4.45], target: [0.12, 0.04, 0] };
+      if (view === 'posterior') return { pos: [-0.18, 0.08, -5.25], target: [-0.05, 0.0, 0] };
+      if (view === 'lateral') return { pos: [5.15, 0.08, 0.35], target: [0.0, 0.0, 0.15] };
+      return { pos: [0.18, 0.08, 5.25], target: [0.06, 0.0, 0] };
     }
     if (sub === 'skull_bones') {
-      return { pos: [0.35, 0.12, 3.45], target: [0.12, 0.02, 0] };
+      return { pos: [0.35, 0.12, 3.65], target: [0.10, 0.02, 0] };
     }
     if (sub === 'spine_pelvis') {
-      return { pos: [0.38, 0.12, 4.25], target: [0.14, 0.04, 0] };
+      return { pos: [0.32, 0.10, 4.95], target: [0.10, 0.04, 0] };
     }
     if (sub === 'ribcage_shoulder') {
-      return { pos: [0.42, 0.18, 3.85], target: [0.16, 0.06, 0] };
+      return { pos: [0.38, 0.16, 4.25], target: [0.12, 0.06, 0] };
     }
     if (sub === 'hand_bones') {
-      return { pos: [0.32, 0.06, 3.75], target: [0.14, 0.04, 0] };
+      return { pos: [0.25, 0.06, 4.55], target: [0.08, 0.02, 0] };
     }
     if (sub === 'foot_bones') {
-      return { pos: [0.38, 0.24, 3.75], target: [0.12, -0.02, 0] };
+      return { pos: [0.32, 0.22, 4.45], target: [0.08, -0.06, 0] };
     }
     if (sub === 'long_bone') {
-      return { pos: [0.48, 0.08, 4.15], target: [0.42, 0.02, 0] };
+      return { pos: [0.22, 0.04, 4.95], target: [0.02, 0.0, 0] };
     }
-    return { pos: [0.78, 1.18, 4.35], target: [0.36, 0.34, 0] };
+    return { pos: [3.15, 2.25, 4.05], target: [0.35, 0.34, -0.15] };
   };
 
   const setParams = (params) => {
@@ -588,6 +858,14 @@ export function buildBoneSkeletonLab(onLabelSelect = null) {
       state.showOutline = params.showOutline;
       ghostGroup.visible = state.showOutline;
     }
+    if (typeof params.cutaway === 'boolean') {
+      state.cutaway = params.cutaway;
+      femurRealMats.forEach((m) => {
+        m.clippingPlanes = state.cutaway ? [femurClipPlane] : [];
+        m.needsUpdate = true;
+      });
+      longBoneInterior.visible = state.cutaway;
+    }
   };
 
   const update = (time) => {
@@ -598,11 +876,11 @@ export function buildBoneSkeletonLab(onLabelSelect = null) {
       loadRing.rotation.z = time * 2.4;
     }
     if (osteonGroup.visible) {
-      heroOsteon.position.y = 0.54 + Math.sin(time * 1.4) * 0.045;
+      heroOsteon.position.y = 0.56 + Math.sin(time * 1.4) * 0.045;
     }
   };
 
-  const getTelemetry = () => ({ subMode: state.subMode, showOutline: state.showOutline, loaded: state.loaded });
+  const getTelemetry = () => ({ subMode: state.subMode, showOutline: state.showOutline, cutaway: state.cutaway, loaded: state.loaded });
 
   return {
     root,
