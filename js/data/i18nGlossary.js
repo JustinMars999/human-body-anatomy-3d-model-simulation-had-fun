@@ -451,4 +451,10 @@ export const MODULE_QUICK_NOTES = {
     enzymes: 'Renin (JGA cells), Erythropoietin / EPO (stimulates red marrow RBCs), 1α-Hydroxylase (activates Vit D) & ADH-regulated Aquaporin-2 water channels!',
     nhs: 'NHS AKI / Hyperkalemia Alert: Check U&Es (eGFR, Creatinine, K⁺); if K⁺ >6.5 mmol/L with ECG peaked T waves → immediate IV Calcium Gluconate + Insulin-Dextrose!',
   },
+  embryology: {
+    unit: 'u6_clinical',
+    job: '40-week (9-month) human development: Fertilization in Fallopian Ampulla → Blastocyst implantation → Organogenesis → Placental fetal growth → Cephalic birth!',
+    enzymes: 'β-hCG (maintains Corpus Luteum until Week 10), Placental Progesterone/hPL, DPPC Lung Surfactant (Type II pneumocytes), & Oxytocin (labor contractions & milk let-down)!',
+    nhs: 'NHS Antenatal Essentials (NICE): Take Folic Acid 400 μg/day pre-conception–Week 12 (prevents Spina Bifida!), Dating Scan (~12w), Anomaly Scan (~20w), and Anti-D for Rh-negative mothers!',
+  },
 };

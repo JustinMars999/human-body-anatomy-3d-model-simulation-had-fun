@@ -1,7 +1,7 @@
-import { AnatomyEngine } from './engine/AnatomyEngine.js?v=24';
+import { AnatomyEngine } from './engine/AnatomyEngine.js?v=25';
 import { NIH_ORGANS, NIH_ORGAN_LIST, NIH_SYSTEMS } from './data/nihCatalog.js?v=14';
 import { MEDICAL_EXAM_60 } from './data/medicalExamBank.js?v=19';
-import { BM_SYSTEMS, BM_ORGANS, UI_LABELS, STUDY_UNITS, MEDICAL_RANKS, CLINICAL_QUICK_NOTES, MODULE_QUICK_NOTES } from './data/i18nGlossary.js?v=24';
+import { BM_SYSTEMS, BM_ORGANS, UI_LABELS, STUDY_UNITS, MEDICAL_RANKS, CLINICAL_QUICK_NOTES, MODULE_QUICK_NOTES } from './data/i18nGlossary.js?v=25';
 import { SurgicalVideoPlayer } from './ui/surgicalVideoPlayer.js?v=14';
 
 // === DOM ===
@@ -88,7 +88,7 @@ let quizTimerHandle = null;
 const boneState = { subMode: 'full_skeleton', showOutline: false, view: 'anterior', cutaway: true };
 const nervousState = { subMode: 'brain_3d', glassCortex: false, demyelinated: false, playing: true };
 const surgicalState = { method: 'stapler_zsr', stage: 2, walkthroughPlaying: false, videoOpen: false };
-const skinHandState = { subMode: 'female_repro', carpalReleased: false, maleCircumcised: false, skinTemp: 'hot', showMuscles: true };
+const skinHandState = { subMode: 'female_repro', carpalReleased: false, maleCircumcised: false, skinTemp: 'hot', showMuscles: true, embryoWeek: 1, embryoPlaying: true };
 const bloodState = { bpm: 72, cutaway: false, playing: true };
 const physioState = {
   sub: 'digestive',
@@ -363,6 +363,7 @@ function getGlobalSearchItems() {
   });
   [
     ['female_repro', 'Female Reproductive System (Uterus & Ovaries)', 'Endometrium, Cervix, Fallopian Tubes, Fimbriae'],
+    ['embryology', 'Pregnancy & Fetal Growth (Fertilization → 40w Birth)', 'Ovum & Sperm, Blastocyst, Placenta, Umbilical Cord AVA, Lung Surfactant & Delivery'],
     ['male_repro', 'Male Reproductive System (Before / After)', 'Bladder, Prostate, Paired Testes, Epididymis, Vas Deferens'],
     ['eye_3d', 'Human Eye Cross-Section & Light Rays', 'Cornea, Iris, Ciliary Body, Lens, Choroid, Retina, Fovea, CN II'],
     ['ear_3d', 'Human Ear Cross-Section & Sound Waves', 'Pinna, Eardrum, Malleus/Incus/Stapes, Semicircular Canals, Cochlea'],
@@ -378,8 +379,16 @@ function getGlobalSearchItems() {
       go: () => {
         skinHandState.subMode = sub;
         switchMode('skin_hand');
-        const cam = engine.skinHandMod.getCameraForSubMode(sub);
-        if (cam) engine.flyTo(cam.pos, cam.target, 0.45);
+        if (sub === 'embryology') {
+          engine.setEmbryoView(true);
+          engine.embryoMod.setParams({ week: skinHandState.embryoWeek, playing: skinHandState.embryoPlaying });
+        } else {
+          engine.setEmbryoView(false);
+          const cam = engine.skinHandMod.getCameraForSubMode(sub);
+          if (cam) engine.flyTo(cam.pos, cam.target, 0.45);
+        }
+        renderSkinHandGuide();
+        renderBottomDock();
       },
     });
   });
@@ -1280,6 +1289,24 @@ function renderSkinHandGuide() {
         </ul>
       </div>
     `;
+  } else if (skinHandState.subMode === 'embryology') {
+    rightPanelTitle.textContent = '🤰 Pregnancy & Birth (Week 1 → 40)';
+    rightPanelBody.innerHTML = `
+      ${pinFocusHtml()}
+      <span class="badge">HUMAN GESTATION · 9 MONTHS / 40 WEEKS (3 TRIMESTERS)</span>
+      <p class="inspect-summary">Slide through all <strong>40 weeks</strong> (or press <strong>▶ Play</strong>) to trace development from <strong>Sperm + Ovum Fertilization</strong> → <strong>Embryo Heartbeat</strong> → <strong>Placenta &amp; Umbilical Cord</strong> → <strong>Head-Down Cephalic Birth</strong> inside the Real NIH CT Female Pelvis!</p>
+      <div class="info-box clinical-box">
+        <h4>🗓️ Step-by-Step 9-Month Medical Milestones</h4>
+        <ul>
+          <li><strong>Week 1 (Fertilization → Implantation):</strong> Sperm fertilizes Ovum in the <strong>Fallopian Ampulla</strong> → 46-chromosome Zygote → Blastocyst implants in Endometrium &amp; secretes <strong>β-hCG</strong> (pregnancy test!).</li>
+          <li><strong>Weeks 4–8 (Organogenesis):</strong> Primitive heart starts beating (~150 BPM at Wk 6), <strong>Neural Tube closes</strong> (Folic Acid prevents Spina Bifida!), Yolk Sac makes first blood cells.</li>
+          <li><strong>Week 12 (End of 1st Trimester · NHS Dating Scan):</strong> <strong>Placenta</strong> takes over Progesterone; <strong>Umbilical Cord ("AVA")</strong> has 1 Oxygenated Vein + 2 Deoxygenated Arteries!</li>
+          <li><strong>Week 20 (Trimester 2 · NHS Anomaly Scan):</strong> All major organs checked on ultrasound; mother feels kicks ("quickening"); fetus protected by sterile <strong>Amniotic Fluid</strong>.</li>
+          <li><strong>Weeks 28–34 (Trimester 3 · Lung Surfactant):</strong> Type II pneumocytes synthesize <strong>DPPC Surfactant</strong> (prevents neonatal Respiratory Distress Syndrome in preterm babies!).</li>
+          <li><strong>Weeks 38–40 (Full-Term Delivery!):</strong> Baby turns <strong>head-down (Cephalic Vertex)</strong> into the Female Pelvis; <strong>Oxytocin</strong> drives contractions dilating the <strong>Cervix to 10 cm</strong>!</li>
+        </ul>
+      </div>
+    `;
   } else if (skinHandState.subMode === 'female_repro') {
     rightPanelTitle.textContent = '♀ Female Reproductive System';
     rightPanelBody.innerHTML = `
@@ -1427,35 +1454,34 @@ function renderPhysioGuide() {
         </div>
       `;
     } else if (physioState.digestSub === 'liver_bile') {
-      rightPanelTitle.textContent = '🟢 Liver Function & Green Bile Production';
+      rightPanelTitle.textContent = '🟢 How the Liver & Green Bile Work';
       rightPanelBody.innerHTML = `
         ${pinFocusHtml()}
-        <span class="badge">${physioState.cckMeal ? '🍔 FATTY MEAL · CCK SQUEEZING GALLBLADDER BILE!' : 'REAL NIH CT LIVER + HEXAGONAL HEPATIC LOBULE'}</span>
-        <p class="inspect-summary">Watch the Liver's famous <strong>Counter-Current Lobule Flow</strong>: <strong>Violet Portal Vein + Red Hepatic Artery blood</strong> flows <em>INWARD</em> to the Central Vein, while Hepatocytes synthesize <strong>Emerald-Green Bile</strong> flowing <em>OUTWARD</em> into Bile Ducts &amp; the Gallbladder!</p>
-        <div class="info-box clinical-box">
-          <h4>🧫 5 Vital Jobs of Hepatocytes (Medical Exam Classic!)</h4>
+        <span class="badge">${physioState.cckMeal ? '🍔 FATTY MEAL · CCK SQUEEZING GALLBLADDER BILE!' : 'STEP-BY-STEP LIVER & BILE PHYSIOLOGY'}</span>
+        <p class="inspect-summary"><strong>What you are seeing in 3D:</strong> On the <strong>LEFT</strong> is the real NIH CT Liver &amp; green Gallbladder; on the <strong>RIGHT</strong> is a magnified <strong>Hexagonal Hepatic Lobule</strong> (each liver has ~100,000 of these tiny chemical factories!).</p>
+        <div class="info-box mnemonic-box">
+          <h4>🎨 Color Guide — Follow the Moving Dots in 3D!</h4>
           <ul>
-            <li><strong>1. Green Bile Production (~800 mL/day):</strong> Bile salts emulsify fats; Bilirubin (from recycled RBCs) gives bile its green-gold pigment.</li>
-            <li><strong>2. CYP450 Detox &amp; Urea Cycle:</strong> Neutralizes drugs/alcohol &amp; converts toxic Ammonia (NH₃) → Urea!</li>
-            <li><strong>3. Blood Sugar Buffer:</strong> Stores excess glucose as <strong>Glycogen</strong> &amp; performs gluconeogenesis during fasting.</li>
-            <li><strong>4. Plasma Proteins &amp; Clotting:</strong> Synthesizes <strong>Albumin</strong> (prevents edema/ascites!) &amp; Clotting Factors <strong>II, VII, IX, X</strong>.</li>
-            <li><strong>5. Immune Defense:</strong> Sinusoidal <strong>Kupffer Macrophages</strong> clear gut bacteria arriving via the Portal Vein!</li>
+            <li><strong>Step 1 — Purple Dots Flowing INWARD (Outside → Center):</strong> Nutrient-rich blood from your gut (<em>Portal Vein, 75%</em>) mixes with oxygen-rich blood (<em>Red Hepatic Artery, 25%</em>) at the 6 corners and flows <strong>INWARD</strong> across liver cells (Hepatocytes).</li>
+            <li><strong>Step 2 — Hepatocyte Processing (Middle):</strong> As blood passes Hepatocytes, they detoxify drugs/alcohol (<strong>CYP450</strong>), convert toxic Ammonia → <strong>Urea</strong>, store sugar as <strong>Glycogen</strong>, and build <strong>Albumin + Clotting Factors</strong>!</li>
+            <li><strong>Step 3 — Blue Central Vein (Center):</strong> Clean, balanced blood exits down the <strong>Blue Central Vein → Hepatic Veins → Heart</strong>!</li>
+            <li><strong>Step 4 — Green Dots Flowing OUTWARD (Center → Outside → Gallbladder!):</strong> At the exact same time, Hepatocytes make <strong>Emerald-Green Bile</strong> (Bile Salts + Bilirubin) and pump it <strong>OUTWARD</strong> into green Bile Ducts → stored in the <strong>Gallbladder</strong>! Click <strong>🍔 Fatty Meal</strong> below to see hormone <strong>CCK</strong> squeeze bile into the Duodenum to break up fats!</li>
           </ul>
         </div>
       `;
     } else {
-      rightPanelTitle.textContent = '🫘 Kidney Filtration, Nephron & Bladder';
+      rightPanelTitle.textContent = '🫘 How the Kidney & Bladder Work';
       rightPanelBody.innerHTML = `
         ${pinFocusHtml()}
-        <span class="badge">${physioState.renalMode === 'adh_dehydrated' ? '🏜️ DEHYDRATED · HIGH ADH (AQUAPORIN-2 OPEN!)' : physioState.renalMode === 'voiding' ? '🚽 VOIDING · PARASYMPATHETIC S2–S4 DETRUSOR' : '💧 NORMAL FILTRATION · GFR 125 mL/min (180 L/day)'}</span>
-        <p class="inspect-summary">Real <strong>NIH CT Kidneys &amp; Urinary Bladder</strong> paired with a live <strong>3D Nephron</strong>! Switch between <strong>Normal Hydration</strong>, <strong>Dehydrated (High ADH pulling cyan H₂O out of the Collecting Duct!)</strong>, and <strong>Void Bladder</strong> below.</p>
-        <div class="info-box clinical-box">
-          <h4>🩺 Nephron &amp; Bladder Exam Pearls ("A WET BED")</h4>
+        <span class="badge">${physioState.renalMode === 'adh_dehydrated' ? '🏜️ DEHYDRATED · HIGH ADH (SAVING WATER!)' : physioState.renalMode === 'voiding' ? '🚽 VOIDING · BLADDER MUSCLE SQUEEZING' : 'STEP-BY-STEP KIDNEY, NEPHRON & BLADDER'}</span>
+        <p class="inspect-summary"><strong>What you are seeing in 3D:</strong> On the <strong>LEFT</strong> are the real NIH CT Kidneys, Ureters &amp; Urinary Bladder; on the <strong>RIGHT</strong> is ONE magnified <strong>Nephron</strong> (each kidney has ~1 million of these microscopic filters!).</p>
+        <div class="info-box mnemonic-box">
+          <h4>🎨 Step-by-Step — How Blood Becomes Urine!</h4>
           <ul>
-            <li><strong>Glomerulus &amp; PCT:</strong> Filters 180 L/day plasma; PCT reabsorbs <strong>100% of Glucose &amp; Amino Acids</strong> + 65% Na⁺/H₂O (glycosuria occurs when glucose &gt;10 mmol/L in Diabetes!).</li>
-            <li><strong>Loop of Henle:</strong> Thick Ascending Limb (NKCC2) builds medullary concentration gradient (blocked by <strong>Furosemide</strong>!).</li>
-            <li><strong>ADH (Vasopressin):</strong> Opens <strong>Aquaporin-2</strong> water channels in Collecting Duct to conserve water &amp; make dark concentrated urine.</li>
-            <li><strong>Bladder Voiding:</strong> Parasympathetic <strong>S2–S4</strong> contracts Detrusor muscle &amp; relaxes internal sphincter!</li>
+            <li><strong>Step 1 — Filtration (Red Glomerulus Knot):</strong> High-pressure blood enters the coiled <strong>Red Glomerulus</strong>, pushing water, salts, glucose &amp; urea into <strong>Bowman's Capsule</strong> (~180 L/day filtered, keeping RBCs &amp; proteins safely in blood!).</li>
+            <li><strong>Step 2 — Reabsorption (PCT &amp; Loop of Henle):</strong> Yellow filtrate flows through the <strong>PCT</strong> (rescues <strong>100% of Glucose &amp; Amino Acids</strong>!) and dips down the <strong>U-shaped Loop of Henle</strong> (creates a salty medulla to pull water back — Furosemide blocks the Thick Ascending Limb!).</li>
+            <li><strong>Step 3 — Water Control (Collecting Duct + ADH):</strong> Click <strong>🏜️ Dehydrated (High ADH)</strong> below to watch hormone <strong>ADH</strong> open <strong>Aquaporin-2</strong> doors — <strong>Cyan H₂O drops</strong> jump back into blood so urine becomes dark &amp; concentrated!</li>
+            <li><strong>Step 4 — Storage &amp; Voiding (Ureters → Bladder):</strong> Finished yellow urine drops travel down both <strong>Ureters</strong> into the stretchy <strong>Urinary Bladder</strong> (holds 400–600 mL). Click <strong>🚽 Void Bladder</strong> to trigger Parasympathetic <strong>S2–S4 Detrusor contraction</strong>!</li>
           </ul>
         </div>
       `;
@@ -1744,6 +1770,7 @@ function renderBottomDock() {
     bottomDock.innerHTML = `
       <div class="chip-grid">
         <button class="chip-btn ${skinHandState.subMode === 'female_repro' ? 'active' : ''}" data-sh="female_repro">♀ Female Repro</button>
+        <button class="chip-btn ${skinHandState.subMode === 'embryology' ? 'active' : ''}" data-sh="embryology">🤰 Pregnancy (0–40w)</button>
         <button class="chip-btn ${skinHandState.subMode === 'male_repro' ? 'active' : ''}" data-sh="male_repro">♂ Male Repro</button>
         <button class="chip-btn ${skinHandState.subMode === 'eye_3d' ? 'active' : ''}" data-sh="eye_3d">👁️ Eye</button>
         <button class="chip-btn ${skinHandState.subMode === 'ear_3d' ? 'active' : ''}" data-sh="ear_3d">👂 Ear</button>
@@ -1753,7 +1780,21 @@ function renderBottomDock() {
         <button class="chip-btn ${skinHandState.subMode === 'leg_knee' ? 'active' : ''}" data-sh="leg_knee">🦵 Leg &amp; Foot</button>
       </div>
       ${
-        skinHandState.subMode === 'skin_histology'
+        skinHandState.subMode === 'embryology'
+          ? `<div class="chip-grid">
+              <button class="btn btn-primary" style="flex:0 0 auto;padding:5px 10px;" id="embPlayBtn">${skinHandState.embryoPlaying ? '⏸ Pause' : '▶ Play 0–40w'}</button>
+              <button class="chip-btn" data-ewk="1">Wk 1 Fertilize</button>
+              <button class="chip-btn" data-ewk="8">Wk 8 Embryo</button>
+              <button class="chip-btn" data-ewk="20">Wk 20 Scan</button>
+              <button class="chip-btn" data-ewk="30">Wk 30 Lungs</button>
+              <button class="chip-btn" data-ewk="40">Wk 40 Birth</button>
+            </div>
+            <div class="slider-row" style="min-width:155px;margin-top:0;">
+              <span>Wk</span>
+              <input type="range" id="embWeekSlider" min="1" max="40" step="1" value="${Math.round(skinHandState.embryoWeek)}" />
+              <span class="telemetry-pill" id="teleEmbryo">Week ${Math.round(skinHandState.embryoWeek)}</span>
+            </div>`
+          : skinHandState.subMode === 'skin_histology'
           ? `<div class="chip-grid">
               <button class="chip-btn ${skinHandState.skinTemp === 'hot' ? 'active' : ''}" data-temp="hot">🥵 Hot (Sweating)</button>
               <button class="chip-btn ${skinHandState.skinTemp === 'normal' ? 'active' : ''}" data-temp="normal">😌 Normal 37°C</button>
@@ -1780,13 +1821,45 @@ function renderBottomDock() {
       b.addEventListener('click', () => {
         skinHandState.subMode = b.dataset.sh;
         activePinCard = null;
-        engine.skinHandMod.setParams({ subMode: skinHandState.subMode, maleCircumcised: skinHandState.maleCircumcised, showMuscles: skinHandState.showMuscles });
-        const cam = engine.skinHandMod.getCameraForSubMode && engine.skinHandMod.getCameraForSubMode(skinHandState.subMode);
-        if (cam) engine.flyTo(cam.pos, cam.target, 0.45);
+        if (skinHandState.subMode === 'embryology') {
+          engine.setEmbryoView(true);
+          engine.embryoMod.setParams({ week: skinHandState.embryoWeek, playing: skinHandState.embryoPlaying });
+        } else {
+          engine.setEmbryoView(false);
+          engine.skinHandMod.setParams({ subMode: skinHandState.subMode, maleCircumcised: skinHandState.maleCircumcised, showMuscles: skinHandState.showMuscles });
+          const cam = engine.skinHandMod.getCameraForSubMode && engine.skinHandMod.getCameraForSubMode(skinHandState.subMode);
+          if (cam) engine.flyTo(cam.pos, cam.target, 0.45);
+        }
         renderSkinHandGuide();
         renderBottomDock();
       });
     });
+    const embPlay = document.getElementById('embPlayBtn');
+    if (embPlay) {
+      embPlay.addEventListener('click', () => {
+        skinHandState.embryoPlaying = !skinHandState.embryoPlaying;
+        engine.embryoMod.setParams({ playing: skinHandState.embryoPlaying });
+        renderBottomDock();
+      });
+    }
+    bottomDock.querySelectorAll('[data-ewk]').forEach((b) => {
+      b.addEventListener('click', () => {
+        skinHandState.embryoPlaying = false;
+        skinHandState.embryoWeek = parseInt(b.dataset.ewk, 10);
+        engine.embryoMod.setParams({ playing: false, week: skinHandState.embryoWeek });
+        renderBottomDock();
+      });
+    });
+    const embSl = document.getElementById('embWeekSlider');
+    if (embSl) {
+      embSl.addEventListener('input', () => {
+        skinHandState.embryoPlaying = false;
+        skinHandState.embryoWeek = parseInt(embSl.value, 10);
+        engine.embryoMod.setParams({ playing: false, week: skinHandState.embryoWeek });
+        const playBtn = document.getElementById('embPlayBtn');
+        if (playBtn) playBtn.textContent = '▶ Play 0–40w';
+      });
+    }
     const relBtn = document.getElementById('carpalRelBtn');
     if (relBtn) {
       relBtn.addEventListener('click', () => {
@@ -1979,6 +2052,12 @@ function updateTelemetry(mode, data) {
       surgicalState.walkthroughPlaying = data.walkthroughPlaying;
       renderBottomDock();
     }
+  } else if (mode === 'skin_hand' && skinHandState.subMode === 'embryology' && data.week) {
+    skinHandState.embryoWeek = data.week;
+    const el = document.getElementById('teleEmbryo');
+    if (el) el.textContent = `Wk ${data.week} · ${data.stageTitle.replace(/^Week[^·]*·\s*/, '')}`;
+    const sl = document.getElementById('embWeekSlider');
+    if (sl && skinHandState.embryoPlaying) sl.value = data.week;
   } else if (mode === 'nervous') {
     const el = document.getElementById('teleNervous');
     if (el && data.conductionVelocity) el.textContent = data.conductionVelocity;
@@ -2433,7 +2512,13 @@ function switchMode(newMode) {
   }
   else if (newMode === 'surgical') renderSurgicalCircumcisionGuide();
   else if (newMode === 'skin_hand') {
-    engine.skinHandMod.setParams({ subMode: skinHandState.subMode, maleCircumcised: skinHandState.maleCircumcised });
+    if (skinHandState.subMode === 'embryology') {
+      engine.setEmbryoView(true);
+      engine.embryoMod.setParams({ week: skinHandState.embryoWeek, playing: skinHandState.embryoPlaying });
+    } else {
+      engine.setEmbryoView(false);
+      engine.skinHandMod.setParams({ subMode: skinHandState.subMode, maleCircumcised: skinHandState.maleCircumcised, showMuscles: skinHandState.showMuscles });
+    }
     renderSkinHandGuide();
   }
   else if (newMode === 'blood') renderBloodGuide();

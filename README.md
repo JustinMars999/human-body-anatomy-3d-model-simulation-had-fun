@@ -36,8 +36,9 @@ Open directly on **Laptop, iPad, or Phone** (all 3D medical scan models stream d
      - **05 Disposable Circular Stapler (ZSR)** — Interactive animated 3D stapler with labeled clinical parts (*Inner & Outer Bell, Circular Blade, Stapling Mechanism, Protective Cap, Host Shell, Handles, Adjusting Knob*).
    - Includes **Dorsal Penile Nerve Block (DPNB) Anesthesia Safety Protocol** (plain 1% Lidocaine without adrenaline!), **Instrument Tray Checklist**, and **Before vs. After Clinical Table**.
 
-5. **🔬 Organs, ENT, Reproductive & Microscopic Labs**
+5. **🔬 Organs, ENT, Reproductive, Pregnancy (0–40w) & Microscopic Labs**
    - **Female & Male Pelvic Anatomy:** Real NIH Visible Human CT Uterus, Fallopian Tubes, Ovaries, Ureters, Bladder, Prostate & clipped Bony Pelvis.
+   - **Pregnancy & Fetal Development (Week 1 → 40 Birth):** Interactive 9-month embryology simulator from Ovum & Sperm Fertilization → Blastocyst → Beating Embryo Heart → Placenta & 3-vessel Umbilical Cord ("AVA") → Head-Down Cephalic Delivery inside the Real NIH CT Female Pelvis!
    - **ENT & Special Senses:** Human Eye cross-section with live light refraction, Otoscopic Human Ear (Cone of Light, Malleus/Incus/Stirrup Stapes, Mastoid Air Cells, Semicircular Canals, Cochlea & CN VII/VIII), and Mid-Sagittal Hemisected Real Z-Anatomy Skull + ENT Airway & Animated Nasal Airflow.
    - **Microscopic Skin Histology & Surgical Hand/Leg:** Thermoregulation sweating/goosebumps block, Real Z-Anatomy Carpal Tunnel Release with Ghost Muscles, and Real Z-Anatomy Surgical Leg/Knee/Foot with Femoral–Dorsalis Pedis artery & Common Fibular nerve danger zone.
 
