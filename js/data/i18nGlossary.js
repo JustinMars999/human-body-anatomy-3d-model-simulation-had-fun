@@ -453,8 +453,14 @@ export const MODULE_QUICK_NOTES = {
   },
   embryology: {
     unit: 'u6_clinical',
-    job: '40-week (9-month) human development: Fertilization in Fallopian Ampulla → Blastocyst implantation → Organogenesis → Placental fetal growth → Cephalic birth!',
-    enzymes: 'β-hCG (maintains Corpus Luteum until Week 10), Placental Progesterone/hPL, DPPC Lung Surfactant (Type II pneumocytes), & Oxytocin (labor contractions & milk let-down)!',
+    job: '40-week (9-month) human development: Ovulation → Fertilization in Fallopian Ampulla (Day 0) → Zygote/Cleavage/Morula (Days 1–4) → Blastocyst Hatching & Implantation (Days 5–9) → Organogenesis → Cephalic Birth!',
+    enzymes: 'Acrosin & Hyaluronidase (sperm penetration), β-hCG (maintains Corpus Luteum until Week 10), Placental Progesterone/hPL, DPPC Lung Surfactant & Oxytocin!',
     nhs: 'NHS Antenatal Essentials (NICE): Take Folic Acid 400 μg/day pre-conception–Week 12 (prevents Spina Bifida!), Dating Scan (~12w), Anomaly Scan (~20w), and Anti-D for Rh-negative mothers!',
+  },
+  spermatogenesis: {
+    unit: 'u6_clinical',
+    job: '64–74 day meiotic process inside Seminiferous Tubules converting diploid Spermatogonia (2n=46) into 4 haploid motile Spermatozoa (n=23) maturing in the Epididymis!',
+    enzymes: 'FSH → Sertoli Cells (ABP, Inhibin B & Blood-Testis Barrier), LH → Leydig Cells (Testosterone), & Acrosomal Hyaluronidase/Acrosin!',
+    nhs: 'NHS Male Fertility / Urology (NICE): Semen analysis checks volume, concentration, motility & morphology; Varicocele (dilated Pampiniform Plexus, left > right) raises scrotal temp >35°C impairing spermatogenesis!',
   },
 };

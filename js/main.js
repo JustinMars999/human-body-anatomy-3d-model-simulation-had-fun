@@ -1,7 +1,7 @@
-import { AnatomyEngine } from './engine/AnatomyEngine.js?v=25';
+import { AnatomyEngine } from './engine/AnatomyEngine.js?v=26';
 import { NIH_ORGANS, NIH_ORGAN_LIST, NIH_SYSTEMS } from './data/nihCatalog.js?v=14';
 import { MEDICAL_EXAM_60 } from './data/medicalExamBank.js?v=19';
-import { BM_SYSTEMS, BM_ORGANS, UI_LABELS, STUDY_UNITS, MEDICAL_RANKS, CLINICAL_QUICK_NOTES, MODULE_QUICK_NOTES } from './data/i18nGlossary.js?v=25';
+import { BM_SYSTEMS, BM_ORGANS, UI_LABELS, STUDY_UNITS, MEDICAL_RANKS, CLINICAL_QUICK_NOTES, MODULE_QUICK_NOTES } from './data/i18nGlossary.js?v=26';
 import { SurgicalVideoPlayer } from './ui/surgicalVideoPlayer.js?v=14';
 
 // === DOM ===
@@ -88,7 +88,7 @@ let quizTimerHandle = null;
 const boneState = { subMode: 'full_skeleton', showOutline: false, view: 'anterior', cutaway: true };
 const nervousState = { subMode: 'brain_3d', glassCortex: false, demyelinated: false, playing: true };
 const surgicalState = { method: 'stapler_zsr', stage: 2, walkthroughPlaying: false, videoOpen: false };
-const skinHandState = { subMode: 'female_repro', carpalReleased: false, maleCircumcised: false, skinTemp: 'hot', showMuscles: true, embryoWeek: 1, embryoPlaying: true };
+const skinHandState = { subMode: 'female_repro', carpalReleased: false, maleCircumcised: false, skinTemp: 'hot', showMuscles: true, embryoWeek: 1, embryoPlaying: true, spermFocus: 'overview', spermPlaying: true };
 const bloodState = { bpm: 72, cutaway: false, playing: true };
 const physioState = {
   sub: 'digestive',
@@ -363,7 +363,8 @@ function getGlobalSearchItems() {
   });
   [
     ['female_repro', 'Female Reproductive System (Uterus & Ovaries)', 'Endometrium, Cervix, Fallopian Tubes, Fimbriae'],
-    ['embryology', 'Pregnancy & Fetal Growth (Fertilization → 40w Birth)', 'Ovum & Sperm, Blastocyst, Placenta, Umbilical Cord AVA, Lung Surfactant & Delivery'],
+    ['embryology', 'Pregnancy & Fertilization (Day 0–9 Implantation → 40w Birth)', 'Ovary Ovulation, Fallopian Ampulla, Zygote, Morula, Blastocyst, Placenta & Birth'],
+    ['spermatogenesis', 'Spermatogenesis & Meiosis (Testis · Tubule · 4 Sperm)', 'Seminiferous Tubules, Sertoli & Leydig Cells, Meiosis I & II, Acrosome & Flagellum'],
     ['male_repro', 'Male Reproductive System (Before / After)', 'Bladder, Prostate, Paired Testes, Epididymis, Vas Deferens'],
     ['eye_3d', 'Human Eye Cross-Section & Light Rays', 'Cornea, Iris, Ciliary Body, Lens, Choroid, Retina, Fovea, CN II'],
     ['ear_3d', 'Human Ear Cross-Section & Sound Waves', 'Pinna, Eardrum, Malleus/Incus/Stapes, Semicircular Canals, Cochlea'],
@@ -380,10 +381,13 @@ function getGlobalSearchItems() {
         skinHandState.subMode = sub;
         switchMode('skin_hand');
         if (sub === 'embryology') {
-          engine.setEmbryoView(true);
+          engine.setSkinHandView('embryology');
           engine.embryoMod.setParams({ week: skinHandState.embryoWeek, playing: skinHandState.embryoPlaying });
+        } else if (sub === 'spermatogenesis') {
+          engine.setSkinHandView('spermatogenesis');
+          engine.spermMod.setParams({ focus: skinHandState.spermFocus, playing: skinHandState.spermPlaying });
         } else {
-          engine.setEmbryoView(false);
+          engine.setSkinHandView('default');
           const cam = engine.skinHandMod.getCameraForSubMode(sub);
           if (cam) engine.flyTo(cam.pos, cam.target, 0.45);
         }
@@ -1290,20 +1294,42 @@ function renderSkinHandGuide() {
       </div>
     `;
   } else if (skinHandState.subMode === 'embryology') {
-    rightPanelTitle.textContent = '🤰 Pregnancy & Birth (Week 1 → 40)';
+    rightPanelTitle.textContent = '🤰 Fertilization & Pregnancy (Day 0 → 40w)';
     rightPanelBody.innerHTML = `
       ${pinFocusHtml()}
-      <span class="badge">HUMAN GESTATION · 9 MONTHS / 40 WEEKS (3 TRIMESTERS)</span>
-      <p class="inspect-summary">Slide through all <strong>40 weeks</strong> (or press <strong>▶ Play</strong>) to trace development from <strong>Sperm + Ovum Fertilization</strong> → <strong>Embryo Heartbeat</strong> → <strong>Placenta &amp; Umbilical Cord</strong> → <strong>Head-Down Cephalic Birth</strong> inside the Real NIH CT Female Pelvis!</p>
-      <div class="info-box clinical-box">
-        <h4>🗓️ Step-by-Step 9-Month Medical Milestones</h4>
+      <span class="badge">DAY 0–9 IMPLANTATION CUTAWAY · 40-WEEK GESTATION</span>
+      <p class="inspect-summary"><strong>Week 1 View:</strong> Realistic cutaway of the <strong>Ovary → Fallopian Tube → Uterine Endometrium</strong> showing every Day 0–9 stage in 3D! Slide past Week 4 (or press <strong>▶ Play</strong>) to watch full 40-week fetal growth &amp; Cephalic birth!</p>
+      <div class="info-box mnemonic-box">
+        <h4>🔬 Day 0 → Day 9 Step-by-Step (Week 1 Cutaway!)</h4>
         <ul>
-          <li><strong>Week 1 (Fertilization → Implantation):</strong> Sperm fertilizes Ovum in the <strong>Fallopian Ampulla</strong> → 46-chromosome Zygote → Blastocyst implants in Endometrium &amp; secretes <strong>β-hCG</strong> (pregnancy test!).</li>
-          <li><strong>Weeks 4–8 (Organogenesis):</strong> Primitive heart starts beating (~150 BPM at Wk 6), <strong>Neural Tube closes</strong> (Folic Acid prevents Spina Bifida!), Yolk Sac makes first blood cells.</li>
-          <li><strong>Week 12 (End of 1st Trimester · NHS Dating Scan):</strong> <strong>Placenta</strong> takes over Progesterone; <strong>Umbilical Cord ("AVA")</strong> has 1 Oxygenated Vein + 2 Deoxygenated Arteries!</li>
-          <li><strong>Week 20 (Trimester 2 · NHS Anomaly Scan):</strong> All major organs checked on ultrasound; mother feels kicks ("quickening"); fetus protected by sterile <strong>Amniotic Fluid</strong>.</li>
-          <li><strong>Weeks 28–34 (Trimester 3 · Lung Surfactant):</strong> Type II pneumocytes synthesize <strong>DPPC Surfactant</strong> (prevents neonatal Respiratory Distress Syndrome in preterm babies!).</li>
-          <li><strong>Weeks 38–40 (Full-Term Delivery!):</strong> Baby turns <strong>head-down (Cephalic Vertex)</strong> into the Female Pelvis; <strong>Oxytocin</strong> drives contractions dilating the <strong>Cervix to 10 cm</strong>!</li>
+          <li><strong>Ovulation &amp; Day 0 (Ampulla):</strong> LH surge ruptures the Graafian Follicle → Fimbriae sweep Oocyte into the Fallopian Ampulla; animated <strong>Spermatozoa</strong> swim upstream to fertilize it (Cortical Reaction blocks polyspermy!).</li>
+          <li><strong>Days 1–4 (Zygote → Cleavage → Morula):</strong> 2 Pronuclei fuse (46 chr.) → <strong>2-Cell → 4-Cell → 8-Cell → 16-Cell Compacted Morula</strong> swept down ciliated mucosa into the Uterus.</li>
+          <li><strong>Days 5–7 (Blastocyst &amp; Hatching):</strong> Outer <strong>Trophectoderm</strong> (future Placenta), hollow <strong>Blastocoel</strong> &amp; cyan <strong>Inner Cell Mass</strong> (future Baby) hatch out of the split <strong>Zona Pellucida</strong>!</li>
+          <li><strong>Days 8–9 (Implantation &amp; β-hCG):</strong> Syncytiotrophoblasts burrow into the crimson <strong>Endometrium</strong> secreting gold <strong>β-hCG</strong> (positive pregnancy test!) while the <strong>Epiblast + Hypoblast</strong> Bilaminar Disc forms!</li>
+        </ul>
+      </div>
+      <div class="info-box clinical-box">
+        <h4>🗓️ Weeks 6–40 Fetal Milestones</h4>
+        <ul>
+          <li><strong>Weeks 6–12:</strong> Heart beats (~150 BPM), Neural Tube closes (<strong>Folic Acid!</strong>), Placenta &amp; 3-vessel <strong>Umbilical Cord ("AVA")</strong> take over.</li>
+          <li><strong>Week 20–30:</strong> NHS Anomaly Scan (20w); Type II pneumocytes synthesize <strong>DPPC Lung Surfactant</strong> (~30w).</li>
+          <li><strong>Week 40 Birth:</strong> Head-down (<strong>Cephalic Vertex</strong>) in real CT Female Pelvis; <strong>Oxytocin</strong> dilates Cervix to 10 cm!</li>
+        </ul>
+      </div>
+    `;
+  } else if (skinHandState.subMode === 'spermatogenesis') {
+    rightPanelTitle.textContent = '🧬 Spermatogenesis & Meiosis (3D)';
+    rightPanelBody.innerHTML = `
+      ${pinFocusHtml()}
+      <span class="badge">TESTIS · SEMINIFEROUS TUBULE · MEIOSIS I &amp; II (64–74 DAYS)</span>
+      <p class="inspect-summary"><strong>What you are seeing in 3D:</strong> <strong>LEFT</strong> = Cutaway Testis, coiled Seminiferous Tubules &amp; Epididymis; <strong>CENTER</strong> = Magnified Seminiferous Tubule Cross-Section; <strong>RIGHT</strong> = Meiosis I &amp; II Cascade (1×2n → 4 Mature Sperm!).</p>
+      <div class="info-box mnemonic-box">
+        <h4>🎨 Step-by-Step Guide (Left → Center → Right)</h4>
+        <ul>
+          <li><strong>1. Testis &amp; Epididymis (Left):</strong> ~250 lobules hold coiled <strong>Seminiferous Tubules</strong> draining via <strong>Rete Testis → Epididymis</strong> (where sperm gain motility!) → <strong>Vas Deferens</strong> (Pathway: <em>"SEVEN UP"</em>). Blue <strong>Pampiniform Plexus</strong> cools testes to ~35°C!</li>
+          <li><strong>2. Tubule Cross-Section (Center):</strong> Gold interstitial <strong>Leydig Cells</strong> (LH → Testosterone) sit outside the purple <strong>Basement Membrane</strong>; peach <strong>Sertoli Nurse Cells</strong> (FSH → ABP &amp; Blood-Testis Barrier) cradle germ cells maturing inward into the central <strong>Lumen</strong>!</li>
+          <li><strong>3. Meiosis I &amp; II Tree (Right):</strong> Blue <strong>Spermatogonium (2n=46)</strong> → Mitosis → pink <strong>Primary Spermatocyte (2n)</strong> → <em>Meiosis I</em> → 2 purple <strong>Secondary Spermatocytes (n=23)</strong> → <em>Meiosis II</em> → 4 <strong>Spermatids (n)</strong> → <em>Spermiogenesis</em> → <strong>4 Mature Spermatozoa</strong>!</li>
+          <li><strong>4. Mature Sperm Anatomy:</strong> Gold <strong>Acrosome Cap</strong> (enzymes to penetrate egg) · Violet <strong>Nucleus Head</strong> (23 chromosomes) · Orange <strong>Mitochondrial Midpiece</strong> (ATP energy) · Blue <strong>Motile Flagellum</strong>!</li>
         </ul>
       </div>
     `;
@@ -1771,6 +1797,7 @@ function renderBottomDock() {
       <div class="chip-grid">
         <button class="chip-btn ${skinHandState.subMode === 'female_repro' ? 'active' : ''}" data-sh="female_repro">♀ Female Repro</button>
         <button class="chip-btn ${skinHandState.subMode === 'embryology' ? 'active' : ''}" data-sh="embryology">🤰 Pregnancy (0–40w)</button>
+        <button class="chip-btn ${skinHandState.subMode === 'spermatogenesis' ? 'active' : ''}" data-sh="spermatogenesis">🧬 Spermatogenesis</button>
         <button class="chip-btn ${skinHandState.subMode === 'male_repro' ? 'active' : ''}" data-sh="male_repro">♂ Male Repro</button>
         <button class="chip-btn ${skinHandState.subMode === 'eye_3d' ? 'active' : ''}" data-sh="eye_3d">👁️ Eye</button>
         <button class="chip-btn ${skinHandState.subMode === 'ear_3d' ? 'active' : ''}" data-sh="ear_3d">👂 Ear</button>
@@ -1794,6 +1821,15 @@ function renderBottomDock() {
               <input type="range" id="embWeekSlider" min="1" max="40" step="1" value="${Math.round(skinHandState.embryoWeek)}" />
               <span class="telemetry-pill" id="teleEmbryo">Week ${Math.round(skinHandState.embryoWeek)}</span>
             </div>`
+          : skinHandState.subMode === 'spermatogenesis'
+          ? `<div class="chip-grid">
+              <button class="btn btn-primary" style="flex:0 0 auto;padding:5px 10px;" id="spermPlayBtn">${skinHandState.spermPlaying ? '⏸ Pause' : '▶ Animate'}</button>
+              <button class="chip-btn ${skinHandState.spermFocus === 'overview' ? 'active' : ''}" data-spf="overview">🔬 Full Overview</button>
+              <button class="chip-btn ${skinHandState.spermFocus === 'testis' ? 'active' : ''}" data-spf="testis">1. Testis Cut</button>
+              <button class="chip-btn ${skinHandState.spermFocus === 'tubule' ? 'active' : ''}" data-spf="tubule">2. Tubule Cut</button>
+              <button class="chip-btn ${skinHandState.spermFocus === 'meiosis' ? 'active' : ''}" data-spf="meiosis">3. Meiosis Tree</button>
+            </div>
+            <span class="telemetry-pill" id="teleSperm">64–74d · 1×2n → 4 Sperm</span>`
           : skinHandState.subMode === 'skin_histology'
           ? `<div class="chip-grid">
               <button class="chip-btn ${skinHandState.skinTemp === 'hot' ? 'active' : ''}" data-temp="hot">🥵 Hot (Sweating)</button>
@@ -1822,15 +1858,35 @@ function renderBottomDock() {
         skinHandState.subMode = b.dataset.sh;
         activePinCard = null;
         if (skinHandState.subMode === 'embryology') {
-          engine.setEmbryoView(true);
+          engine.setSkinHandView('embryology');
           engine.embryoMod.setParams({ week: skinHandState.embryoWeek, playing: skinHandState.embryoPlaying });
+        } else if (skinHandState.subMode === 'spermatogenesis') {
+          engine.setSkinHandView('spermatogenesis');
+          engine.spermMod.setParams({ focus: skinHandState.spermFocus, playing: skinHandState.spermPlaying });
         } else {
-          engine.setEmbryoView(false);
+          engine.setSkinHandView('default');
           engine.skinHandMod.setParams({ subMode: skinHandState.subMode, maleCircumcised: skinHandState.maleCircumcised, showMuscles: skinHandState.showMuscles });
           const cam = engine.skinHandMod.getCameraForSubMode && engine.skinHandMod.getCameraForSubMode(skinHandState.subMode);
           if (cam) engine.flyTo(cam.pos, cam.target, 0.45);
         }
         renderSkinHandGuide();
+        renderBottomDock();
+      });
+    });
+    const spPlay = document.getElementById('spermPlayBtn');
+    if (spPlay) {
+      spPlay.addEventListener('click', () => {
+        skinHandState.spermPlaying = !skinHandState.spermPlaying;
+        engine.spermMod.setParams({ playing: skinHandState.spermPlaying });
+        renderBottomDock();
+      });
+    }
+    bottomDock.querySelectorAll('[data-spf]').forEach((b) => {
+      b.addEventListener('click', () => {
+        skinHandState.spermFocus = b.dataset.spf;
+        engine.spermMod.setParams({ focus: skinHandState.spermFocus });
+        const cam = engine.spermMod.getCameraForFocus(skinHandState.spermFocus);
+        if (cam) engine.flyTo(cam.pos, cam.target, 0.45);
         renderBottomDock();
       });
     });
@@ -2058,6 +2114,9 @@ function updateTelemetry(mode, data) {
     if (el) el.textContent = `Wk ${data.week} · ${data.stageTitle.replace(/^Week[^·]*·\s*/, '')}`;
     const sl = document.getElementById('embWeekSlider');
     if (sl && skinHandState.embryoPlaying) sl.value = data.week;
+  } else if (mode === 'skin_hand' && skinHandState.subMode === 'spermatogenesis' && data.statusLabel) {
+    const el = document.getElementById('teleSperm');
+    if (el) el.textContent = data.statusLabel;
   } else if (mode === 'nervous') {
     const el = document.getElementById('teleNervous');
     if (el && data.conductionVelocity) el.textContent = data.conductionVelocity;
@@ -2513,10 +2572,13 @@ function switchMode(newMode) {
   else if (newMode === 'surgical') renderSurgicalCircumcisionGuide();
   else if (newMode === 'skin_hand') {
     if (skinHandState.subMode === 'embryology') {
-      engine.setEmbryoView(true);
+      engine.setSkinHandView('embryology');
       engine.embryoMod.setParams({ week: skinHandState.embryoWeek, playing: skinHandState.embryoPlaying });
+    } else if (skinHandState.subMode === 'spermatogenesis') {
+      engine.setSkinHandView('spermatogenesis');
+      engine.spermMod.setParams({ focus: skinHandState.spermFocus, playing: skinHandState.spermPlaying });
     } else {
-      engine.setEmbryoView(false);
+      engine.setSkinHandView('default');
       engine.skinHandMod.setParams({ subMode: skinHandState.subMode, maleCircumcised: skinHandState.maleCircumcised, showMuscles: skinHandState.showMuscles });
     }
     renderSkinHandGuide();
