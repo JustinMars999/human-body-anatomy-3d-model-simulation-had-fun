@@ -274,3 +274,137 @@ export const CLINICAL_QUICK_NOTES = {
     nhs: 'NHS Septic Arthritis Alert: Hot, swollen, acutely painful joint with fever = urgent joint aspiration before antibiotics!',
   },
 };
+
+
+/**
+ * Compact Critical Bio, Enzymes & NHS Quick-Notes for ALL Other 5 Tabs
+ * (Skeleton, Circumcision, Organs & ENT, Blood, Muscle/Chem)
+ */
+export const MODULE_QUICK_NOTES = {
+  full_skeleton: {
+    unit: 'u4_bone',
+    job: 'Structural frame (206 bones), organ shield, Ca²⁺/PO₄³⁻ mineral bank & blood-cell factory.',
+    enzymes: 'Bone Alkaline Phosphatase (ALP — osteoblast activity), PTH, Calcitonin & Active Vitamin D (Calcitriol).',
+    nhs: 'NHS Osteoporosis / Fracture: DEXA scan T-score ≤ -2.5; hip fracture requires surgery within 36 hours (NICE)!',
+  },
+  skull_bones: {
+    unit: 'u4_bone',
+    job: '22 interlocking bones shielding brain & special senses (Mandible is the only synovial mobile joint).',
+    enzymes: 'Intramembranous ossification (osteoblasts + osteocalcin) fuses fontanelles by 18–24 months.',
+    nhs: 'NHS Head Injury (NICE): Urgent CT head if GCS <13, raccoon eyes / Battle\'s sign (base-of-skull fracture), or >1 vomit!',
+  },
+  spine_pelvis: {
+    unit: 'u4_bone',
+    job: '33 vertebrae shield spinal cord & transmit axial weight into the pelvic ring & hips.',
+    enzymes: 'Proteoglycans (aggrecan) & Type II collagen hydrate intervertebral discs (dehydrate with age → disc prolapse!).',
+    nhs: 'NHS Red Flag: Back pain + saddle numbness / urinary retention = emergency MRI for Cauda Equina Syndrome!',
+  },
+  ribcage_shoulder: {
+    unit: 'u4_bone',
+    job: 'Protects heart/lungs & expands chest volume via external intercostals & diaphragm.',
+    enzymes: 'Hyaline costal cartilage chondrocytes (Type II collagen) allow flexible bucket-handle breathing motion.',
+    nhs: 'NHS Chest Trauma: Flail chest (≥2 adjacent ribs fractured in ≥2 places) causes paradoxical breathing — high-flow O₂ + analgesia!',
+  },
+  hand_bones: {
+    unit: 'u4_bone',
+    job: '27 articulated bones enabling fine pincer grip & thumb opposition.',
+    enzymes: 'Scaphoid retrograde blood supply (radial artery) — osteoblast repair fails if missed → Avascular Necrosis!',
+    nhs: 'NHS Wrist Trauma: Anatomical snuffbox tenderness with normal initial X-ray STILL requires thumb spica splint + repeat imaging!',
+  },
+  foot_bones: {
+    unit: 'u4_bone',
+    job: '26 bones forming shock-absorbing medial, lateral & transverse weight-bearing arches.',
+    enzymes: 'Subchondral bone remodeling (Wolff\'s Law: osteocytes align trabeculae along mechanical load lines!).',
+    nhs: 'NHS Ottawa Ankle/Foot Rules: X-ray foot if tenderness over Navicular, base of 5th Metatarsal, or unable to walk 4 steps!',
+  },
+  long_bone: {
+    unit: 'u4_bone',
+    job: 'Weight-bearing lever (Diaphysis) + hematopoiesis (Red Marrow) + fat reserve (Yellow Marrow).',
+    enzymes: 'RANKL / OPG signaling balances Osteoclast resorption vs. Osteoblast bone formation; GH & IGF-1 drive growth plates.',
+    nhs: 'NHS Pediatric Orthopedics: Salter-Harris fractures across the Epiphyseal Growth Plate require accurate reduction to prevent limb shortening!',
+  },
+  osteon: {
+    unit: 'u4_bone',
+    job: 'Microscopic cortical cylinders resisting compressive & torsional fracture stress.',
+    enzymes: 'Osteoclasts secrete H⁺ (carbonic anhydrase II) & Cathepsin K to dissolve hydroxyapatite [Ca₁₀(PO₄)₆(OH)₂].',
+    nhs: 'NHS Bisphosphonates (Alendronate): Inhibit osteoclast apoptosis/resorption — first-line treatment for Osteoporosis!',
+  },
+  surgical: {
+    unit: 'u6_clinical',
+    job: 'Resects tight/diseased prepuce while preserving a 5 mm mucosal cuff & intact glans perfusion.',
+    enzymes: 'Lidocaine blocks voltage-gated Na⁺ channels on Dorsal Penile Nerve (NEVER add Adrenaline → α₁ end-artery ischemia!).',
+    nhs: 'NHS/BAUS Protocol: Day-case procedure; urgent review for persistent bleeding, inability to pass urine, or spreading cellulitis/fever.',
+  },
+  skin_histology: {
+    unit: 'u6_clinical',
+    job: 'Waterproof immune barrier, UV shield, touch sensor & primary thermoregulator.',
+    enzymes: 'Tyrosinase (Melanin synthesis), Dermcidin (antimicrobial sweat peptide), 7-dehydrocholesterol → Vitamin D3 via UVB!',
+    nhs: 'NHS Burns: Parkland Formula (4 mL × kg × %TBSA) for burns >15% TBSA in adults (>10% in children); cool with running water 20 min!',
+  },
+  hand_wrist: {
+    unit: 'u4_bone',
+    job: 'Carpal Tunnel channels 9 flexor tendons + Median Nerve beneath the Transverse Carpal Ligament.',
+    enzymes: 'Synovial sheath Hyaluronic Acid lubricates flexor tendon gliding; swelling compresses Median Nerve axons.',
+    nhs: 'NHS Carpal Tunnel: Nighttime wrist splint first-line; steroid injection or surgical ligament release if thenar wasting develops!',
+  },
+  leg_knee: {
+    unit: 'u4_bone',
+    job: 'Stabilizes locomotion via ACL/PCL/MCL/LCL ligaments & delivers arterial blood to the foot.',
+    enzymes: 'MMP enzymes break down joint cartilage in Osteoarthritis; Myoglobin & Creatine Kinase fuel quadriceps/calf muscle.',
+    nhs: 'NHS Vascular Emergency: Acute Compartment Syndrome ("Pain out of proportion" on passive stretch) = emergency fasciotomy!',
+  },
+  female_repro: {
+    unit: 'u6_clinical',
+    job: 'Ovulation, fertilization (Ampulla), implantation (Endometrium) & gestation.',
+    enzymes: 'Aromatase (Estrogen), Progesterone, FSH/LH surge, β-hCG (maintains Corpus Luteum in early pregnancy).',
+    nhs: 'NHS Gynecology Emergency: Positive β-hCG + unilateral pelvic pain/bleeding = urgent transvaginal ultrasound to exclude Ectopic Pregnancy!',
+  },
+  male_repro: {
+    unit: 'u6_clinical',
+    job: 'Spermatogenesis & testosterone synthesis (~2°C cooler inside scrotum) + semen transport.',
+    enzymes: '5α-Reductase (Testosterone → DHT), PSA (liquefies semen), Aromatase, LH (Leydig cells) & FSH (Sertoli cells).',
+    nhs: 'NHS Urology Emergency: Sudden severe unilateral scrotal pain + absent cremasteric reflex = emergency surgery within 6 hours for Testicular Torsion!',
+  },
+  eye_3d: {
+    unit: 'u5_neuro',
+    job: 'Refracts light through Cornea & Lens onto Fovea photoreceptors (Rods & Cones).',
+    enzymes: 'Rhodopsin (Vitamin A retinal isomerization!), Carbonic Anhydrase (produces aqueous humor — blocked by Acetazolamide in Glaucoma!).',
+    nhs: 'NHS Ophthalmology Emergency: Rock-hard red eye + halos around lights + severe headache/vomiting = Acute Angle-Closure Glaucoma!',
+  },
+  ear_3d: {
+    unit: 'u5_neuro',
+    job: 'Converts sound pressure waves (Cochlea) & head motion (Semicircular Canals) into CN VIII signals.',
+    enzymes: 'Cochlear stria vascularis Na⁺/K⁺-ATPase maintains high-K⁺ Endolymph (+80 mV endocochlear potential!).',
+    nhs: 'NHS ENT Red Flag: Sudden unexplained unilateral Sensorineural Hearing Loss (<72 h) requires urgent oral corticosteroids!',
+  },
+  nose_mouth_3d: {
+    unit: 'u5_neuro',
+    job: 'Warms/filters inhaled air, detects smell (CN I), initiates digestion & protects airway via Epiglottis.',
+    enzymes: 'Salivary α-Amylase (starts starch digestion!), Lingual Lipase, Lysozyme & secretory IgA (oral mucosal immunity).',
+    nhs: 'NHS Epistaxis First Aid: Sit upright, lean FORWARD, pinch soft lower nose 10–15 min (never tilt head back!).',
+  },
+  blood: {
+    unit: 'u2_cardio',
+    job: 'Delivers O₂, glucose & hormones to all tissues while clearing CO₂, lactate & urea.',
+    enzymes: 'Hemoglobin [Hb(O₂)₄], eNOS (Nitric Oxide vasodilation), Thrombin & Factor Xa (coagulation), Plasmin (clot lysis).',
+    nhs: 'NHS Sepsis Six (within 1 hour): Give O₂, IV Fluids, IV Antibiotics; Take Blood Cultures, Lactate & Urine Output!',
+  },
+  muscle: {
+    unit: 'u4_bone',
+    job: 'Generates joint movement & thoracic breathing via sarcomere contraction.',
+    enzymes: 'Myosin ATPase, Creatine Kinase (CK — spikes in Rhabdomyolysis!), SERCA Ca²⁺ pump & Lactate Dehydrogenase.',
+    nhs: 'NHS Breathing / MSK Alert: Diaphragm paralysis (C3–C5 injury) causes paradoxical abdominal breathing & acute respiratory failure!',
+  },
+  gas_exchange: {
+    unit: 'u3_resp',
+    job: 'Passive O₂ uptake & CO₂ elimination across the ultra-thin 0.5 μm alveolar–capillary membrane.',
+    enzymes: 'RBC Carbonic Anhydrase (CO₂ + H₂O ⇌ H₂CO₃ ⇌ H⁺ + HCO₃⁻), 2,3-BPG (shifts O₂ curve RIGHT for tissue unloading!).',
+    nhs: 'NHS ABG Critical Values: Normal pH 7.35–7.45 · PaCO₂ 4.7–6.0 kPa · PaO₂ >10.5 kPa · HCO₃⁻ 22–26 mmol/L.',
+  },
+  muscle_atp: {
+    unit: 'u4_bone',
+    job: 'Converts motor neuron action potentials into actin–myosin cross-bridge force.',
+    enzymes: 'Acetylcholinesterase (AChE clears ACh in synapse), Myosin ATPase (ATP hydrolysis resets myosin head!).',
+    nhs: 'NHS Pharmacology Link: Pyridostigmine (AChE inhibitor) boosts synaptic ACh to treat Myasthenia Gravis weakness!',
+  },
+};

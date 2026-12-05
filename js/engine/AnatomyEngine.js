@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { CSS2DRenderer } from 'three/addons/renderers/CSS2DRenderer.js';
-import { buildRealBodyAtlas } from './builders/buildRealBodyAtlas.js?v=19';
+import { buildRealBodyAtlas } from './builders/buildRealBodyAtlas.js?v=20';
 import { buildBloodFlowLab } from './builders/buildBloodFlowLab.js?v=14';
 import { buildMuscleBoneLab } from './builders/buildMuscleBoneLab.js?v=15';
 import { buildChemicalLab } from './builders/buildChemicalLab.js?v=14';

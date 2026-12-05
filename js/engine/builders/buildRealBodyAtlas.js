@@ -69,14 +69,18 @@ export function buildRealBodyAtlas(callbacks = {}) {
   const subLabelGroup = new THREE.Group();
   root.add(subLabelGroup);
 
-  // 3D Spatial Compare connector line & endpoint beacons (Gold A <-> Cyan B!)
+  // 3D Spatial Compare connector line & endpoint beacons (Gold A <-> Cyan B, always rendered crisp on top!)
   const compareLineGroup = new THREE.Group();
   compareLineGroup.visible = false;
+  compareLineGroup.renderOrder = 999;
   const compareLineGeo = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3(0, 0.2, 0)]);
-  const compareLineMat = new THREE.LineBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.95 });
+  const compareLineMat = new THREE.LineBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.95, depthTest: false });
   const compareLine = new THREE.Line(compareLineGeo, compareLineMat);
-  const compareDotA = new THREE.Mesh(new THREE.SphereGeometry(0.016, 14, 12), new THREE.MeshBasicMaterial({ color: 0xf59e0b }));
-  const compareDotB = new THREE.Mesh(new THREE.SphereGeometry(0.016, 14, 12), new THREE.MeshBasicMaterial({ color: 0x06b6d4 }));
+  compareLine.renderOrder = 999;
+  const compareDotA = new THREE.Mesh(new THREE.SphereGeometry(0.018, 14, 12), new THREE.MeshBasicMaterial({ color: 0xf59e0b, depthTest: false }));
+  const compareDotB = new THREE.Mesh(new THREE.SphereGeometry(0.018, 14, 12), new THREE.MeshBasicMaterial({ color: 0x06b6d4, depthTest: false }));
+  compareDotA.renderOrder = 1000;
+  compareDotB.renderOrder = 1000;
   compareLineGroup.add(compareLine, compareDotA, compareDotB);
   root.add(compareLineGroup);
 
@@ -158,13 +162,13 @@ export function buildRealBodyAtlas(callbacks = {}) {
       const isSkin = meta.system === 'integumentary';
       let targetOpacity = 1.0;
       if (inCompare) {
-        targetOpacity = organId === state.compareA || organId === state.compareB ? 1.0 : 0.10;
+        targetOpacity = organId === state.compareA || organId === state.compareB ? 1.0 : 0.08;
       } else if (isSkin) {
         targetOpacity = 0.24;
       } else if (sysMode === 'ghost') {
-        targetOpacity = 0.20;
+        targetOpacity = 0.18;
       } else if (state.xray && state.isolatedOrgan !== organId) {
-        targetOpacity = 0.28;
+        targetOpacity = 0.26;
       }
 
       group.traverse((child) => {
@@ -174,9 +178,14 @@ export function buildRealBodyAtlas(callbacks = {}) {
             if (!m.userData._baseColor && m.color) m.userData._baseColor = m.color.clone();
             if (!m.userData._baseEmissive && m.emissive) m.userData._baseEmissive = m.emissive.clone();
 
-            m.transparent = targetOpacity < 0.99;
+            const nextTrans = targetOpacity < 0.99;
+            if (m.transparent !== nextTrans) {
+              m.transparent = nextTrans;
+              m.needsUpdate = true;
+            }
             m.opacity = targetOpacity;
             m.depthWrite = targetOpacity >= 0.9;
+            child.renderOrder = inCompare && (organId === state.compareA || organId === state.compareB) ? 10 : 0;
 
             // 3D Compare Gold (A) vs. Cyan (B) or CT High-Contrast tinting!
             if (inCompare && organId === state.compareA) {

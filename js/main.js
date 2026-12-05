@@ -1,7 +1,7 @@
-import { AnatomyEngine } from './engine/AnatomyEngine.js?v=19';
+import { AnatomyEngine } from './engine/AnatomyEngine.js?v=20';
 import { NIH_ORGANS, NIH_ORGAN_LIST, NIH_SYSTEMS } from './data/nihCatalog.js?v=14';
 import { MEDICAL_EXAM_60 } from './data/medicalExamBank.js?v=19';
-import { BM_SYSTEMS, BM_ORGANS, UI_LABELS, STUDY_UNITS, MEDICAL_RANKS, CLINICAL_QUICK_NOTES } from './data/i18nGlossary.js?v=19';
+import { BM_SYSTEMS, BM_ORGANS, UI_LABELS, STUDY_UNITS, MEDICAL_RANKS, CLINICAL_QUICK_NOTES, MODULE_QUICK_NOTES } from './data/i18nGlossary.js?v=20';
 import { SurgicalVideoPlayer } from './ui/surgicalVideoPlayer.js?v=14';
 
 // === DOM ===
@@ -145,6 +145,41 @@ function pinFocusHtml() {
     </div>
   `;
 }
+
+function moduleQuickNoteHtml(key) {
+  const qn = MODULE_QUICK_NOTES[key];
+  if (!qn) return '';
+  return `
+    <details class="quick-note" open>
+      <summary><span>🧪 Critical Bio, Enzymes &amp; NHS Note</span><span>▾</span></summary>
+      <div class="quick-note-body">
+        <div><strong>⚙️ Role:</strong> ${qn.job}</div>
+        <div><strong>🧬 Enzymes / Bio:</strong> ${qn.enzymes}</div>
+        <div><strong>🏥 NHS Critical:</strong> ${qn.nhs}</div>
+      </div>
+    </details>
+    <div class="action-row" style="margin-bottom:9px;">
+      <button class="btn" data-quiz-unit="${qn.unit}">🎯 Quiz This Topic (Study Path)</button>
+    </div>
+  `;
+}
+
+function insertModuleQuickNote(key) {
+  const html = moduleQuickNoteHtml(key);
+  if (!html) return;
+  const sum = rightPanelBody.querySelector('.inspect-summary');
+  if (sum) sum.insertAdjacentHTML('afterend', html);
+  else rightPanelBody.insertAdjacentHTML('beforeend', html);
+}
+
+// Delegated handler for any contextual "🎯 Quiz This Topic" button inside rightPanelBody!
+rightPanelBody.addEventListener('click', (e) => {
+  const btn = e.target.closest('[data-quiz-unit]');
+  if (!btn) return;
+  const u = STUDY_UNITS.find((x) => x.id === btn.dataset.quizUnit) || STUDY_UNITS[0];
+  switchMode('quiz');
+  startUnitQuiz(u);
+});
 
 function refreshCurrentRightPanel() {
   if (currentMode === 'atlas') renderAtlasInspector(engine.selectedOrganId, engine.selectedSubmeshName);
@@ -943,6 +978,7 @@ function renderBoneSkeletonGuide() {
       </div>
     `;
   }
+  insertModuleQuickNote(boneState.subMode);
 }
 
 function renderSurgicalCircumcisionGuide() {
@@ -1048,6 +1084,7 @@ function renderSurgicalCircumcisionGuide() {
   if (vBtn) {
     vBtn.addEventListener('click', () => toggleSurgicalVideo());
   }
+  insertModuleQuickNote('surgical');
 }
 
 function toggleSurgicalVideo(forceVal = null) {
@@ -1207,6 +1244,7 @@ function renderSkinHandGuide() {
       </div>
     `;
   }
+  insertModuleQuickNote(skinHandState.subMode);
 }
 
 function renderBloodGuide() {
@@ -1229,6 +1267,7 @@ function renderBloodGuide() {
       <p><strong>CO = Heart Rate (HR) × Stroke Volume (SV)</strong>. Slide BPM from Sleep (55) to Exercise (140) to watch full-body blood velocity surge!</p>
     </div>
   `;
+  insertModuleQuickNote('blood');
 }
 
 function renderPhysioGuide() {
@@ -1269,6 +1308,7 @@ function renderPhysioGuide() {
       </div>
     `;
   }
+  insertModuleQuickNote(physioState.sub === 'muscle' ? 'muscle' : physioState.chemSub);
 }
 
 // =========================================================================

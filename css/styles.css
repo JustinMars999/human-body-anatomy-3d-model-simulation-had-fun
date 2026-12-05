@@ -167,7 +167,7 @@ body {
 /* === STREAMING PROGRESS TOAST === */
 .load-pill {
   position: fixed;
-  top: 68px;
+  top: 114px;
   left: 50%;
   transform: translateX(-50%);
   z-index: 22;
@@ -1493,9 +1493,15 @@ body.dark-mode .pin-sub {
   margin-bottom: 3px;
 }
 
+@media (max-width: 1180px) {
+  .atlas-float-bar {
+    top: 102px;
+  }
+}
+
 @media (max-width: 1024px) {
   .atlas-float-bar {
-    top: 62px;
+    top: 104px;
     max-width: calc(100vw - 16px);
     overflow-x: auto;
   }
