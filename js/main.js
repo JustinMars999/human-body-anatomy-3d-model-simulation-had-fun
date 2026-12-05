@@ -1,7 +1,7 @@
-import { AnatomyEngine } from './engine/AnatomyEngine.js?v=30';
+import { AnatomyEngine } from './engine/AnatomyEngine.js?v=31';
 import { NIH_ORGANS, NIH_ORGAN_LIST, NIH_SYSTEMS } from './data/nihCatalog.js?v=14';
 import { MEDICAL_EXAM_60 } from './data/medicalExamBank.js?v=19';
-import { BM_SYSTEMS, BM_ORGANS, UI_LABELS, STUDY_UNITS, MEDICAL_RANKS, CLINICAL_QUICK_NOTES, MODULE_QUICK_NOTES } from './data/i18nGlossary.js?v=28';
+import { BM_SYSTEMS, BM_ORGANS, UI_LABELS, STUDY_UNITS, MEDICAL_RANKS, CLINICAL_QUICK_NOTES, MODULE_QUICK_NOTES } from './data/i18nGlossary.js?v=31';
 import { SurgicalVideoPlayer } from './ui/surgicalVideoPlayer.js?v=14';
 
 // === DOM ===
@@ -88,7 +88,7 @@ let quizTimerHandle = null;
 const boneState = { subMode: 'full_skeleton', showOutline: false, view: 'anterior', cutaway: true };
 const nervousState = { subMode: 'brain_3d', glassCortex: false, demyelinated: false, playing: true };
 const surgicalState = { method: 'stapler_zsr', stage: 2, walkthroughPlaying: false, videoOpen: false };
-const skinHandState = { subMode: 'female_repro', carpalReleased: false, maleCircumcised: false, skinTemp: 'hot', showMuscles: true, embryoWeek: 1, embryoPlaying: true, spermFocus: 'overview', spermPlaying: true };
+const skinHandState = { subMode: 'female_repro', carpalReleased: false, maleCircumcised: false, skinTemp: 'hot', showMuscles: true, embryoWeek: 1, embryoPlaying: true, spermFocus: 'overview', spermPlaying: true, nailDigit: 'hand', nailExploded: true, hairDamaged: false, hairGoosebumps: false };
 const bloodState = { bpm: 72, cutaway: false, playing: true, viewMode: 'circulation', rhythm: 'sinus' };
 const ecgHistory = new Array(80).fill(0);
 const physioState = {
@@ -374,6 +374,8 @@ function getGlobalSearchItems() {
     ['ear_3d', 'Human Ear Cross-Section & Sound Waves', 'Pinna, Eardrum, Malleus/Incus/Stapes, Semicircular Canals, Cochlea'],
     ['nose_mouth_3d', 'Nose, Sinuses, Mouth & Throat (ENT)', 'Turbinates, Palate, Tongue, Epiglottis, Trachea vs Esophagus'],
     ['skin_histology', 'Skin Histology & Sweating / Goosebumps', 'Epidermis, Dermis, Coiled Eccrine & Apocrine Sweat Glands'],
+    ['nail_3d', 'Fingernail & Toenail Anatomy (Hand & 5 Toes)', 'Nail Plate, Lunula, Matrix, Nail Bed, Cuticle, Digital Vessels & Distal Phalanx'],
+    ['hair_3d', 'Human Hair Follicle & Keratin Structure', 'Hair Papilla, Sebaceous Gland, Arrector Pili, Cuticle Scales, Cortex & α-Helix'],
     ['hand_wrist', 'Carpal Tunnel Release (Palmar Hand)', 'Median Nerve, Transverse Carpal Ligament, Thenar Muscles'],
     ['leg_knee', 'Surgical Leg, Knee & Dorsalis Pedis', 'ACL/MCL, Common Fibular Nerve, Achilles Tendon'],
   ].forEach(([sub, title, subText]) => {
@@ -390,6 +392,9 @@ function getGlobalSearchItems() {
         } else if (sub === 'spermatogenesis') {
           engine.setSkinHandView('spermatogenesis');
           engine.spermMod.setParams({ focus: skinHandState.spermFocus, playing: skinHandState.spermPlaying });
+        } else if (sub === 'nail_3d' || sub === 'hair_3d') {
+          engine.setSkinHandView('nail_hair');
+          engine.nailHairMod.setParams({ subMode: sub, nailDigit: skinHandState.nailDigit, nailExploded: skinHandState.nailExploded, hairDamaged: skinHandState.hairDamaged, hairGoosebumps: skinHandState.hairGoosebumps });
         } else {
           engine.setSkinHandView('default');
           const cam = engine.skinHandMod.getCameraForSubMode(sub);
@@ -1243,7 +1248,37 @@ function toggleSurgicalVideo(forceVal = null) {
 }
 
 function renderSkinHandGuide() {
-  if (skinHandState.subMode === 'skin_histology') {
+  if (skinHandState.subMode === 'nail_3d') {
+    rightPanelTitle.textContent = '💅 Fingernail & Toenail Anatomy';
+    rightPanelBody.innerHTML = `
+      ${pinFocusHtml()}
+      <span class="badge">${skinHandState.nailDigit === 'foot' ? '🦶 FOOT / 5 TOES · ~1 MM/MO GROWTH' : '✋ HAND FINGERNAIL · ~3 MM/MO GROWTH'}</span>
+      <p class="inspect-summary"><strong>Left:</strong> 7-Layer Exploded Cutaway (<strong>Nail Plate → Nail Bed → Nail Matrix → Epidermis/Dermis → Vessels &amp; Nerves → Distal Phalanx Bone</strong>). <strong>Right:</strong> Surface landmarks (switch between <strong>✋ Fingernail</strong> &amp; <strong>🦶 5-Toe Foot</strong> below!).</p>
+      <div class="info-box mnemonic-box">
+        <h4>🩺 High-Yield Bedside Nail Signs (OSCE!)</h4>
+        <ul>
+          <li><strong>Lunula &amp; Nail Matrix:</strong> Pale half-moon is the visible growth root (hard α-keratin); matrix injury leaves permanent ridges!</li>
+          <li><strong>Cuticle (Eponychium) &amp; Folds:</strong> Waterproof seal — tearing it causes bacterial <strong>Paronychia</strong>; tight shoes drive the Great Toe plate into the lateral fold (<strong>Ingrown Toenail</strong>!).</li>
+          <li><strong>Systemic Clues:</strong> <strong>Clubbing</strong> (lung cancer/hypoxia), <strong>Koilonychia</strong> spoon nails (Iron-deficiency anemia), <strong>Capillary Refill &lt;2s</strong> (perfusion check!).</li>
+        </ul>
+      </div>
+    `;
+  } else if (skinHandState.subMode === 'hair_3d') {
+    rightPanelTitle.textContent = '💇 Human Hair Follicle & Keratin';
+    rightPanelBody.innerHTML = `
+      ${pinFocusHtml()}
+      <span class="badge">${skinHandState.hairDamaged ? '⚡ HEAT / BLEACH DAMAGE · CUTICLE SCALES LIFTED!' : '💇 HEALTHY HAIR · FLAT CUTICLE · α-HELIX KERATIN'}</span>
+      <p class="inspect-summary"><strong>Left:</strong> Longitudinal 3D <strong>Hair Follicle, Hair Bulb, Vascular Papilla, Sebaceous Gland &amp; Arrector Pili</strong>. <strong>Right:</strong> Telescoping <strong>Cuticle Scales → Cortex → Macrofibril → Microfibril → Protofibril → α-Helix Keratin</strong> + Concentric Root Cross-Section!</p>
+      <div class="info-box mnemonic-box">
+        <h4>🔬 Hair Layers &amp; Clinical Pearls</h4>
+        <ul>
+          <li><strong>Cuticle (Outer Shingles):</strong> Flat overlapping tiles lock in shine &amp; moisture — click <strong>⚡ Heat Damage</strong> below to see lifted scales!</li>
+          <li><strong>Cortex (80–90% Mass):</strong> Holds <strong>Melanin</strong> pigment &amp; strong <strong>Disulfide (S–S)</strong> + Hydrogen bonds inside spiraling <strong>α-Helix</strong> keratin.</li>
+          <li><strong>Growth Cycle:</strong> <strong>Anagen</strong> (active growth 2–6 yr) → <strong>Catagen</strong> (transition) → <strong>Telogen</strong> (shedding); <strong>DHT</strong> miniaturizes follicles in pattern hair loss!</li>
+        </ul>
+      </div>
+    `;
+  } else if (skinHandState.subMode === 'skin_histology') {
     rightPanelTitle.textContent = '🔬 Skin Histology & Sweating';
     const tempBadge =
       skinHandState.skinTemp === 'hot'
@@ -1891,6 +1926,8 @@ function renderBottomDock() {
         <button class="chip-btn ${skinHandState.subMode === 'ear_3d' ? 'active' : ''}" data-sh="ear_3d">👂 Ear</button>
         <button class="chip-btn ${skinHandState.subMode === 'nose_mouth_3d' ? 'active' : ''}" data-sh="nose_mouth_3d">👃 Nose &amp; Mouth</button>
         <button class="chip-btn ${skinHandState.subMode === 'skin_histology' ? 'active' : ''}" data-sh="skin_histology">🔬 Skin</button>
+        <button class="chip-btn ${skinHandState.subMode === 'nail_3d' ? 'active' : ''}" data-sh="nail_3d">💅 Nails (Hand/Foot)</button>
+        <button class="chip-btn ${skinHandState.subMode === 'hair_3d' ? 'active' : ''}" data-sh="hair_3d">💇 Human Hair</button>
         <button class="chip-btn ${skinHandState.subMode === 'hand_wrist' ? 'active' : ''}" data-sh="hand_wrist">✋ Hand</button>
         <button class="chip-btn ${skinHandState.subMode === 'leg_knee' ? 'active' : ''}" data-sh="leg_knee">🦵 Leg &amp; Foot</button>
       </div>
@@ -1918,6 +1955,20 @@ function renderBottomDock() {
               <button class="chip-btn ${skinHandState.spermFocus === 'meiosis' ? 'active' : ''}" data-spf="meiosis">3. Meiosis Tree</button>
             </div>
             <span class="telemetry-pill" id="teleSperm">64–74d · 1×2n → 4 Sperm</span>`
+          : skinHandState.subMode === 'nail_3d'
+          ? `<div class="chip-grid">
+              <button class="chip-btn ${skinHandState.nailDigit === 'hand' ? 'active' : ''}" data-ndig="hand">✋ Hand Fingernail</button>
+              <button class="chip-btn ${skinHandState.nailDigit === 'foot' ? 'active' : ''}" data-ndig="foot">🦶 Foot (5 Toes)</button>
+              <button class="btn btn-primary" style="flex:0 0 auto;padding:5px 10px;" id="nailExpBtn">${skinHandState.nailExploded ? '🧩 Assemble Layers' : '💥 Explode 7 Layers'}</button>
+            </div>
+            <span class="telemetry-pill" id="teleNailHair">Hard α-Keratin · 7 Layers</span>`
+          : skinHandState.subMode === 'hair_3d'
+          ? `<div class="chip-grid">
+              <button class="chip-btn ${!skinHandState.hairDamaged ? 'active' : ''}" id="hairHealthyBtn">💇 Healthy Cuticle</button>
+              <button class="chip-btn ${skinHandState.hairDamaged ? 'active' : ''}" id="hairDmgBtn">⚡ Heat/Bleach Damage</button>
+              <button class="chip-btn ${skinHandState.hairGoosebumps ? 'active' : ''}" id="hairGooseBtn">🥶 Arrector Pili</button>
+            </div>
+            <span class="telemetry-pill" id="teleNailHair">Cuticle → Cortex → α-Helix</span>`
           : skinHandState.subMode === 'skin_histology'
           ? `<div class="chip-grid">
               <button class="chip-btn ${skinHandState.skinTemp === 'hot' ? 'active' : ''}" data-temp="hot">🥵 Hot (Sweating)</button>
@@ -1951,6 +2002,9 @@ function renderBottomDock() {
         } else if (skinHandState.subMode === 'spermatogenesis') {
           engine.setSkinHandView('spermatogenesis');
           engine.spermMod.setParams({ focus: skinHandState.spermFocus, playing: skinHandState.spermPlaying });
+        } else if (skinHandState.subMode === 'nail_3d' || skinHandState.subMode === 'hair_3d') {
+          engine.setSkinHandView('nail_hair');
+          engine.nailHairMod.setParams({ subMode: skinHandState.subMode, nailDigit: skinHandState.nailDigit, nailExploded: skinHandState.nailExploded, hairDamaged: skinHandState.hairDamaged, hairGoosebumps: skinHandState.hairGoosebumps });
         } else {
           engine.setSkinHandView('default');
           engine.skinHandMod.setParams({ subMode: skinHandState.subMode, maleCircumcised: skinHandState.maleCircumcised, showMuscles: skinHandState.showMuscles });
@@ -1961,6 +2015,48 @@ function renderBottomDock() {
         renderBottomDock();
       });
     });
+    bottomDock.querySelectorAll('[data-ndig]').forEach((b) => {
+      b.addEventListener('click', () => {
+        skinHandState.nailDigit = b.dataset.ndig;
+        engine.nailHairMod.setParams({ nailDigit: skinHandState.nailDigit });
+        renderSkinHandGuide();
+        renderBottomDock();
+      });
+    });
+    const neBtn = document.getElementById('nailExpBtn');
+    if (neBtn) {
+      neBtn.addEventListener('click', () => {
+        skinHandState.nailExploded = !skinHandState.nailExploded;
+        engine.nailHairMod.setParams({ nailExploded: skinHandState.nailExploded });
+        renderBottomDock();
+      });
+    }
+    const hhBtn = document.getElementById('hairHealthyBtn');
+    if (hhBtn) {
+      hhBtn.addEventListener('click', () => {
+        skinHandState.hairDamaged = false;
+        engine.nailHairMod.setParams({ hairDamaged: false });
+        renderSkinHandGuide();
+        renderBottomDock();
+      });
+    }
+    const hdBtn = document.getElementById('hairDmgBtn');
+    if (hdBtn) {
+      hdBtn.addEventListener('click', () => {
+        skinHandState.hairDamaged = true;
+        engine.nailHairMod.setParams({ hairDamaged: true });
+        renderSkinHandGuide();
+        renderBottomDock();
+      });
+    }
+    const hgBtn = document.getElementById('hairGooseBtn');
+    if (hgBtn) {
+      hgBtn.addEventListener('click', () => {
+        skinHandState.hairGoosebumps = !skinHandState.hairGoosebumps;
+        engine.nailHairMod.setParams({ hairGoosebumps: skinHandState.hairGoosebumps });
+        renderBottomDock();
+      });
+    }
     const spPlay = document.getElementById('spermPlayBtn');
     if (spPlay) {
       spPlay.addEventListener('click', () => {
@@ -2283,6 +2379,9 @@ function updateTelemetry(mode, data) {
     if (sl && skinHandState.embryoPlaying) sl.value = data.week;
   } else if (mode === 'skin_hand' && skinHandState.subMode === 'spermatogenesis' && data.statusLabel) {
     const el = document.getElementById('teleSperm');
+    if (el) el.textContent = data.statusLabel;
+  } else if (mode === 'skin_hand' && (skinHandState.subMode === 'nail_3d' || skinHandState.subMode === 'hair_3d') && data.statusLabel) {
+    const el = document.getElementById('teleNailHair');
     if (el) el.textContent = data.statusLabel;
   } else if (mode === 'nervous') {
     const el = document.getElementById('teleNervous');
@@ -2769,6 +2868,9 @@ function switchMode(newMode) {
     } else if (skinHandState.subMode === 'spermatogenesis') {
       engine.setSkinHandView('spermatogenesis');
       engine.spermMod.setParams({ focus: skinHandState.spermFocus, playing: skinHandState.spermPlaying });
+    } else if (skinHandState.subMode === 'nail_3d' || skinHandState.subMode === 'hair_3d') {
+      engine.setSkinHandView('nail_hair');
+      engine.nailHairMod.setParams({ subMode: skinHandState.subMode, nailDigit: skinHandState.nailDigit, nailExploded: skinHandState.nailExploded, hairDamaged: skinHandState.hairDamaged, hairGoosebumps: skinHandState.hairGoosebumps });
     } else {
       engine.setSkinHandView('default');
       engine.skinHandMod.setParams({ subMode: skinHandState.subMode, maleCircumcised: skinHandState.maleCircumcised, showMuscles: skinHandState.showMuscles });

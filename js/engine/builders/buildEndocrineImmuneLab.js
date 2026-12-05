@@ -209,10 +209,10 @@ export function buildEndocrineImmuneLab(onLabelSelect = null) {
     new THREE.Vector3(0.055, 0.35, 0.01),
   ]);
   const feedbackUpCurve = new THREE.CatmullRomCurve3([
-    new THREE.Vector3(-0.042, 0.625, 0.048),
-    new THREE.Vector3(-0.125, 0.685, 0.055),
-    new THREE.Vector3(-0.115, 0.765, 0.048),
-    new THREE.Vector3(-0.028, 0.780, 0.025),
+    new THREE.Vector3(-0.036, 0.625, 0.042),
+    new THREE.Vector3(-0.048, 0.685, 0.038),
+    new THREE.Vector3(-0.044, 0.745, 0.032),
+    new THREE.Vector3(-0.018, 0.780, 0.022),
   ]);
   endoBodyRoot.add(
     new THREE.Mesh(new THREE.TubeGeometry(axisDownCurve, 28, 0.0045, 8, false), new THREE.MeshBasicMaterial({ color: 0x0ea5e9, transparent: true, opacity: 0.52 })),

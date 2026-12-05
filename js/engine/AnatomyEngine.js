@@ -6,9 +6,10 @@ import { buildBloodFlowLab } from './builders/buildBloodFlowLab.js?v=29';
 import { buildMuscleBoneLab } from './builders/buildMuscleBoneLab.js?v=25';
 import { buildChemicalLab } from './builders/buildChemicalLab.js?v=25';
 import { buildDigestiveLab } from './builders/buildDigestiveLab.js?v=25';
-import { buildEndocrineImmuneLab } from './builders/buildEndocrineImmuneLab.js?v=30';
+import { buildEndocrineImmuneLab } from './builders/buildEndocrineImmuneLab.js?v=31';
 import { buildEmbryologyLab } from './builders/buildEmbryologyLab.js?v=27';
 import { buildSpermatogenesisLab } from './builders/buildSpermatogenesisLab.js?v=26';
+import { buildNailHairLab } from './builders/buildNailHairLab.js?v=31';
 import { buildSurgicalCircumcisionLab } from './builders/buildSurgicalCircumcisionLab.js?v=25';
 import { buildSkinHandLab } from './builders/buildSkinHandLab.js?v=25';
 import { buildBoneSkeletonLab } from './builders/buildBoneSkeletonLab.js?v=25';
@@ -146,8 +147,9 @@ export class AnatomyEngine {
     this.endoImmMod = buildEndocrineImmuneLab(onPinInfo);
     this.embryoMod = buildEmbryologyLab(onPinInfo);
     this.spermMod = buildSpermatogenesisLab(onPinInfo);
+    this.nailHairMod = buildNailHairLab(onPinInfo);
 
-    [this.atlasMod, this.boneMod, this.surgicalMod, this.skinHandMod, this.bloodMod, this.nervousMod, this.muscleMod, this.chemMod, this.digestMod, this.endoImmMod, this.embryoMod, this.spermMod].forEach((m) => {
+    [this.atlasMod, this.boneMod, this.surgicalMod, this.skinHandMod, this.bloodMod, this.nervousMod, this.muscleMod, this.chemMod, this.digestMod, this.endoImmMod, this.embryoMod, this.spermMod, this.nailHairMod].forEach((m) => {
       m.root.visible = false;
       this.scene.add(m.root);
     });
@@ -180,7 +182,7 @@ export class AnatomyEngine {
   setShowLabels(show) {
     this.showLabels = show;
     this.atlasMod.setShowLabels(show);
-    [this.boneMod, this.surgicalMod, this.skinHandMod, this.bloodMod, this.nervousMod, this.muscleMod, this.chemMod, this.digestMod, this.endoImmMod, this.embryoMod, this.spermMod].forEach((m) => {
+    [this.boneMod, this.surgicalMod, this.skinHandMod, this.bloodMod, this.nervousMod, this.muscleMod, this.chemMod, this.digestMod, this.endoImmMod, this.embryoMod, this.spermMod, this.nailHairMod].forEach((m) => {
       setLabelsVisible(m.root, show);
     });
     this._syncActiveLabelVisibility();
@@ -195,6 +197,7 @@ export class AnatomyEngine {
       [this.skinHandMod.root, this.mode === 'skin_hand' && this.skinHandView === 'default' && this.showLabels],
       [this.embryoMod.root, this.mode === 'skin_hand' && this.skinHandView === 'embryology' && this.showLabels],
       [this.spermMod.root, this.mode === 'skin_hand' && this.skinHandView === 'spermatogenesis' && this.showLabels],
+      [this.nailHairMod.root, this.mode === 'skin_hand' && this.skinHandView === 'nail_hair' && this.showLabels],
       [this.bloodMod.root, this.mode === 'blood' && this.showLabels],
       [this.nervousMod.root, this.mode === 'nervous' && this.showLabels],
       [this.muscleMod.root, this.mode === 'physio' && this.physioSub === 'muscle' && this.showLabels],
@@ -218,6 +221,7 @@ export class AnatomyEngine {
       this.skinHandMod.root.visible = this.skinHandView === 'default';
       this.embryoMod.root.visible = this.skinHandView === 'embryology';
       this.spermMod.root.visible = this.skinHandView === 'spermatogenesis';
+      this.nailHairMod.root.visible = this.skinHandView === 'nail_hair';
       this._syncActiveLabelVisibility();
       const active = this._getActiveModule();
       if (active?.defaultCamera) this.flyTo(active.defaultCamera.pos, active.defaultCamera.target, 0.45);
@@ -239,6 +243,7 @@ export class AnatomyEngine {
     this.skinHandMod.root.visible = newMode === 'skin_hand' && this.skinHandView === 'default';
     this.embryoMod.root.visible = newMode === 'skin_hand' && this.skinHandView === 'embryology';
     this.spermMod.root.visible = newMode === 'skin_hand' && this.skinHandView === 'spermatogenesis';
+    this.nailHairMod.root.visible = newMode === 'skin_hand' && this.skinHandView === 'nail_hair';
     this.bloodMod.root.visible = newMode === 'blood';
     this.nervousMod.root.visible = newMode === 'nervous';
     this.muscleMod.root.visible = newMode === 'physio' && this.physioSub === 'muscle';
@@ -277,6 +282,7 @@ export class AnatomyEngine {
     if (this.mode === 'skin_hand') {
       if (this.skinHandView === 'embryology') return this.embryoMod;
       if (this.skinHandView === 'spermatogenesis') return this.spermMod;
+      if (this.skinHandView === 'nail_hair') return this.nailHairMod;
       return this.skinHandMod;
     }
     if (this.mode === 'blood') return this.bloodMod;

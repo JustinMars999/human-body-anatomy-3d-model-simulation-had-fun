@@ -475,4 +475,16 @@ export const MODULE_QUICK_NOTES = {
     enzymes: 'Lysozyme, Perforin & Granzyme B (Killer T-Cells), Interleukins (IL-2, IFN-γ), MHC Class I/II antigen presentation & Complement MAC (C5b–C9)!',
     nhs: 'NHS Sepsis Six (<1 hour!): Give O₂, Blood Cultures, IV Antibiotics, IV Fluids, Check Lactate & Urine Output! Vaccines build Memory B-Cells preventing severe infection!',
   },
+  nail_3d: {
+    unit: 'u4_bone',
+    job: 'Hard α-keratin plates protecting distal fingers (~3 mm/mo) & toes (~1 mm/mo), enhancing fine pinch grip & acting as a bedside window into systemic disease!',
+    enzymes: 'Sulfur-rich α-Keratin cross-linked by Disulfide (S–S) bonds from dividing Nail Matrix keratinocytes!',
+    nhs: 'NHS Bedside Nail Signs (OSCE!): Clubbing (lung cancer/IPF/CF), Koilonychia spoon nails (Iron-deficiency anemia!), Splinter hemorrhages (Endocarditis), Capillary Refill <2s!',
+  },
+  hair_3d: {
+    unit: 'u4_bone',
+    job: 'Keratinized thermal & UV protective fibers growing in cycles (Anagen 2–6 yr → Catagen → Telogen) from Dermal Papilla-nourished Follicles with Sebaceous oil lubrication!',
+    enzymes: '5α-Reductase (converts Testosterone → DHT miniaturizing scalp follicles!), Tyrosinase (synthesizes Eumelanin/Pheomelanin pigment in Cortex!) & Disulfide S–S bonds!',
+    nhs: 'NHS Dermatology: Alopecia Areata (autoimmune patchy loss, exclamation-mark hairs), Telogen Effluvium (stress/postpartum/iron shedding), & Androgenetic Alopecia (Minoxidil/Finasteride)!',
+  },
 };
