@@ -1,7 +1,7 @@
-import { AnatomyEngine } from './engine/AnatomyEngine.js?v=27';
+import { AnatomyEngine } from './engine/AnatomyEngine.js?v=28';
 import { NIH_ORGANS, NIH_ORGAN_LIST, NIH_SYSTEMS } from './data/nihCatalog.js?v=14';
 import { MEDICAL_EXAM_60 } from './data/medicalExamBank.js?v=19';
-import { BM_SYSTEMS, BM_ORGANS, UI_LABELS, STUDY_UNITS, MEDICAL_RANKS, CLINICAL_QUICK_NOTES, MODULE_QUICK_NOTES } from './data/i18nGlossary.js?v=26';
+import { BM_SYSTEMS, BM_ORGANS, UI_LABELS, STUDY_UNITS, MEDICAL_RANKS, CLINICAL_QUICK_NOTES, MODULE_QUICK_NOTES } from './data/i18nGlossary.js?v=28';
 import { SurgicalVideoPlayer } from './ui/surgicalVideoPlayer.js?v=14';
 
 // === DOM ===
@@ -89,7 +89,8 @@ const boneState = { subMode: 'full_skeleton', showOutline: false, view: 'anterio
 const nervousState = { subMode: 'brain_3d', glassCortex: false, demyelinated: false, playing: true };
 const surgicalState = { method: 'stapler_zsr', stage: 2, walkthroughPlaying: false, videoOpen: false };
 const skinHandState = { subMode: 'female_repro', carpalReleased: false, maleCircumcised: false, skinTemp: 'hot', showMuscles: true, embryoWeek: 1, embryoPlaying: true, spermFocus: 'overview', spermPlaying: true };
-const bloodState = { bpm: 72, cutaway: false, playing: true };
+const bloodState = { bpm: 72, cutaway: false, playing: true, viewMode: 'circulation', rhythm: 'sinus' };
+const ecgHistory = new Array(80).fill(0);
 const physioState = {
   sub: 'digestive',
   region: 'arm',
@@ -101,6 +102,9 @@ const physioState = {
   celiacAtrophy: false,
   cckMeal: false,
   renalMode: 'normal',
+  endoImmSub: 'endocrine',
+  endocrineMode: 'normal',
+  immuneMode: 'primary',
 };
 
 const surgicalVideo = new SurgicalVideoPlayer(document.getElementById('surgicalVideoCard'), () => {
@@ -461,7 +465,10 @@ function getGlobalSearchItems() {
     });
   });
   items.push(
-    { title: 'Full-Body Blood Circulation & Heart', sub: 'BPM, Cardiac Output, Carotid/Brachial/Radial/Femoral pulses', tag: 'Blood', go: () => switchMode('blood') },
+    { title: 'Endocrine System & Hormone Feedback (Diabetes · Thyroid)', sub: 'Hypothalamus, Pituitary, Thyroid T3/T4, Adrenals, Pancreatic Islet & GLUT4', tag: 'Physio & GI', go: () => { physioState.sub = 'endo_immune'; physioState.endoImmSub = 'endocrine'; switchMode('physio'); engine.setPhysioSub('endo_immune'); engine.endoImmMod.setParams({ subMode: 'endocrine', endocrineMode: physioState.endocrineMode }); renderPhysioGuide(); renderBottomDock(); } },
+    { title: 'Immune & Lymphatic System (Macrophage · IgG Antibodies)', sub: 'Lymph Nodes, Thymus, Spleen, Bone Marrow, CD4+ T-Cell, B-Cell & Vaccine Memory', tag: 'Physio & GI', go: () => { physioState.sub = 'endo_immune'; physioState.endoImmSub = 'immune'; switchMode('physio'); engine.setPhysioSub('endo_immune'); engine.endoImmMod.setParams({ subMode: 'immune', immuneMode: physioState.immuneMode }); renderPhysioGuide(); renderBottomDock(); } },
+    { title: 'Heart Electrical Conduction, 4 Valves & Live ECG (P-QRS-T)', sub: 'SA Node, AV Node, Bundle of His, Purkinje, Mitral/Aortic S1/S2, AFib & AV Block', tag: 'Blood', go: () => { bloodState.viewMode = 'ecg_valves'; switchMode('blood'); engine.bloodMod.setParams({ viewMode: 'ecg_valves', rhythm: bloodState.rhythm }); engine.setCameraPreset('ecg'); renderBloodGuide(); renderBottomDock(); } },
+    { title: 'Full-Body Blood Circulation & Heart', sub: 'BPM, Cardiac Output, Carotid/Brachial/Radial/Femoral pulses', tag: 'Blood', go: () => { bloodState.viewMode = 'circulation'; switchMode('blood'); engine.bloodMod.setParams({ viewMode: 'circulation' }); engine.setCameraPreset('front'); renderBloodGuide(); renderBottomDock(); } },
     { title: 'Arm & Elbow Biomechanics (Biceps · Triceps)', sub: 'Real Z-Anatomy Humerus, Radius, Ulna, 27-Bone Hand · Class 3 Lever', tag: 'Muscle/Chem', go: () => { physioState.sub = 'muscle'; physioState.region = 'arm'; switchMode('physio'); engine.setPhysioSub('muscle'); engine.muscleMod.setParams({ region: 'arm', autoAnimate: true }); engine.flyTo(engine.muscleMod.getCameraForRegion('arm').pos, engine.muscleMod.getCameraForRegion('arm').target, 0.45); renderBottomDock(); } },
     { title: 'Leg & Knee Biomechanics (Quads · Hamstrings)', sub: 'Real Z-Anatomy Femur, Patella, Tibia, Fibula & 26-Bone Foot', tag: 'Muscle/Chem', go: () => { physioState.sub = 'muscle'; physioState.region = 'knee'; switchMode('physio'); engine.setPhysioSub('muscle'); engine.muscleMod.setParams({ region: 'knee', autoAnimate: true }); engine.flyTo(engine.muscleMod.getCameraForRegion('knee').pos, engine.muscleMod.getCameraForRegion('knee').target, 0.45); renderBottomDock(); } },
     { title: 'Ankle & Foot Biomechanics (Achilles · Class 2 Lever)', sub: 'Real Z-Anatomy Tibia, Fibula, 26-Bone Foot, Gastrocnemius & Soleus', tag: 'Muscle/Chem', go: () => { physioState.sub = 'muscle'; physioState.region = 'ankle'; switchMode('physio'); engine.setPhysioSub('muscle'); engine.muscleMod.setParams({ region: 'ankle', autoAnimate: true }); engine.flyTo(engine.muscleMod.getCameraForRegion('ankle').pos, engine.muscleMod.getCameraForRegion('ankle').target, 0.45); renderBottomDock(); } },
@@ -1424,11 +1431,43 @@ function renderSkinHandGuide() {
 }
 
 function renderBloodGuide() {
+  if (bloodState.viewMode === 'ecg_valves') {
+    rightPanelTitle.textContent = '⚡ Heart Conduction, 4 Valves & ECG';
+    const rBadge =
+      bloodState.rhythm === 'afib'
+        ? '⚡ ATRIAL FIBRILLATION · NO P WAVES · IRREGULAR QRS!'
+        : bloodState.rhythm === 'avblock'
+        ? '🚫 3RD-DEGREE AV BLOCK · COMPLETE DISSOCIATION (38 BPM)'
+        : '💓 NORMAL SINUS RHYTHM · SA → AV → HIS → PURKINJE';
+    rightPanelBody.innerHTML = `
+      ${pinFocusHtml()}
+      <span class="badge">${rBadge}</span>
+      <div style="background:#06120e;border:1px solid #065f46;border-radius:10px;padding:6px;margin:7px 0 9px;">
+        <div style="display:flex;justify-content:space-between;font-size:10px;color:#34d399;font-family:var(--font-mono);margin-bottom:3px;">
+          <span>LEAD II · LIVE ECG MONITOR</span>
+          <span id="ecgBpmReadout">${bloodState.rhythm === 'avblock' ? 38 : bloodState.rhythm === 'afib' ? 118 : bloodState.bpm} BPM</span>
+        </div>
+        <canvas id="liveEcgCanvas" width="300" height="72" style="width:100%;height:72px;display:block;border-radius:6px;"></canvas>
+      </div>
+      <p class="inspect-summary">Watch live white electrical sparks race down the <strong>SA Node → AV Node → Bundle of His → Purkinje Fibers</strong> in sync with the <strong>4 animated Heart Valves</strong> &amp; live ECG above!</p>
+      <div class="info-box mnemonic-box">
+        <h4>🩺 Step-by-Step ECG &amp; Heart Sounds (OSCE #1!)</h4>
+        <ul>
+          <li><strong>P Wave (SA Node):</strong> Right Atrium pacemaker fires → both Atria contract. Lost in <strong>Atrial Fibrillation</strong>!</li>
+          <li><strong>PR Interval (AV Node):</strong> 0.12–0.20s delay lets Ventricles fill. Broken in <strong>3rd-Degree AV Block</strong>!</li>
+          <li><strong>QRS Complex · S1 ("Lub"):</strong> Bundle of His &amp; Purkinje fibers fire both Ventricles → <strong>Mitral &amp; Tricuspid Valves</strong> snap shut!</li>
+          <li><strong>T Wave · S2 ("Dub"):</strong> Ventricles repolarize → <strong>Aortic &amp; Pulmonary Valves</strong> snap shut!</li>
+        </ul>
+      </div>
+    `;
+    insertModuleQuickNote('blood');
+    return;
+  }
   rightPanelTitle.textContent = '❤️ Full-Body Circulation';
   rightPanelBody.innerHTML = `
     ${pinFocusHtml()}
     <span class="badge">HEAD · ARMS/HANDS · HEART/LUNGS · LEGS/FEET</span>
-    <p class="inspect-summary">Now shows glowing <strong>RED (oxygenated arteries)</strong> and <strong>BLUE (deoxygenated veins)</strong> flowing across the <strong>entire human body</strong> — Brain, Arms/Hands, Organs, and Legs/Feet! Click any 3D vessel label to inspect its clinical role.</p>
+    <p class="inspect-summary">Now shows glowing <strong>RED (oxygenated arteries)</strong> and <strong>BLUE (deoxygenated veins)</strong> flowing across the <strong>entire human body</strong> — or click <strong>⚡ ECG &amp; 4 Valves</strong> below to inspect the heart's electrical wiring &amp; live ECG monitor!</p>
     <div class="info-box clinical-box">
       <h4>🩺 Clinical Pulse Points Shown</h4>
       <ul>
@@ -1447,6 +1486,55 @@ function renderBloodGuide() {
 }
 
 function renderPhysioGuide() {
+  if (physioState.sub === 'endo_immune') {
+    if (physioState.endoImmSub === 'endocrine') {
+      rightPanelTitle.textContent = '🦋 Endocrine System & Hormone Feedback';
+      const eBadge =
+        physioState.endocrineMode === 't1dm'
+          ? '⚠️ TYPE 1 DIABETES · 0 INSULIN → GLUT4 LOCKED (HYPERGLYCEMIA!)'
+          : physioState.endocrineMode === 'graves'
+          ? '🔥 GRAVES\' HYPERTHYROID · ↑↑T3/T4 → NEGATIVE FEEDBACK ↓↓TSH'
+          : physioState.endocrineMode === 'high_sugar'
+          ? '🍬 POST-MEAL SPIKE · INSULIN UNLOCKING GLUT4 CHANNELS!'
+          : '⚖️ NORMAL HOMEOSTASIS · MASTER HORMONE AXES';
+      rightPanelBody.innerHTML = `
+        ${pinFocusHtml()}
+        <span class="badge">${eBadge}</span>
+        <p class="inspect-summary"><strong>What you are seeing in 3D:</strong> <strong>LEFT</strong> = Full-body Endocrine Glands &amp; Negative Feedback loop; <strong>RIGHT</strong> = Magnified <strong>Pancreatic Islet</strong> sending cyan <strong>Insulin</strong> keys to open green <strong>GLUT4</strong> doors for gold <strong>Glucose</strong>!</p>
+        <div class="info-box mnemonic-box">
+          <h4>🎨 Step-by-Step Endocrine Guide</h4>
+          <ul>
+            <li><strong>Step 1 — Master Axis (Left, Blue Dots Down):</strong> <strong>Hypothalamus → Pituitary</strong> releases <strong>TSH</strong> (to butterfly Thyroid) &amp; <strong>ACTH</strong> (to Adrenal Glands).</li>
+            <li><strong>Step 2 — Negative Feedback (Left, Red Loop Up):</strong> When Thyroid T3/T4 rises (try <strong>🔥 Graves'</strong>!), red feedback shuts down Pituitary TSH!</li>
+            <li><strong>Step 3 — Blood Sugar &amp; Diabetes (Right):</strong> Blue <strong>β-Cells</strong> fire cyan <strong>Insulin</strong> diamonds onto the target cell receptor, sliding green <strong>GLUT4</strong> doors open so gold <strong>Glucose</strong> leaves the blood! Click <strong>⚠️ Type 1 Diabetes</strong> to watch GLUT4 lock shut!</li>
+          </ul>
+        </div>
+      `;
+      insertModuleQuickNote('endocrine');
+    } else {
+      rightPanelTitle.textContent = '🛡️ Immune & Lymphatic System';
+      const iBadge =
+        physioState.immuneMode === 'vaccine'
+          ? '💉 VACCINATED · MEMORY B-CELL 5× ANTIBODY SURGE!'
+          : '🦠 PRIMARY INFECTION · INNATE → ADAPTIVE DEFENSE';
+      rightPanelBody.innerHTML = `
+        ${pinFocusHtml()}
+        <span class="badge">${iBadge}</span>
+        <p class="inspect-summary"><strong>What you are seeing in 3D:</strong> <strong>LEFT</strong> = Full-body <strong>Lymphatic Vessels, Lymph Nodes, Thymus, Spleen &amp; Red Bone Marrow</strong>; <strong>RIGHT</strong> = Live microscopic immune battle!</p>
+        <div class="info-box mnemonic-box">
+          <h4>🎨 Step-by-Step Immune Defense</h4>
+          <ul>
+            <li><strong>Step 1 — Lymphatic Patrol (Left):</strong> Green <strong>Lymphatic Vessels</strong> carry pathogens to pulsing <strong>Lymph Nodes</strong> &amp; <strong>Spleen</strong>; <strong>Bone Marrow</strong> makes stem cells &amp; <strong>Thymus</strong> trains T-cells!</li>
+            <li><strong>Step 2 — Innate Alert (Bottom-Right):</strong> Pink <strong>Macrophage</strong> engulfs green bacteria &amp; presents red <strong>Antigen on MHC-II</strong> to the gold <strong>CD4⁺ Helper T-Cell</strong>!</li>
+            <li><strong>Step 3 — Adaptive Antibody Strike (Top-Right):</strong> Helper T-Cell fires yellow <strong>Cytokines</strong> activating the blue <strong>B-Cell</strong> to launch swarms of cyan <strong>Y-Shaped IgG Antibodies</strong> onto the pathogen!</li>
+            <li><strong>Step 4 — Vaccines (Toggle Below!):</strong> Click <strong>💉 Vaccinated Response</strong> to see golden <strong>Memory B-Cells</strong> unleash an instant 5× antibody swarm!</li>
+          </ul>
+        </div>
+      `;
+      insertModuleQuickNote('immune');
+    }
+    return;
+  }
   if (physioState.sub === 'digestive') {
     if (physioState.digestSub === 'gi_tract') {
       rightPanelTitle.textContent = '🍽️ Eating & 5-Stage Digestive Process';
@@ -1943,33 +2031,69 @@ function renderBottomDock() {
     }
   } else if (currentMode === 'blood') {
     bottomDock.innerHTML = `
-      <span class="telemetry-pill" id="teleBlood">72 BPM · CO: 5.0 L/min</span>
-      <div class="slider-row" style="min-width:130px;margin-top:0;">
-        <span>BPM</span>
-        <input type="range" id="bpmSlider" min="45" max="180" value="${bloodState.bpm}" />
-      </div>
       <div class="chip-grid">
-        <button class="chip-btn" data-bpm="55">Sleep 55</button>
-        <button class="chip-btn" data-bpm="72">Rest 72</button>
-        <button class="chip-btn" data-bpm="140">Run 140</button>
-        <button class="chip-btn" id="bloodFullBtn">🧍 Full Body</button>
-        <button class="chip-btn" id="bloodHeartBtn">🔍 Heart Zoom</button>
+        <button class="chip-btn ${bloodState.viewMode === 'circulation' ? 'active' : ''}" id="bloodCircTab">🧍 Full-Body Flow</button>
+        <button class="chip-btn ${bloodState.viewMode === 'ecg_valves' ? 'active' : ''}" id="bloodEcgTab">⚡ Heart ECG &amp; 4 Valves</button>
       </div>
+      ${
+        bloodState.viewMode === 'ecg_valves'
+          ? `<div class="chip-grid">
+              <button class="chip-btn ${bloodState.rhythm === 'sinus' ? 'active' : ''}" data-rh="sinus">💓 Normal Sinus</button>
+              <button class="chip-btn ${bloodState.rhythm === 'afib' ? 'active' : ''}" data-rh="afib">⚡ Atrial Fib (AFib)</button>
+              <button class="chip-btn ${bloodState.rhythm === 'avblock' ? 'active' : ''}" data-rh="avblock">🚫 3rd° AV Block</button>
+            </div>
+            <span class="telemetry-pill" id="teleBlood">72 BPM · Normal Sinus</span>`
+          : `<span class="telemetry-pill" id="teleBlood">72 BPM · CO: 5.0 L/min</span>
+            <div class="slider-row" style="min-width:125px;margin-top:0;">
+              <span>BPM</span>
+              <input type="range" id="bpmSlider" min="45" max="180" value="${bloodState.bpm}" />
+            </div>
+            <div class="chip-grid">
+              <button class="chip-btn" data-bpm="55">Sleep 55</button>
+              <button class="chip-btn" data-bpm="72">Rest 72</button>
+              <button class="chip-btn" data-bpm="140">Run 140</button>
+              <button class="chip-btn" id="bloodHeartBtn">🔍 Heart Zoom</button>
+            </div>`
+      }
     `;
-    const sl = document.getElementById('bpmSlider');
-    sl.addEventListener('input', () => {
-      bloodState.bpm = parseInt(sl.value, 10);
-      engine.bloodMod.setParams({ bpm: bloodState.bpm });
+    document.getElementById('bloodCircTab').addEventListener('click', () => {
+      bloodState.viewMode = 'circulation';
+      engine.bloodMod.setParams({ viewMode: 'circulation' });
+      engine.setCameraPreset('front');
+      renderBloodGuide();
+      renderBottomDock();
     });
+    document.getElementById('bloodEcgTab').addEventListener('click', () => {
+      bloodState.viewMode = 'ecg_valves';
+      engine.bloodMod.setParams({ viewMode: 'ecg_valves', rhythm: bloodState.rhythm });
+      engine.setCameraPreset('ecg');
+      renderBloodGuide();
+      renderBottomDock();
+    });
+    bottomDock.querySelectorAll('[data-rh]').forEach((b) => {
+      b.addEventListener('click', () => {
+        bloodState.rhythm = b.dataset.rh;
+        engine.bloodMod.setParams({ rhythm: bloodState.rhythm });
+        renderBloodGuide();
+        renderBottomDock();
+      });
+    });
+    const sl = document.getElementById('bpmSlider');
+    if (sl) {
+      sl.addEventListener('input', () => {
+        bloodState.bpm = parseInt(sl.value, 10);
+        engine.bloodMod.setParams({ bpm: bloodState.bpm });
+      });
+    }
     bottomDock.querySelectorAll('[data-bpm]').forEach((b) => {
       b.addEventListener('click', () => {
         bloodState.bpm = parseInt(b.dataset.bpm, 10);
-        sl.value = bloodState.bpm;
+        if (sl) sl.value = bloodState.bpm;
         engine.bloodMod.setParams({ bpm: bloodState.bpm });
       });
     });
-    document.getElementById('bloodFullBtn').addEventListener('click', () => engine.setCameraPreset('front'));
-    document.getElementById('bloodHeartBtn').addEventListener('click', () => engine.setCameraPreset('heart'));
+    const bhBtn = document.getElementById('bloodHeartBtn');
+    if (bhBtn) bhBtn.addEventListener('click', () => engine.setCameraPreset('heart'));
   } else if (currentMode === 'physio') {
     bottomDock.innerHTML = `
       <div class="chip-grid">
@@ -1977,6 +2101,8 @@ function renderBottomDock() {
         <button class="chip-btn ${physioState.sub === 'digestive' && physioState.digestSub === 'liver_bile' ? 'active' : ''}" data-ps="liver_bile">🟢 Liver &amp; Bile</button>
         <button class="chip-btn ${physioState.sub === 'digestive' && physioState.digestSub === 'renal_urinary' ? 'active' : ''}" data-ps="renal_urinary">🫘 Kidney &amp; Bladder</button>
         <button class="chip-btn ${physioState.sub === 'digestive' && physioState.digestSub === 'villus_micro' ? 'active' : ''}" data-ps="villus_micro">🔬 Gut Villus</button>
+        <button class="chip-btn ${physioState.sub === 'endo_immune' && physioState.endoImmSub === 'endocrine' ? 'active' : ''}" data-ps="endocrine">🦋 Endocrine</button>
+        <button class="chip-btn ${physioState.sub === 'endo_immune' && physioState.endoImmSub === 'immune' ? 'active' : ''}" data-ps="immune">🛡️ Immune &amp; Lymph</button>
         <button class="chip-btn ${physioState.sub === 'muscle' && physioState.region === 'arm' ? 'active' : ''}" data-ps="arm">💪 Arm/Elbow</button>
         <button class="chip-btn ${physioState.sub === 'muscle' && physioState.region === 'knee' ? 'active' : ''}" data-ps="knee">🦵 Leg/Knee</button>
         <button class="chip-btn ${physioState.sub === 'muscle' && physioState.region === 'ankle' ? 'active' : ''}" data-ps="ankle">🦶 Ankle/Foot</button>
@@ -1985,7 +2111,21 @@ function renderBottomDock() {
         <button class="chip-btn ${physioState.sub === 'chemical' && physioState.chemSub === 'muscle_atp' ? 'active' : ''}" data-ps="atp">⚡ Muscle ATP</button>
       </div>
       ${
-        physioState.sub === 'digestive' && physioState.digestSub === 'gi_tract'
+        physioState.sub === 'endo_immune' && physioState.endoImmSub === 'endocrine'
+          ? `<div class="chip-grid">
+              <button class="chip-btn ${physioState.endocrineMode === 'normal' ? 'active' : ''}" data-emode="normal">⚖️ Normal</button>
+              <button class="chip-btn ${physioState.endocrineMode === 'high_sugar' ? 'active' : ''}" data-emode="high_sugar">🍬 High Sugar (Insulin)</button>
+              <button class="chip-btn ${physioState.endocrineMode === 't1dm' ? 'active' : ''}" data-emode="t1dm">⚠️ Type 1 Diabetes</button>
+              <button class="chip-btn ${physioState.endocrineMode === 'graves' ? 'active' : ''}" data-emode="graves">🔥 Graves' Thyroid</button>
+              <span class="telemetry-pill" id="telePhysio">Homeostasis</span>
+            </div>`
+          : physioState.sub === 'endo_immune' && physioState.endoImmSub === 'immune'
+          ? `<div class="chip-grid">
+              <button class="chip-btn ${physioState.immuneMode === 'primary' ? 'active' : ''}" data-imode="primary">🦠 First Infection</button>
+              <button class="chip-btn ${physioState.immuneMode === 'vaccine' ? 'active' : ''}" data-imode="vaccine">💉 Vaccinated (5× Memory Surge!)</button>
+              <span class="telemetry-pill" id="telePhysio">Innate → Adaptive IgG</span>
+            </div>`
+          : physioState.sub === 'digestive' && physioState.digestSub === 'gi_tract'
           ? `<div class="chip-grid">
               <button class="btn btn-primary" style="flex:0 0 auto;padding:5px 10px;" id="giPlayBtn">${physioState.digestPlaying ? '⏸ Pause' : '▶ Eat / Play'}</button>
               <button class="chip-btn" data-gistage="0">1. Eat/Esoph</button>
@@ -2017,7 +2157,18 @@ function renderBottomDock() {
       b.addEventListener('click', () => {
         const v = b.dataset.ps;
         activePinCard = null;
-        if (['gi_tract', 'villus_micro', 'liver_bile', 'renal_urinary'].includes(v)) {
+        if (['endocrine', 'immune'].includes(v)) {
+          physioState.sub = 'endo_immune';
+          physioState.endoImmSub = v;
+          engine.setPhysioSub('endo_immune');
+          engine.endoImmMod.setParams({
+            subMode: v,
+            endocrineMode: physioState.endocrineMode,
+            immuneMode: physioState.immuneMode,
+          });
+          const cam = engine.endoImmMod.getCameraForSubMode(v);
+          if (cam) engine.flyTo(cam.pos, cam.target, 0.45);
+        } else if (['gi_tract', 'villus_micro', 'liver_bile', 'renal_urinary'].includes(v)) {
           physioState.sub = 'digestive';
           physioState.digestSub = v;
           engine.setPhysioSub('digestive');
@@ -2044,6 +2195,22 @@ function renderBottomDock() {
           engine.setPhysioSub('chemical');
           engine.chemMod.setParams({ subMode: physioState.chemSub });
         }
+        renderPhysioGuide();
+        renderBottomDock();
+      });
+    });
+    bottomDock.querySelectorAll('[data-emode]').forEach((b) => {
+      b.addEventListener('click', () => {
+        physioState.endocrineMode = b.dataset.emode;
+        engine.endoImmMod.setParams({ endocrineMode: physioState.endocrineMode });
+        renderPhysioGuide();
+        renderBottomDock();
+      });
+    });
+    bottomDock.querySelectorAll('[data-imode]').forEach((b) => {
+      b.addEventListener('click', () => {
+        physioState.immuneMode = b.dataset.imode;
+        engine.endoImmMod.setParams({ immuneMode: physioState.immuneMode });
         renderPhysioGuide();
         renderBottomDock();
       });
@@ -2122,11 +2289,36 @@ function updateTelemetry(mode, data) {
     if (el && data.conductionVelocity) el.textContent = data.conductionVelocity;
   } else if (mode === 'blood') {
     const el = document.getElementById('teleBlood');
-    if (el) el.textContent = `${data.bpm} BPM · CO: ${data.cardiacOutput} · ${data.cyclePhase}`;
+    if (el) el.textContent = data.viewMode === 'ecg_valves' ? `${data.bpm} BPM · ${data.cyclePhase}` : `${data.bpm} BPM · CO: ${data.cardiacOutput} · ${data.cyclePhase}`;
+    if (data.viewMode === 'ecg_valves' && typeof data.ecgVal === 'number') {
+      ecgHistory.push(data.ecgVal);
+      if (ecgHistory.length > 80) ecgHistory.shift();
+      const cv = document.getElementById('liveEcgCanvas');
+      if (cv) {
+        const ctx = cv.getContext('2d');
+        const W = cv.width, H = cv.height;
+        ctx.fillStyle = '#06120e';
+        ctx.fillRect(0, 0, W, H);
+        ctx.strokeStyle = 'rgba(16,185,129,0.16)';
+        ctx.lineWidth = 1;
+        for (let gx = 0; gx < W; gx += 20) { ctx.beginPath(); ctx.moveTo(gx, 0); ctx.lineTo(gx, H); ctx.stroke(); }
+        for (let gy = 0; gy < H; gy += 18) { ctx.beginPath(); ctx.moveTo(0, gy); ctx.lineTo(W, gy); ctx.stroke(); }
+        ctx.strokeStyle = '#34d399';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        for (let i = 0; i < ecgHistory.length; i++) {
+          const x = (i / (ecgHistory.length - 1)) * W;
+          const y = H * 0.72 - ecgHistory[i] * (H * 0.52);
+          if (i === 0) ctx.moveTo(x, y);
+          else ctx.lineTo(x, y);
+        }
+        ctx.stroke();
+      }
+    }
   } else if (mode === 'physio') {
     stepBanner.classList.remove('active');
     const el = document.getElementById('telePhysio');
-    if (physioState.sub === 'digestive') {
+    if (physioState.sub === 'digestive' || physioState.sub === 'endo_immune') {
       if (el && data.stageLabel) el.textContent = data.stageLabel;
     } else {
       if (!el) return;
@@ -2593,6 +2785,12 @@ function switchMode(newMode) {
         celiacAtrophy: physioState.celiacAtrophy,
         cckMeal: physioState.cckMeal,
         renalMode: physioState.renalMode,
+      });
+    } else if (physioState.sub === 'endo_immune') {
+      engine.endoImmMod.setParams({
+        subMode: physioState.endoImmSub,
+        endocrineMode: physioState.endocrineMode,
+        immuneMode: physioState.immuneMode,
       });
     }
     renderPhysioGuide();

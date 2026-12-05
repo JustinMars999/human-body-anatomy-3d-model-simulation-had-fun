@@ -463,4 +463,16 @@ export const MODULE_QUICK_NOTES = {
     enzymes: 'FSH → Sertoli Cells (ABP, Inhibin B & Blood-Testis Barrier), LH → Leydig Cells (Testosterone), & Acrosomal Hyaluronidase/Acrosin!',
     nhs: 'NHS Male Fertility / Urology (NICE): Semen analysis checks volume, concentration, motility & morphology; Varicocele (dilated Pampiniform Plexus, left > right) raises scrotal temp >35°C impairing spermatogenesis!',
   },
+  endocrine: {
+    unit: 'u6_clinical',
+    job: 'Master chemical signaling network (Hypothalamus → Pituitary → Thyroid/Adrenals/Pancreas/Gonads) maintaining metabolism, blood glucose, calcium & stress via Negative Feedback!',
+    enzymes: 'TSH/T3/T4 (Thyroid Peroxidase), Insulin (β-cells → GLUT4 translocation!) vs. Glucagon (α-cells), Cortisol & Aldosterone (Adrenal Cortex), PTH (Ca²⁺ homeostasis)!',
+    nhs: 'NHS Diabetes & Thyroid (NICE): DKA emergency (Glucose >11, Ketones >3, pH <7.3) → IV Fluids + Fixed-Rate Insulin + K⁺! Graves\' Disease shows ↑Free T4 & ↓↓TSH (treat with Carbimazole)!',
+  },
+  immune: {
+    unit: 'u6_clinical',
+    job: 'Two-tiered defense: Innate (Macrophages, Neutrophils, Complement) + Adaptive (CD4⁺ Helper T, CD8⁺ Killer T & B-Cell IgG Antibodies + Long-Term Memory Cells)!',
+    enzymes: 'Lysozyme, Perforin & Granzyme B (Killer T-Cells), Interleukins (IL-2, IFN-γ), MHC Class I/II antigen presentation & Complement MAC (C5b–C9)!',
+    nhs: 'NHS Sepsis Six (<1 hour!): Give O₂, Blood Cultures, IV Antibiotics, IV Fluids, Check Lactate & Urine Output! Vaccines build Memory B-Cells preventing severe infection!',
+  },
 };

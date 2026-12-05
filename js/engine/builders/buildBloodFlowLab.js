@@ -33,6 +33,9 @@ export function buildBloodFlowLab(onLabelSelect = null) {
     playing: true,
     phase: 0,
     loaded: false,
+    viewMode: 'circulation', // 'circulation' | 'ecg_valves'
+    rhythm: 'sinus', // 'sinus' | 'afib' | 'avblock'
+    ventPhase: 0,
   };
 
   // Master NIH CCF anatomical coordinate container (1.65× scale -> full body spans y: -1.50 to +1.50!)
@@ -279,7 +282,9 @@ export function buildBloodFlowLab(onLabelSelect = null) {
     );
   });
 
-  // === CLICKABLE 3D CLINICAL LABELS ===
+  // === CLICKABLE 3D CLINICAL LABELS (CIRCULATION VIEW) ===
+  const circLabelsGroup = new THREE.Group();
+  root.add(circLabelsGroup);
   const vesselLabels = [
     { name: 'Carotid & Jugular (Brain)', pos: [0.12, 1.32, 0.06], color: '#dc2626', fn: 'Internal Carotid Arteries deliver 15–20% of cardiac output to the brain; Internal Jugular Veins drain venous blood back to the SVC.' },
     { name: 'Pulmonary Circuit (CT Lungs)', pos: [-0.36, 0.92, 0.06], color: '#ec4899', fn: 'Pulmonary Arteries carry deoxygenated (blue) blood from RV to lungs for O₂ pickup; Pulmonary Veins return bright red oxygenated blood to LA.' },
@@ -296,12 +301,163 @@ export function buildBloodFlowLab(onLabelSelect = null) {
       onClick: () => onLabelSelect && onLabelSelect(vl.name, vl.fn),
     });
     pin.position.set(...vl.pos);
-    root.add(pin);
+    circLabelsGroup.add(pin);
   });
+
+  // =========================================================================
+  // SUB-VIEW 2: ⚡ HEART ELECTRICAL CONDUCTION (SA -> AV -> HIS -> PURKINJE) & 4 ANIMATED VALVES!
+  // =========================================================================
+  const ecgGroup = new THREE.Group();
+  ecgGroup.visible = false;
+  root.add(ecgGroup);
+
+  // Glassy 4-Chamber Translucent Heart Cutaway + Great Vessels so ALL 4 Valves & Wiring Shine Clearly!
+  const glassMyoMat = new THREE.MeshPhysicalMaterial({
+    color: 0xe11d48,
+    roughness: 0.28,
+    clearcoat: 0.25,
+    transparent: true,
+    opacity: 0.22,
+    side: THREE.DoubleSide,
+    depthWrite: false,
+  });
+  const ecgHeartPivot = new THREE.Group();
+  ecgGroup.add(ecgHeartPivot);
+
+  const heartOuter = new THREE.Mesh(new THREE.SphereGeometry(0.95, 32, 24), glassMyoMat);
+  heartOuter.scale.set(0.92, 1.18, 0.78);
+  heartOuter.rotation.z = 0.22;
+  heartOuter.userData.anatomyLabel = '4-Chamber Heart Cutaway (RA · RV · LA · LV + Interventricular Septum)';
+  ecgHeartPivot.add(heartOuter);
+
+  // Interventricular Septum & Atrioventricular Fibrous Ring
+  const septum = new THREE.Mesh(
+    new THREE.BoxGeometry(0.08, 1.05, 0.42),
+    new THREE.MeshPhysicalMaterial({ color: 0xbe123c, roughness: 0.45, transparent: true, opacity: 0.34, depthWrite: false })
+  );
+  septum.position.set(0.02, -0.34, 0);
+  septum.rotation.z = 0.16;
+  const aortaArch = new THREE.Mesh(
+    new THREE.TubeGeometry(new THREE.CatmullRomCurve3([new THREE.Vector3(0.14, 0.28, 0.02), new THREE.Vector3(0.06, 0.92, 0.0), new THREE.Vector3(-0.22, 1.18, -0.04), new THREE.Vector3(-0.46, 0.88, -0.08)]), 24, 0.14, 14, false),
+    new THREE.MeshPhysicalMaterial({ color: 0xdc2626, roughness: 0.36, transparent: true, opacity: 0.42 })
+  );
+  const pulmTrunk = new THREE.Mesh(
+    new THREE.TubeGeometry(new THREE.CatmullRomCurve3([new THREE.Vector3(-0.20, 0.18, 0.14), new THREE.Vector3(0.02, 0.76, 0.18), new THREE.Vector3(0.42, 0.88, 0.10)]), 20, 0.12, 12, false),
+    new THREE.MeshPhysicalMaterial({ color: 0x2563eb, roughness: 0.36, transparent: true, opacity: 0.42 })
+  );
+  ecgHeartPivot.add(septum, aortaArch, pulmTrunk);
+
+  // --- GLOWING GOLDEN ELECTRICAL CONDUCTION SYSTEM (SA -> AV -> HIS -> L/R BUNDLES -> PURKINJE!) ---
+  const wireMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, emissive: 0xca8a04, emissiveIntensity: 0.65, roughness: 0.25 });
+  const nodeGeo = new THREE.SphereGeometry(0.088, 18, 14);
+  const saNode = new THREE.Mesh(nodeGeo, new THREE.MeshStandardMaterial({ color: 0xfef08a, emissive: 0xeab308, emissiveIntensity: 0.9 }));
+  saNode.position.set(-0.56, 0.56, 0.12);
+  saNode.userData.anatomyLabel = 'SA Node (Sinoatrial Pacemaker in Right Atrium — Fires 60–100 BPM · Generates P Wave!)';
+
+  const avNode = new THREE.Mesh(new THREE.SphereGeometry(0.075, 16, 12), new THREE.MeshStandardMaterial({ color: 0xfde047, emissive: 0xd97706, emissiveIntensity: 0.85 }));
+  avNode.position.set(-0.08, 0.14, 0.12);
+  avNode.userData.anatomyLabel = 'AV Node (0.1s Physiological Delay Lets Atria Fill Ventricles · PR Interval!)';
+  ecgHeartPivot.add(saNode, avNode);
+
+  const internodalCurve = new THREE.CatmullRomCurve3([
+    new THREE.Vector3(-0.56, 0.56, 0.12),
+    new THREE.Vector3(-0.42, 0.34, 0.16),
+    new THREE.Vector3(-0.08, 0.14, 0.12),
+  ]);
+  const bachmannCurve = new THREE.CatmullRomCurve3([
+    new THREE.Vector3(-0.56, 0.56, 0.12),
+    new THREE.Vector3(-0.10, 0.64, 0.14),
+    new THREE.Vector3(0.46, 0.54, 0.10),
+  ]);
+  const rbbCurve = new THREE.CatmullRomCurve3([
+    new THREE.Vector3(-0.08, 0.14, 0.12),
+    new THREE.Vector3(-0.04, -0.06, 0.12),
+    new THREE.Vector3(-0.16, -0.58, 0.14),
+    new THREE.Vector3(-0.48, -0.66, 0.14),
+    new THREE.Vector3(-0.62, -0.24, 0.12),
+  ]);
+  const lbbCurve = new THREE.CatmullRomCurve3([
+    new THREE.Vector3(-0.08, 0.14, 0.12),
+    new THREE.Vector3(0.02, -0.06, 0.12),
+    new THREE.Vector3(0.14, -0.62, 0.14),
+    new THREE.Vector3(0.48, -0.68, 0.14),
+    new THREE.Vector3(0.64, -0.20, 0.12),
+  ]);
+  [internodalCurve, bachmannCurve, rbbCurve, lbbCurve].forEach((c) => {
+    ecgHeartPivot.add(new THREE.Mesh(new THREE.TubeGeometry(c, 26, 0.022, 8, false), wireMat));
+  });
+
+  // Animated Bright Electric Sparks Racing Down Conduction Pathways!
+  const sparkMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+  const atrialSparks = [0, 1].map(() => {
+    const m = new THREE.Mesh(new THREE.SphereGeometry(0.056, 12, 10), sparkMat);
+    ecgHeartPivot.add(m);
+    return m;
+  });
+  const ventSparks = [0, 1].map(() => {
+    const m = new THREE.Mesh(new THREE.SphereGeometry(0.062, 12, 10), sparkMat);
+    ecgHeartPivot.add(m);
+    return m;
+  });
+
+  // --- ALL 4 ANIMATED 3D HEART VALVES (Tricuspid, Mitral, Pulmonary & Aortic Leaflets!) ---
+  const makeValve = (pos, color, cusps, label) => {
+    const vg = new THREE.Group();
+    vg.position.set(...pos);
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.14, 0.022, 10, 24), new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.35 }));
+    ring.rotation.x = Math.PI / 2;
+    vg.add(ring);
+    const flaps = [];
+    const flapMat = new THREE.MeshPhysicalMaterial({ color, roughness: 0.32, side: THREE.DoubleSide });
+    for (let i = 0; i < cusps; i++) {
+      const a = (i / cusps) * Math.PI * 2;
+      const piv = new THREE.Group();
+      piv.position.set(Math.cos(a) * 0.125, 0, Math.sin(a) * 0.125);
+      piv.rotation.y = -a;
+      const leaf = new THREE.Mesh(new THREE.CircleGeometry(0.095, 12, -Math.PI / 2, Math.PI), flapMat);
+      leaf.rotation.x = Math.PI / 2;
+      leaf.position.x = -0.055;
+      leaf.userData.anatomyLabel = label;
+      piv.add(leaf);
+      vg.add(piv);
+      flaps.push(piv);
+    }
+    ecgHeartPivot.add(vg);
+    return { group: vg, flaps };
+  };
+
+  const tricuspidV = makeValve([-0.36, 0.06, 0.14], 0x38bdf8, 3, 'Tricuspid Valve (3 Cusps: RA → RV · Closes at S1 "Lub"!)');
+  const mitralV = makeValve([0.36, 0.06, 0.12], 0xfb7185, 2, 'Mitral / Bicuspid Valve (2 Cusps: LA → LV · Closes at S1 "Lub"!)');
+  const pulmonaryV = makeValve([-0.16, 0.28, 0.22], 0x60a5fa, 3, 'Pulmonary Semilunar Valve (RV → Lungs · Closes at S2 "Dub"!)');
+  const aorticV = makeValve([0.14, 0.28, 0.08], 0xf43f5e, 3, 'Aortic Semilunar Valve (LV → Aorta · Closes at S2 "Dub"!)');
+
+  // Crisp Non-Overlapping Clinical Pins for Heart ECG & Valves
+  const addEcgPin = (text, pos, color, fn) => {
+    const p = makePinLabel(text, { color, onClick: () => onLabelSelect && onLabelSelect(text, fn) });
+    p.position.set(...pos);
+    ecgGroup.add(p);
+  };
+  addEcgPin('SA Node (Pacemaker · P Wave)', [-1.18, 0.72, 0.18], '#eab308', 'Primary pacemaker in Right Atrium (60–100 BPM). Depolarizes both atria creating the P Wave on ECG! Lost in Atrial Fibrillation.');
+  addEcgPin('AV Node (0.1s Delay · PR Interval)', [-1.18, 0.06, 0.18], '#d97706', 'Delays impulse ~0.12–0.20s so Atria finish filling Ventricles. Blocked in 3rd-Degree Complete Heart Block (needs pacemaker!).');
+  addEcgPin('Bundle of His & Purkinje Fibers (QRS Complex!)', [1.14, -0.68, 0.18], '#ca8a04', 'Rapidly depolarizes Left & Right Ventricles apex-upward (~4 m/s!) producing the sharp QRS spike on ECG & forceful Systolic ejection!');
+  addEcgPin('Mitral & Tricuspid Valves (S1 "Lub"!) · Aortic & Pulm (S2 "Dub"!)', [1.14, 0.62, 0.18], '#e11d48', 'Heart Sounds: S1 ("Lub") = AV valves (Mitral + Tricuspid) snapping shut at Systole start; S2 ("Dub") = Semilunar valves (Aortic + Pulmonary) shutting at Diastole start!');
+
+  const applyViewMode = () => {
+    const isEcg = state.viewMode === 'ecg_valves';
+    ccfGroup.visible = !isEcg;
+    circLabelsGroup.visible = !isEcg;
+    loadRing.visible = !isEcg && !state.loaded;
+    ecgGroup.visible = isEcg;
+  };
 
   const setParams = (params) => {
     if (typeof params.bpm === 'number') state.bpm = params.bpm;
     if (typeof params.playing === 'boolean') state.playing = params.playing;
+    if (typeof params.viewMode === 'string') {
+      state.viewMode = params.viewMode;
+      applyViewMode();
+    }
+    if (typeof params.rhythm === 'string') state.rhythm = params.rhythm;
     if (typeof params.cutaway === 'boolean') {
       state.cutaway = params.cutaway;
       heartMats.forEach((m) => {
@@ -317,9 +473,33 @@ export function buildBloodFlowLab(onLabelSelect = null) {
     }
   };
 
+  const computeEcgValue = (ph, vPh) => {
+    const g = (x, mu, sig) => Math.exp(-0.5 * Math.pow((x - mu) / sig, 2));
+    if (state.rhythm === 'afib') {
+      // Chaotic fibrillatory f-waves + irregular QRS!
+      const fib = Math.sin(ph * 48) * 0.06 + Math.cos(ph * 73) * 0.05;
+      const qrs = -0.18 * g(vPh, 0.28, 0.014) + 1.08 * g(vPh, 0.31, 0.015) - 0.24 * g(vPh, 0.34, 0.014);
+      const tW = 0.26 * g(vPh, 0.56, 0.045);
+      return fib + qrs + tW;
+    }
+    if (state.rhythm === 'avblock') {
+      // Independent P waves (atrial) + slow dissociated Ventricular escape QRS!
+      const pW = 0.20 * g(ph, 0.14, 0.032);
+      const qrs = -0.18 * g(vPh, 0.30, 0.020) + 0.95 * g(vPh, 0.34, 0.024) - 0.28 * g(vPh, 0.39, 0.022);
+      const tW = 0.25 * g(vPh, 0.62, 0.055);
+      return pW + qrs + tW;
+    }
+    // Classic Normal Sinus P-QRS-T waveform!
+    const pW = 0.18 * g(ph, 0.14, 0.032);
+    const qW = -0.14 * g(ph, 0.29, 0.012);
+    const rW = 1.12 * g(ph, 0.32, 0.014);
+    const sW = -0.24 * g(ph, 0.35, 0.012);
+    const tW = 0.28 * g(ph, 0.58, 0.048);
+    return pW + qW + rW + sW + tW;
+  };
+
   const update = (time, dt) => {
-    // Stream real NIH CT models automatically when Blood tab becomes visible!
-    if (root.visible && !streamStarted) {
+    if (root.visible && !streamStarted && state.viewMode === 'circulation') {
       ensureRealModelsLoaded();
     }
     if (loadRing.visible) {
@@ -327,30 +507,109 @@ export function buildBloodFlowLab(onLabelSelect = null) {
     }
     if (!state.playing) return;
 
-    const freq = state.bpm / 60;
+    const effBpm = state.rhythm === 'afib' ? 118 : state.bpm;
+    const freq = effBpm / 60;
     state.phase = (state.phase + dt * freq) % 1.0;
 
-    // Realistic physiological cardiac cycle: Atrial kick (0.12) + Ventricular Systole contraction (0.32)!
-    const aBeat = Math.exp(-Math.pow((state.phase - 0.12) / 0.06, 2));
-    const vBeat = Math.exp(-Math.pow((state.phase - 0.32) / 0.09, 2));
+    // Ventricular phase (matches atrial in Sinus, irregular in AFib, slow 38 BPM escape in 3rd-Degree AV Block!)
+    if (state.rhythm === 'avblock') {
+      state.ventPhase = (state.ventPhase + dt * (38 / 60)) % 1.0;
+    } else if (state.rhythm === 'afib') {
+      const jitter = 0.82 + 0.36 * Math.sin(time * 2.3);
+      state.ventPhase = (state.ventPhase + dt * (95 / 60) * jitter) % 1.0;
+    } else {
+      state.ventPhase = state.phase;
+    }
+
+    const vPh = state.ventPhase;
+    const aBeat = Math.exp(-Math.pow((state.phase - 0.14) / 0.06, 2));
+    const vBeat = Math.exp(-Math.pow((vPh - 0.34) / 0.09, 2));
     const sX = 1.0 - vBeat * 0.09 + aBeat * 0.03;
     const sY = 1.0 - vBeat * 0.06 - aBeat * 0.03;
     const sZ = 1.0 - vBeat * 0.09 + aBeat * 0.02;
-    heartBeatPivot.scale.set(sX, sY, sZ);
 
-    const surge = 0.65 + vBeat * 1.3;
-    const sf = (state.bpm / 72) * surge;
-    for (let i = 0; i < particles.length; i++) {
-      const p = particles[i];
-      p.t = (p.t + p.speed * dt * sf) % 1.0;
-      p.curve.getPointAt(p.t, p.mesh.position);
+    if (ccfGroup.visible) {
+      heartBeatPivot.scale.set(sX, sY, sZ);
+      const surge = 0.65 + vBeat * 1.3;
+      const sf = (state.bpm / 72) * surge;
+      for (let i = 0; i < particles.length; i++) {
+        const p = particles[i];
+        p.t = (p.t + p.speed * dt * sf) % 1.0;
+        p.curve.getPointAt(p.t, p.mesh.position);
+      }
+    }
+
+    if (ecgGroup.visible) {
+      ecgHeartPivot.scale.set(sX, sY, sZ);
+
+      // SA Node & Atrial Sparks (P wave!)
+      saNode.scale.setScalar(1.0 + aBeat * 0.45);
+      const atT = THREE.MathUtils.clamp((state.phase - 0.04) / 0.18, 0, 1);
+      if (state.rhythm === 'afib') {
+        // Chaotic atrial quivering sparks!
+        atrialSparks[0].visible = true;
+        atrialSparks[1].visible = true;
+        internodalCurve.getPointAt((time * 4.7) % 1, atrialSparks[0].position);
+        bachmannCurve.getPointAt((time * 6.3 + 0.4) % 1, atrialSparks[1].position);
+      } else {
+        const showAt = state.phase >= 0.04 && state.phase <= 0.24;
+        atrialSparks[0].visible = showAt;
+        atrialSparks[1].visible = showAt;
+        if (showAt) {
+          internodalCurve.getPointAt(atT, atrialSparks[0].position);
+          bachmannCurve.getPointAt(atT, atrialSparks[1].position);
+        }
+      }
+
+      // AV Node delay glow & Bundle of His -> Purkinje Ventricular Sparks (QRS complex!)
+      const avGlow = Math.exp(-Math.pow((vPh - 0.24) / 0.05, 2));
+      avNode.scale.setScalar(1.0 + avGlow * 0.48);
+      const showVent = vPh >= 0.26 && vPh <= 0.46;
+      const vT = THREE.MathUtils.clamp((vPh - 0.26) / 0.20, 0, 1);
+      ventSparks[0].visible = showVent;
+      ventSparks[1].visible = showVent;
+      if (showVent) {
+        rbbCurve.getPointAt(vT, ventSparks[0].position);
+        lbbCurve.getPointAt(vT, ventSparks[1].position);
+      }
+
+      // Animate ALL 4 Heart Valves (Systole: AV valves SHUT [S1 Lub], Semilunar valves OPEN; Diastole: AV valves OPEN, Semilunar SHUT [S2 Dub]!)
+      const isSystole = vPh >= 0.30 && vPh <= 0.56;
+      const avOpenAng = isSystole ? 0.05 : 0.72; // flaps swing downward open in Diastole, snap flat shut in Systole!
+      const semiOpenAng = isSystole ? -0.78 : -0.04; // semilunar cusps swing upward open in Systole, snap shut in Diastole!
+      [tricuspidV, mitralV].forEach((v) => v.flaps.forEach((f) => (f.rotation.z = avOpenAng)));
+      [pulmonaryV, aorticV].forEach((v) => v.flaps.forEach((f) => (f.rotation.z = semiOpenAng)));
     }
   };
 
   const getTelemetry = () => {
-    const co = ((state.bpm * 70) / 1000).toFixed(1);
-    const phase = state.phase < 0.2 ? 'Atrial Systole' : state.phase < 0.48 ? 'Ventricular Systole' : 'Diastole';
-    return { bpm: state.bpm, cardiacOutput: `${co} L/min`, cyclePhase: phase };
+    const effBpm = state.rhythm === 'avblock' ? 38 : state.rhythm === 'afib' ? 118 : state.bpm;
+    const co = ((effBpm * 70) / 1000).toFixed(1);
+    const vPh = state.ventPhase;
+    const phase =
+      state.viewMode === 'ecg_valves'
+        ? vPh < 0.22
+          ? 'P Wave · Atrial Contraction'
+          : vPh < 0.30
+          ? 'PR Segment · AV Node Delay'
+          : vPh < 0.48
+          ? 'QRS · Systole (S1 "Lub"!)'
+          : vPh < 0.68
+          ? 'T Wave · Repolarize (S2 "Dub"!)'
+          : 'Diastolic Filling'
+        : state.phase < 0.2
+        ? 'Atrial Systole'
+        : state.phase < 0.48
+        ? 'Ventricular Systole'
+        : 'Diastole';
+    return {
+      bpm: effBpm,
+      cardiacOutput: `${co} L/min`,
+      cyclePhase: phase,
+      viewMode: state.viewMode,
+      rhythm: state.rhythm,
+      ecgVal: computeEcgValue(state.phase, vPh),
+    };
   };
 
   return {
@@ -360,5 +619,6 @@ export function buildBloodFlowLab(onLabelSelect = null) {
     getTelemetry,
     defaultCamera: { pos: [0.18, 0.22, 4.15], target: [0.02, 0.12, 0] },
     heartCamera: { pos: [0.12, 0.88, 0.95], target: [0.05, 0.80, 0.05] },
+    ecgCamera: { pos: [0.02, 0.12, 4.25], target: [0.0, 0.06, 0] },
   };
 }

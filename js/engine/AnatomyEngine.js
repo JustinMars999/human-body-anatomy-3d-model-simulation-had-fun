@@ -2,10 +2,11 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { CSS2DRenderer } from 'three/addons/renderers/CSS2DRenderer.js';
 import { buildRealBodyAtlas } from './builders/buildRealBodyAtlas.js?v=20';
-import { buildBloodFlowLab } from './builders/buildBloodFlowLab.js?v=25';
+import { buildBloodFlowLab } from './builders/buildBloodFlowLab.js?v=28';
 import { buildMuscleBoneLab } from './builders/buildMuscleBoneLab.js?v=25';
 import { buildChemicalLab } from './builders/buildChemicalLab.js?v=25';
 import { buildDigestiveLab } from './builders/buildDigestiveLab.js?v=25';
+import { buildEndocrineImmuneLab } from './builders/buildEndocrineImmuneLab.js?v=28';
 import { buildEmbryologyLab } from './builders/buildEmbryologyLab.js?v=27';
 import { buildSpermatogenesisLab } from './builders/buildSpermatogenesisLab.js?v=26';
 import { buildSurgicalCircumcisionLab } from './builders/buildSurgicalCircumcisionLab.js?v=25';
@@ -142,10 +143,11 @@ export class AnatomyEngine {
     this.muscleMod = buildMuscleBoneLab(onPinInfo);
     this.chemMod = buildChemicalLab(onPinInfo);
     this.digestMod = buildDigestiveLab(onPinInfo);
+    this.endoImmMod = buildEndocrineImmuneLab(onPinInfo);
     this.embryoMod = buildEmbryologyLab(onPinInfo);
     this.spermMod = buildSpermatogenesisLab(onPinInfo);
 
-    [this.atlasMod, this.boneMod, this.surgicalMod, this.skinHandMod, this.bloodMod, this.nervousMod, this.muscleMod, this.chemMod, this.digestMod, this.embryoMod, this.spermMod].forEach((m) => {
+    [this.atlasMod, this.boneMod, this.surgicalMod, this.skinHandMod, this.bloodMod, this.nervousMod, this.muscleMod, this.chemMod, this.digestMod, this.endoImmMod, this.embryoMod, this.spermMod].forEach((m) => {
       m.root.visible = false;
       this.scene.add(m.root);
     });
@@ -178,7 +180,7 @@ export class AnatomyEngine {
   setShowLabels(show) {
     this.showLabels = show;
     this.atlasMod.setShowLabels(show);
-    [this.boneMod, this.surgicalMod, this.skinHandMod, this.bloodMod, this.nervousMod, this.muscleMod, this.chemMod, this.digestMod, this.embryoMod, this.spermMod].forEach((m) => {
+    [this.boneMod, this.surgicalMod, this.skinHandMod, this.bloodMod, this.nervousMod, this.muscleMod, this.chemMod, this.digestMod, this.endoImmMod, this.embryoMod, this.spermMod].forEach((m) => {
       setLabelsVisible(m.root, show);
     });
     this._syncActiveLabelVisibility();
@@ -198,6 +200,7 @@ export class AnatomyEngine {
       [this.muscleMod.root, this.mode === 'physio' && this.physioSub === 'muscle' && this.showLabels],
       [this.chemMod.root, this.mode === 'physio' && this.physioSub === 'chemical' && this.showLabels],
       [this.digestMod.root, this.mode === 'physio' && this.physioSub === 'digestive' && this.showLabels],
+      [this.endoImmMod.root, this.mode === 'physio' && this.physioSub === 'endo_immune' && this.showLabels],
     ];
     visibleMap.forEach(([r, vis]) => {
       if (r === this.atlasMod.root) {
@@ -241,6 +244,7 @@ export class AnatomyEngine {
     this.muscleMod.root.visible = newMode === 'physio' && this.physioSub === 'muscle';
     this.chemMod.root.visible = newMode === 'physio' && this.physioSub === 'chemical';
     this.digestMod.root.visible = newMode === 'physio' && this.physioSub === 'digestive';
+    this.endoImmMod.root.visible = newMode === 'physio' && this.physioSub === 'endo_immune';
 
     this._syncActiveLabelVisibility();
 
@@ -259,6 +263,7 @@ export class AnatomyEngine {
       this.muscleMod.root.visible = sub === 'muscle';
       this.chemMod.root.visible = sub === 'chemical';
       this.digestMod.root.visible = sub === 'digestive';
+      this.endoImmMod.root.visible = sub === 'endo_immune';
       this._syncActiveLabelVisibility();
       const active = this._getActiveModule();
       if (active?.defaultCamera) this.flyTo(active.defaultCamera.pos, active.defaultCamera.target);
@@ -278,6 +283,7 @@ export class AnatomyEngine {
     if (this.mode === 'nervous') return this.nervousMod;
     if (this.mode === 'physio') {
       if (this.physioSub === 'digestive') return this.digestMod;
+      if (this.physioSub === 'endo_immune') return this.endoImmMod;
       return this.physioSub === 'muscle' ? this.muscleMod : this.chemMod;
     }
     return this.atlasMod;
@@ -297,6 +303,10 @@ export class AnatomyEngine {
   setCameraPreset(preset) {
     if (this.mode === 'blood' && preset === 'heart') {
       this.flyTo(this.bloodMod.heartCamera.pos, this.bloodMod.heartCamera.target);
+      return;
+    }
+    if (this.mode === 'blood' && preset === 'ecg') {
+      this.flyTo(this.bloodMod.ecgCamera.pos, this.bloodMod.ecgCamera.target);
       return;
     }
     if (this.mode !== 'atlas' && this.mode !== 'quiz') {
