@@ -1,5 +1,11 @@
 import * as THREE from 'three';
 import { makePinLabel } from '../labels.js';
+import { loadZAnatomyBody, buildZAnatomySubset } from '../zAnatomyLoader.js';
+
+const REAL_HAND_RX =
+  /^(Capitate|Hamate|Lunate|Pisiform|Scaphoid|Trapezium|Trapezoid|Triquetrum)|metacarpal bone|phalanx of .* finger of hand|^Radius|^Ulna/i;
+const REAL_FOOT_LEG_RX =
+  /^(Talus|Calcaneus|Navicular|Cuboid|Intermediate cuneiform|Lateral cuneiform|Medial cuneiform)|metatarsal bone|phalanx of .* finger of foot|^Sesamoid bones of foot|^Tibia|^Fibula/i;
 
 /**
  * Helper: Build a curved arched 3D Nail Plate / Nail Bed / Matrix sheet (transverse arch like real human nails!)
@@ -57,12 +63,12 @@ export function buildNailHairLab(onLabelSelect = null) {
   root.add(nailGroup);
 
   const skinMat = new THREE.MeshPhysicalMaterial({
-    color: 0xe6ac8f,
-    roughness: 0.72,
+    color: 0xe6bd9a, // Natural warm East/Southeast Asian skin tone
+    roughness: 0.70,
     clearcoat: 0.0,
-    sheen: 0.3,
-    sheenRoughness: 0.75,
-    sheenColor: new THREE.Color(0xffdac6),
+    sheen: 0.32,
+    sheenRoughness: 0.72,
+    sheenColor: new THREE.Color(0xffe0c4),
   });
   const nailPlateMat = new THREE.MeshPhysicalMaterial({
     color: 0xfbe5e3,
@@ -200,85 +206,142 @@ export function buildNailHairLab(onLabelSelect = null) {
   bonePulpGroup.add(pulpBase, phalanx);
   regLayer(bonePulpGroup, -0.14, -0.58);
 
-  // --- RIGHT ZONE (X = +1.22): REALISTIC DORSAL SURFACE NAIL SHOWCASE (HAND FINGER vs. 5-TOE FOOT ROW!) ---
+  // --- RIGHT ZONE (X = +1.18): REAL Z-ANATOMY 3D HUMAN HAND & REAL Z-ANATOMY 3D HUMAN LEG/FOOT WITH GLOSSY NAILS! ---
   const handSurfaceGroup = new THREE.Group();
-  handSurfaceGroup.position.set(1.22, -0.08, 0.08);
-  handSurfaceGroup.rotation.set(0.88, -0.18, -0.10); // Clear dorsal view showing full glossy Fingernail Plate!
+  handSurfaceGroup.position.set(1.18, 0.02, 0.06);
   nailGroup.add(handSurfaceGroup);
 
-  const fingerBody = new THREE.Mesh(new THREE.CapsuleGeometry(0.42, 1.12, 14, 28), skinMat);
-  fingerBody.rotation.x = Math.PI / 2;
-  fingerBody.scale.set(1.0, 0.72, 1.0);
-  fingerBody.userData.anatomyLabel = 'Distal Phalanx / Finger (Proximal & Lateral Nail Folds Frame the Nail Plate!)';
-  handSurfaceGroup.add(fingerBody);
-
-  [-0.58, -0.46].forEach((kz) => {
-    const crease = new THREE.Mesh(new THREE.TorusGeometry(0.36, 0.011, 8, 24, Math.PI), new THREE.MeshStandardMaterial({ color: 0xc2856a, roughness: 0.72 }));
-    crease.position.set(0, 0.06, kz);
-    handSurfaceGroup.add(crease);
-  });
-
-  // Glossy Pink-Translucent Fingernail Plate sitting proudly & visibly on top of dorsal finger surface!
-  const surfNailMat = new THREE.MeshPhysicalMaterial({ color: 0xf6b8be, roughness: 0.14, clearcoat: 0.92, clearcoatRoughness: 0.1 });
-  const surfNail = new THREE.Mesh(buildArchedSlabGeometry(0.60, 0.78, 0.044, 0.10), surfNailMat);
-  surfNail.position.set(0, 0.285, 0.20);
-  surfNail.userData.anatomyLabel = 'Fingernail Plate (Grows ~3 mm/month; Complete Regrowth Takes ~6 Months!)';
-  const surfFree = new THREE.Mesh(buildArchedSlabGeometry(0.57, 0.18, 0.040, 0.095), freeEdgeMat);
-  surfFree.position.set(0, 0.278, 0.62);
-  const surfLunula = new THREE.Mesh(new THREE.CircleGeometry(0.18, 22, 0, Math.PI), lunulaMat);
-  surfLunula.rotation.x = -Math.PI / 2;
-  surfLunula.position.set(0, 0.405, -0.05);
-  const cuticleRim = new THREE.Mesh(
-    new THREE.TorusGeometry(0.28, 0.028, 8, 22, Math.PI),
-    new THREE.MeshPhysicalMaterial({ color: 0xd99b82, roughness: 0.62 })
-  );
-  cuticleRim.rotation.x = -Math.PI / 2;
-  cuticleRim.position.set(0, 0.325, -0.18);
-  cuticleRim.userData.anatomyLabel = 'Eponychium / Cuticle (Waterproof Seal Protecting Nail Matrix From Paronychia Infection!)';
-  handSurfaceGroup.add(surfNail, surfFree, surfLunula, cuticleRim);
-
-  // Realistic 5-TOE FOOT SHOWCASE (ALL 5 Toes Clearly Visible With Glossy Pink & White Toenails!)
   const footSurfaceGroup = new THREE.Group();
-  footSurfaceGroup.position.set(1.22, -0.06, 0.08);
-  footSurfaceGroup.rotation.set(0.95, -0.15, 0.06); // Crisp dorsal top-down view showing ALL 5 Toes!
+  footSurfaceGroup.position.set(1.18, 0.02, 0.06);
   footSurfaceGroup.visible = false;
   nailGroup.add(footSurfaceGroup);
 
-  const forefootPad = new THREE.Mesh(new THREE.SphereGeometry(0.90, 26, 18), skinMat);
-  forefootPad.scale.set(1.18, 0.40, 0.88);
-  forefootPad.position.set(0.06, -0.04, -0.52);
-  footSurfaceGroup.add(forefootPad);
-
-  const toeSpecs = [
-    { x: -0.58, z: 0.16, r: 0.25, len: 0.42, nw: 0.40, nl: 0.36, name: 'Great Toe (Hallux) Toenail — Widest Plate; #1 Site of Ingrown Toenail (Onychocryptosis)!' },
-    { x: -0.16, z: 0.18, r: 0.145, len: 0.36, nw: 0.22, nl: 0.22, name: '2nd Toe Nail (Grows ~1 mm/month — 3× Slower Than Fingernails!)' },
-    { x: 0.16, z: 0.12, r: 0.135, len: 0.32, nw: 0.20, nl: 0.19, name: '3rd Toe Nail (Hard Keratin Shield Protecting Distal Toe Phalanx)' },
-    { x: 0.44, z: 0.03, r: 0.12, len: 0.26, nw: 0.17, nl: 0.16, name: '4th Toe Nail' },
-    { x: 0.68, z: -0.08, r: 0.105, len: 0.22, nw: 0.15, nl: 0.14, name: '5th (Little) Toe Nail' },
-  ];
-  toeSpecs.forEach((t) => {
-    const tg = new THREE.Group();
-    tg.position.set(t.x, 0, t.z);
-    const toeMesh = new THREE.Mesh(new THREE.CapsuleGeometry(t.r, t.len, 10, 20), skinMat);
-    toeMesh.rotation.x = Math.PI / 2;
-    toeMesh.scale.set(1.0, 0.72, 1.0);
-    toeMesh.userData.anatomyLabel = t.name;
-
-    const tn = new THREE.Mesh(buildArchedSlabGeometry(t.nw, t.nl, 0.032, t.r * 0.24), surfNailMat);
-    tn.position.set(0, t.r * 0.68, t.len * 0.22);
-    tn.userData.anatomyLabel = t.name;
-
-    const tf = new THREE.Mesh(buildArchedSlabGeometry(t.nw * 0.96, t.nl * 0.28, 0.030, t.r * 0.22), freeEdgeMat);
-    tf.position.set(0, t.r * 0.66, t.len * 0.22 + t.nl * 0.54);
-
-    tg.add(toeMesh, tn, tf);
-    footSurfaceGroup.add(tg);
+  const surfNailMat = new THREE.MeshPhysicalMaterial({ color: 0xf4b6b8, roughness: 0.14, clearcoat: 0.92, clearcoatRoughness: 0.1 });
+  const asianSkinShellMat = new THREE.MeshPhysicalMaterial({
+    color: 0xe6bd9a, // Warm East/Southeast Asian skin tone wrapping real Z-Anatomy hand & foot anatomy!
+    roughness: 0.66,
+    clearcoat: 0.04,
+    sheen: 0.28,
+    sheenRoughness: 0.72,
+    sheenColor: new THREE.Color(0xffe0c4),
   });
+  const boneIvoryRealMat = new THREE.MeshPhysicalMaterial({ color: 0xebd7bc, roughness: 0.56, clearcoat: 0.06 });
+  const distalHighlightMat = new THREE.MeshPhysicalMaterial({ color: 0xe6bd9a, roughness: 0.64, clearcoat: 0.04 });
+
+  let zLimbsStarted = false;
+  const ensureRealHandFootLoaded = () => {
+    if (zLimbsStarted) return;
+    zLimbsStarted = true;
+    loadZAnatomyBody()
+      .then((scene) => {
+        // 1. REAL Z-ANATOMY HUMAN HAND (27 Bones + Real Dorsal/Palmar Hand Muscles in Warm Asian Skin Tone + 5 Glossy Fingernails!)
+        const realHand = buildZAnatomySubset(scene, (_raw, clean) => REAL_HAND_RX.test(clean) || /interosseous.*hand|lumbrical.*hand|thenar|hypothenar|abductor pollicis brevis|opponens|extensor digitorum/i.test(clean), {
+          targetHeight: 2.38,
+          targetCenter: [0, 0.0, 0],
+          rotateZ: Math.PI, // upright fingers pointing +Y
+          rotateY: Math.PI * 0.92, // dorsal back of hand facing camera!
+          sideFilter: 'left',
+          materialFn: (clean) => {
+            if (/interosseous|lumbrical|thenar|abductor|opponens|extensor/i.test(clean)) return asianSkinShellMat.clone();
+            return /Distal phalanx/i.test(clean) ? distalHighlightMat.clone() : boneIvoryRealMat.clone();
+          },
+        });
+        handSurfaceGroup.add(realHand);
+
+        // Automatically mount a real glossy curved Fingernail Plate + Free Edge + Lunula onto EACH of the 5 real Distal Phalanges!
+        realHand.updateMatrixWorld(true);
+        const handInv = new THREE.Matrix4().copy(handSurfaceGroup.matrixWorld).invert();
+        const nailAnchorMeshes = [];
+        realHand.traverse((ch) => {
+          if (ch.isMesh && /Distal phalanx/i.test(ch.userData?.anatomyLabel || ch.name || '')) {
+            nailAnchorMeshes.push(ch);
+          }
+        });
+        nailAnchorMeshes.forEach((m) => {
+          const box = new THREE.Box3().setFromObject(m);
+          const centerW = new THREE.Vector3();
+          const sizeW = new THREE.Vector3();
+          box.getCenter(centerW);
+          box.getSize(sizeW);
+          const localCenter = centerW.applyMatrix4(handInv);
+          const nw = Math.max(0.068, Math.min(0.145, sizeW.x * 1.18));
+          const nl = Math.max(0.088, Math.min(0.175, sizeW.y * 1.18));
+
+          // Subtle warm Asian fingertip pulp cushion wrapping each distal phalanx + glossy fingernail on dorsal side!
+          const tipPad = new THREE.Mesh(new THREE.CapsuleGeometry(nw * 0.56, nl * 0.85, 8, 14), asianSkinShellMat);
+          tipPad.position.set(localCenter.x, localCenter.y, localCenter.z);
+          handSurfaceGroup.add(tipPad);
+
+          const ng = new THREE.Group();
+          ng.position.set(localCenter.x, localCenter.y + nl * 0.10, localCenter.z + nw * 0.48);
+          ng.rotation.x = Math.PI / 2;
+          const plate = new THREE.Mesh(buildArchedSlabGeometry(nw, nl, 0.012, nw * 0.22), surfNailMat);
+          plate.userData.anatomyLabel = `Fingernail Plate on ${m.userData?.anatomyLabel || 'Distal Phalanx'} (~3 mm/month Growth!)`;
+          const fEdge = new THREE.Mesh(buildArchedSlabGeometry(nw * 0.94, nl * 0.26, 0.011, nw * 0.20), freeEdgeMat);
+          fEdge.position.set(0, -0.002, -nl * 0.52);
+          const lun = new THREE.Mesh(new THREE.CircleGeometry(nw * 0.28, 14, 0, Math.PI), lunulaMat);
+          lun.rotation.x = -Math.PI / 2;
+          lun.position.set(0, nw * 0.23, nl * 0.18);
+          ng.add(plate, fEdge, lun);
+          handSurfaceGroup.add(ng);
+        });
+
+        // 2. REAL Z-ANATOMY HUMAN LEG/ANKLE & 26-BONE FOOT (Warm Asian Skin Tone + 5 Real Glossy Toenails!)
+        const realFootLeg = buildZAnatomySubset(scene, (_raw, clean) => REAL_FOOT_LEG_RX.test(clean) || /extensor digitorum brevis|extensor hallucis brevis|abductor hallucis|dorsal interosseous.*foot/i.test(clean), {
+          targetHeight: 2.38,
+          targetCenter: [0, 0.02, 0],
+          rotateX: Math.PI * 0.28,
+          rotateY: -Math.PI * 0.22,
+          sideFilter: 'left',
+          materialFn: (clean) => {
+            if (/extensor|abductor|interosseous/i.test(clean)) return asianSkinShellMat.clone();
+            return /Distal phalanx/i.test(clean) ? distalHighlightMat.clone() : boneIvoryRealMat.clone();
+          },
+        });
+        footSurfaceGroup.add(realFootLeg);
+
+        // Automatically mount a real glossy curved Toenail Plate + Free Edge onto EACH of the 5 real Distal Toe Phalanges!
+        realFootLeg.updateMatrixWorld(true);
+        const footInv = new THREE.Matrix4().copy(footSurfaceGroup.matrixWorld).invert();
+        const toeAnchors = [];
+        realFootLeg.traverse((ch) => {
+          if (ch.isMesh && /Distal phalanx/i.test(ch.userData?.anatomyLabel || ch.name || '')) {
+            toeAnchors.push(ch);
+          }
+        });
+        toeAnchors.forEach((m) => {
+          const box = new THREE.Box3().setFromObject(m);
+          const centerW = new THREE.Vector3();
+          const sizeW = new THREE.Vector3();
+          box.getCenter(centerW);
+          box.getSize(sizeW);
+          const localCenter = centerW.applyMatrix4(footInv);
+          const nw = Math.max(0.058, Math.min(0.155, sizeW.x * 1.22));
+          const nl = Math.max(0.058, Math.min(0.135, sizeW.z * 1.15));
+
+          const toePad = new THREE.Mesh(new THREE.SphereGeometry(nw * 0.62, 12, 10), asianSkinShellMat);
+          toePad.scale.set(1.0, 0.82, 1.18);
+          toePad.position.set(localCenter.x, localCenter.y, localCenter.z);
+          footSurfaceGroup.add(toePad);
+
+          const ng = new THREE.Group();
+          ng.position.set(localCenter.x, localCenter.y + nw * 0.44, localCenter.z + nl * 0.14);
+          ng.rotation.x = 0.38;
+          const plate = new THREE.Mesh(buildArchedSlabGeometry(nw, nl, 0.012, nw * 0.20), surfNailMat);
+          plate.userData.anatomyLabel = `Toenail Plate on ${m.userData?.anatomyLabel || 'Distal Toe Phalanx'} (~1 mm/month Growth!)`;
+          const fEdge = new THREE.Mesh(buildArchedSlabGeometry(nw * 0.94, nl * 0.28, 0.011, nw * 0.18), freeEdgeMat);
+          fEdge.position.set(0, -0.002, nl * 0.52);
+          ng.add(plate, fEdge);
+          footSurfaceGroup.add(ng);
+        });
+      })
+      .catch(() => {});
+  };
 
   addPin(nailGroup, 'Nail Plate · Lunula · Free Edge (Hard α-Keratin)', [-1.22, 1.24, 0.18], '#ec4899', 'Hard α-keratin plate resting on the vascular Nail Bed! Pale crescent Lunula marks the distal edge of the Nail Matrix; Hyponychium seals under the Free Edge.');
   addPin(nailGroup, 'Nail Matrix · Dermis · Digital Vessels & Nerves', [-1.96, 0.12, 0.18], '#ef4444', 'Nail Matrix stem cells divide continuously (~3 mm/mo fingernails, ~1 mm/mo toenails). Dense digital capillaries allow bedside Capillary Refill (<2s) & pulse oximetry!');
   addPin(nailGroup, 'Distal Phalanx Bone (Trabecular Core) & Pulp', [-1.22, -1.04, 0.18], '#d97706', 'Nail bed adheres directly to the Distal Phalanx periosteum! Look for Finger Clubbing (loss of Lovibond angle) in chronic hypoxia/lung disease & Koilonychia in Iron Deficiency!');
-  addPin(nailGroup, 'Surface Landmarks: Cuticle · Lateral Folds · 5 Toes', [1.26, 0.96, 0.18], '#0284c7', 'Toggle Hand Fingernail vs. 5-Toe Foot below! Proximal Cuticle (Eponychium) prevents bacterial Paronychia; tight shoes push Lateral Nail Folds into the Great Toe (Ingrown Toenail)!');
+  addPin(nailGroup, 'Real Z-Anatomy 3D Hand & Leg/Foot With 5 Nails', [1.18, 1.24, 0.18], '#0284c7', 'Real anatomical 3D Hand (27 bones + 5 fingernails) & Lower Leg/Foot (Tibia/Fibula + 26 foot bones + 5 toenails)! Toggle Hand vs. Foot below!');
 
   // =========================================================================
   // VIEW 2: 💇 REALISTIC 3D HUMAN HAIR FOLLICLE & TELESCOPING KERATIN MICROSTRUCTURE!
@@ -499,6 +562,9 @@ export function buildNailHairLab(onLabelSelect = null) {
   };
 
   const update = (time, dt) => {
+    if (root.visible && nailGroup.visible && !zLimbsStarted) {
+      ensureRealHandFootLoaded();
+    }
     if (nailGroup.visible) {
       // Smooth spring animation between Exploded 7-Layer view & Assembled Digit!
       nailLayers.forEach((l) => {
