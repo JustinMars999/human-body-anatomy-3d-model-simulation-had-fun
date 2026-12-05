@@ -1,80 +1,67 @@
 import * as THREE from 'three';
 import { makePinLabel } from '../labels.js';
+import { loadNihAlignedOrgan } from '../zAnatomyLoader.js';
+import { NIH_ORGANS } from '../../data/nihCatalog.js';
 
 /**
- * Helper: Build a clean translucent anatomical human head+torso silhouette for systemic Endocrine & Lymphatic mapping
+ * Helper: Build an organic bumpy/ruffled biological cell mesh (Macrophage / T-Cell / B-Cell — NOT a plain sphere!)
  */
-function buildTranslucentBodySilhouette() {
-  const g = new THREE.Group();
-  const bodyMat = new THREE.MeshPhysicalMaterial({
-    color: 0x94a3b8,
-    roughness: 0.42,
-    transparent: true,
-    opacity: 0.14,
-    depthWrite: false,
-    side: THREE.FrontSide,
-  });
-
-  // Head & Neck
-  const head = new THREE.Mesh(new THREE.SphereGeometry(0.24, 24, 18), bodyMat);
-  head.scale.set(0.88, 1.08, 0.92);
-  head.position.set(0, 1.04, 0);
-  const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.095, 0.11, 0.20, 16), bodyMat);
-  neck.position.set(0, 0.74, 0);
-
-  // Shoulders & Torso
-  const chest = new THREE.Mesh(new THREE.CapsuleGeometry(0.32, 0.52, 8, 22), bodyMat);
-  chest.scale.set(1.22, 1.0, 0.62);
-  chest.position.set(0, 0.24, 0);
-
-  // Pelvis & Upper Thighs
-  const pelvis = new THREE.Mesh(new THREE.SphereGeometry(0.35, 22, 16), bodyMat);
-  pelvis.scale.set(1.12, 0.85, 0.66);
-  pelvis.position.set(0, -0.40, 0);
-
-  [-0.18, 0.18].forEach((lx) => {
-    const thigh = new THREE.Mesh(new THREE.CapsuleGeometry(0.115, 0.48, 6, 14), bodyMat);
-    thigh.position.set(lx, -0.84, 0);
-    g.add(thigh);
-  });
-  [-0.45, 0.45].forEach((ax) => {
-    const arm = new THREE.Mesh(new THREE.CapsuleGeometry(0.075, 0.52, 6, 12), bodyMat);
-    arm.position.set(ax, 0.24, 0);
-    arm.rotation.z = Math.sign(ax) * 0.16;
-    g.add(arm);
-  });
-
-  g.add(head, neck, chest, pelvis);
-  return g;
+function buildOrganicCellGeometry(radius, bumpAmp = 0.08, freq = 5, segs = 32) {
+  const geo = new THREE.SphereGeometry(radius, segs, Math.round(segs * 0.75));
+  const pos = geo.attributes.position;
+  for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
+    const len = Math.hypot(x, y, z) || 1;
+    const nx = x / len, ny = y / len, nz = z / len;
+    const ripple =
+      Math.sin(nx * freq + ny * (freq + 1)) *
+      Math.cos(nz * freq - nx * (freq - 1)) *
+      bumpAmp;
+    const sc = 1 + ripple;
+    pos.setXYZ(i, x * sc, y * sc, z * sc);
+  }
+  geo.computeVertexNormals();
+  return geo;
 }
 
 /**
- * Helper: Build a crisp 3D Y-Shaped IgG Antibody!
+ * Helper: Build a crisp 3D Y-Shaped IgG Antibody (Heavy + Light Chains)!
  */
 function buildAntibodyY(scale = 1.0) {
   const g = new THREE.Group();
-  const mat = new THREE.MeshStandardMaterial({
-    color: 0x38bdf8,
+  const heavyMat = new THREE.MeshPhysicalMaterial({
+    color: 0x0ea5e9,
+    emissive: 0x0369a1,
+    emissiveIntensity: 0.35,
+    roughness: 0.24,
+    clearcoat: 0.35,
+  });
+  const lightMat = new THREE.MeshPhysicalMaterial({
+    color: 0x7dd3fc,
     emissive: 0x0284c7,
-    emissiveIntensity: 0.45,
+    emissiveIntensity: 0.3,
     roughness: 0.25,
   });
-  const stem = new THREE.Mesh(new THREE.CapsuleGeometry(0.015, 0.065, 4, 8), mat);
-  stem.position.y = -0.04;
-  const armL = new THREE.Mesh(new THREE.CapsuleGeometry(0.013, 0.055, 4, 8), mat);
-  armL.position.set(-0.028, 0.028, 0);
-  armL.rotation.z = 0.68;
-  const armR = new THREE.Mesh(new THREE.CapsuleGeometry(0.013, 0.055, 4, 8), mat);
-  armR.position.set(0.028, 0.028, 0);
-  armR.rotation.z = -0.68;
-  g.add(stem, armL, armR);
+  const stem = new THREE.Mesh(new THREE.CapsuleGeometry(0.015, 0.068, 4, 8), heavyMat);
+  stem.position.y = -0.042;
+  [-1, 1].forEach((s) => {
+    const arm = new THREE.Mesh(new THREE.CapsuleGeometry(0.013, 0.056, 4, 8), heavyMat);
+    arm.position.set(s * 0.028, 0.028, 0);
+    arm.rotation.z = -s * 0.68;
+    const light = new THREE.Mesh(new THREE.CapsuleGeometry(0.009, 0.036, 4, 6), lightMat);
+    light.position.set(s * 0.044, 0.022, 0.006);
+    light.rotation.z = -s * 0.68;
+    g.add(arm, light);
+  });
+  g.add(stem);
   g.scale.setScalar(scale);
   return g;
 }
 
 /**
- * Clinical 3D Endocrine System (Hormone Feedback + Pancreatic Islet / GLUT4) & Immune/Lymphatic System Lab
- * Completes ALL 11 / 11 Medical School Human Organ Systems!
+ * REAL NIH CT-Backed Clinical 3D Endocrine & Immune/Lymphatic System Simulator!
+ * Streams authentic NIH Visible Human CT 3D meshes (skin_shell, brain, trachea, larynx, lungs,
+ * thymus, spleen, kidneys, pancreas, liver, large_intestine) aligned in exact CCF coordinates!
  */
 export function buildEndocrineImmuneLab(onLabelSelect = null) {
   const root = new THREE.Group();
@@ -94,347 +81,483 @@ export function buildEndocrineImmuneLab(onLabelSelect = null) {
   };
 
   // =========================================================================
-  // VIEW 1: 🦋 ENDOCRINE SYSTEM & HORMONE FEEDBACK LAB (LEFT BODY AXIS + RIGHT ISLET/GLUT4!)
+  // VIEW 1: 🦋 ENDOCRINE SYSTEM & HORMONE FEEDBACK (REAL NIH CT ORGANS + ISLET/GLUT4!)
   // =========================================================================
   const endoGroup = new THREE.Group();
   root.add(endoGroup);
 
-  // --- LEFT ZONE (X = -1.35): Full-Body Endocrine Axis & Negative Feedback Loop ---
-  const endoBody = new THREE.Group();
-  endoBody.position.set(-1.35, -0.02, 0);
-  endoGroup.add(endoBody);
-  endoBody.add(buildTranslucentBodySilhouette());
+  // --- LEFT ZONE (X = -1.32): REAL NIH CT HUMAN BODY + ENDOCRINE GLANDS & FEEDBACK AXIS ---
+  // CCF scale 1.72 centered vertically at chest/abdomen (y_ccf ≈ 0.34m -> local y ≈ 0.0!)
+  const ENDO_SC = 1.72;
+  const endoBodyRoot = new THREE.Group();
+  endoBodyRoot.position.set(-1.32, -0.58, 0);
+  endoBodyRoot.scale.setScalar(ENDO_SC);
+  endoGroup.add(endoBodyRoot);
 
-  // 1. Hypothalamus & Pituitary Gland (Master Command Center at base of brain!)
-  const hypoMat = new THREE.MeshPhysicalMaterial({ color: 0xa855f7, emissive: 0x6b21a8, emissiveIntensity: 0.45, roughness: 0.28 });
-  const pitMat = new THREE.MeshPhysicalMaterial({ color: 0xf59e0b, emissive: 0xb45309, emissiveIntensity: 0.45, roughness: 0.28 });
-  const hypothalamus = new THREE.Mesh(new THREE.SphereGeometry(0.075, 16, 12), hypoMat);
-  hypothalamus.position.set(0, 1.03, 0.04);
-  hypothalamus.userData.anatomyLabel = 'Hypothalamus (Links Nervous & Endocrine Systems — Secretes TRH, CRH, GnRH!)';
-  const pituitary = new THREE.Mesh(new THREE.SphereGeometry(0.052, 16, 12), pitMat);
-  pituitary.position.set(0, 0.93, 0.06);
-  pituitary.userData.anatomyLabel = 'Pituitary Gland ("Master Gland": TSH, ACTH, FSH, LH, GH, Prolactin · ADH & Oxytocin!)';
-  endoBody.add(hypothalamus, pituitary);
+  let endoCtStarted = false;
+  const ensureEndoCtLoaded = () => {
+    if (endoCtStarted) return;
+    endoCtStarted = true;
 
-  // 2. Butterfly-Shaped Thyroid Gland + 4 Gold Parathyroid Beads (anterior neck!)
+    const loadCcf = (key, matFn) => {
+      const meta = NIH_ORGANS[key];
+      if (!meta) return;
+      loadNihAlignedOrgan({
+        url: meta.url,
+        tr: meta.tr,
+        dim: meta.dim,
+        name: `${meta.name} (NIH Visible Human CT)`,
+        materialFn: matFn,
+      })
+        .then((model) => endoBodyRoot.add(model))
+        .catch(() => {});
+    };
+
+    // Real NIH CT Translucent Clinical Body Contour
+    loadCcf('skin_shell', () =>
+      new THREE.MeshPhysicalMaterial({
+        color: 0x7dd3fc,
+        roughness: 0.4,
+        transparent: true,
+        opacity: 0.14,
+        depthWrite: false,
+        side: THREE.FrontSide,
+      })
+    );
+    // Real NIH CT Brain (Glassy cortex showing Hypothalamus & Pituitary inside!)
+    loadCcf('brain', () =>
+      new THREE.MeshPhysicalMaterial({
+        color: 0xd8b4fe,
+        roughness: 0.45,
+        transparent: true,
+        opacity: 0.22,
+        depthWrite: false,
+      })
+    );
+    // Real NIH CT Trachea & Larynx (framed by sculpted Butterfly Thyroid Gland!)
+    loadCcf('trachea', () => new THREE.MeshPhysicalMaterial({ color: 0xe2e8f0, roughness: 0.45, transparent: true, opacity: 0.72 }));
+    loadCcf('larynx', () => new THREE.MeshPhysicalMaterial({ color: 0xcbd5e1, roughness: 0.45, transparent: true, opacity: 0.68 }));
+    // Real NIH CT Kidneys (topped by crescentic golden Adrenal Glands!)
+    loadCcf('kidney_left', () => new THREE.MeshPhysicalMaterial({ color: 0x991b1b, roughness: 0.44, clearcoat: 0.12 }));
+    loadCcf('kidney_right', () => new THREE.MeshPhysicalMaterial({ color: 0x991b1b, roughness: 0.44, clearcoat: 0.12 }));
+    // Real NIH CT Pancreas (Golden Endocrine Highlight!)
+    loadCcf('pancreas', () =>
+      new THREE.MeshPhysicalMaterial({ color: 0xfbbf24, emissive: 0x92400e, emissiveIntensity: 0.35, roughness: 0.36, clearcoat: 0.16 })
+    );
+    // Real NIH CT Liver (Translucent Target Organ!)
+    loadCcf('liver', () =>
+      new THREE.MeshPhysicalMaterial({ color: 0x881337, roughness: 0.48, transparent: true, opacity: 0.24, depthWrite: false })
+    );
+  };
+
+  // Sculpted Bi-Lobed Hypothalamus + Infundibulum + Anterior & Posterior Pituitary inside Real CT Brain!
+  const hypoMat = new THREE.MeshPhysicalMaterial({ color: 0x9333ea, emissive: 0x6b21a8, emissiveIntensity: 0.55, roughness: 0.28 });
+  const antPitMat = new THREE.MeshPhysicalMaterial({ color: 0xf59e0b, emissive: 0xb45309, emissiveIntensity: 0.55, roughness: 0.26 });
+  const postPitMat = new THREE.MeshPhysicalMaterial({ color: 0xfde047, emissive: 0xa16207, emissiveIntensity: 0.45, roughness: 0.26 });
+
+  const hypothalamus = new THREE.Mesh(new THREE.SphereGeometry(0.032, 16, 12), hypoMat);
+  hypothalamus.scale.set(1.2, 0.85, 1.0);
+  hypothalamus.position.set(0.0, 0.785, 0.015);
+  hypothalamus.userData.anatomyLabel = 'Hypothalamus (Links Brain to Pituitary — Secretes TRH, CRH, GnRH!)';
+  const infundibulum = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.008, 0.036, 8), hypoMat);
+  infundibulum.position.set(0.0, 0.758, 0.018);
+  const antPit = new THREE.Mesh(new THREE.SphereGeometry(0.018, 14, 12), antPitMat);
+  antPit.position.set(-0.008, 0.736, 0.024);
+  antPit.userData.anatomyLabel = 'Anterior Pituitary (Adenohypophysis: TSH, ACTH, FSH, LH, GH, Prolactin!)';
+  const postPit = new THREE.Mesh(new THREE.SphereGeometry(0.015, 14, 12), postPitMat);
+  postPit.position.set(0.009, 0.736, 0.014);
+  postPit.userData.anatomyLabel = 'Posterior Pituitary (Neurohypophysis: Stores & Releases ADH & Oxytocin!)';
+  endoBodyRoot.add(hypothalamus, infundibulum, antPit, postPit);
+
+  // Lobulated Anatomical Butterfly Thyroid Gland hugging the REAL NIH CT Trachea + 4 Gold Parathyroids!
   const thyroidGroup = new THREE.Group();
-  thyroidGroup.position.set(0, 0.72, 0.08);
-  const thyroidMat = new THREE.MeshPhysicalMaterial({ color: 0xec4899, emissive: 0x9d174d, emissiveIntensity: 0.25, roughness: 0.34, clearcoat: 0.2 });
+  thyroidGroup.position.set(-0.004, 0.625, 0.042);
+  const thyroidMat = new THREE.MeshPhysicalMaterial({ color: 0xe11d48, emissive: 0x881337, emissiveIntensity: 0.3, roughness: 0.36, clearcoat: 0.22 });
   [-1, 1].forEach((s) => {
-    const lobe = new THREE.Mesh(new THREE.SphereGeometry(0.078, 18, 14), thyroidMat);
-    lobe.scale.set(0.72, 1.32, 0.65);
-    lobe.position.set(s * 0.068, 0, 0);
-    lobe.rotation.z = -s * 0.18;
-    lobe.userData.anatomyLabel = 'Thyroid Gland (T3 & T4 Set Basal Metabolic Rate + Calcitonin Lowers Blood Ca²⁺!)';
+    const lobe = new THREE.Mesh(buildOrganicCellGeometry(0.032, 0.06, 6, 20), thyroidMat);
+    lobe.scale.set(0.68, 1.38, 0.62);
+    lobe.position.set(s * 0.028, 0, 0);
+    lobe.rotation.z = -s * 0.16;
+    lobe.userData.anatomyLabel = 'Thyroid Gland (Butterfly Lobes Over CT Trachea — T3/T4 Set Metabolic Rate!)';
     thyroidGroup.add(lobe);
-    // 2 Parathyroid glands on posterior aspect of each lobe
-    [-0.045, 0.045].forEach((py) => {
-      const para = new THREE.Mesh(new THREE.SphereGeometry(0.018, 10, 8), new THREE.MeshStandardMaterial({ color: 0xfacc15, emissive: 0xca8a04, emissiveIntensity: 0.35 }));
-      para.position.set(s * 0.078, py, -0.04);
-      para.userData.anatomyLabel = 'Parathyroid Glands (PTH Raises Blood Ca²⁺ via Bone, Kidney & Vitamin D!)';
+    [-0.016, 0.016].forEach((py) => {
+      const para = new THREE.Mesh(new THREE.SphereGeometry(0.007, 8, 8), new THREE.MeshStandardMaterial({ color: 0xfacc15, emissive: 0xca8a04, emissiveIntensity: 0.45 }));
+      para.position.set(s * 0.032, py, -0.018);
+      para.userData.anatomyLabel = 'Parathyroid Glands (PTH Raises Blood Ca²⁺ via Bone, Kidney & Active Vitamin D!)';
       thyroidGroup.add(para);
     });
   });
-  const isthmus = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.042, 0.04), thyroidMat);
+  const isthmus = new THREE.Mesh(new THREE.BoxGeometry(0.042, 0.018, 0.016), thyroidMat);
   thyroidGroup.add(isthmus);
-  endoBody.add(thyroidGroup);
+  endoBodyRoot.add(thyroidGroup);
 
-  // 3. Paired Triangular Adrenal Glands sitting atop translucent Kidneys!
-  const kidneyGhostMat = new THREE.MeshPhysicalMaterial({ color: 0x991b1b, roughness: 0.5, transparent: true, opacity: 0.28 });
-  const adrenalMat = new THREE.MeshPhysicalMaterial({ color: 0xf59e0b, emissive: 0x92400e, emissiveIntensity: 0.32, roughness: 0.34 });
-  [-1, 1].forEach((s) => {
-    const kid = new THREE.Mesh(new THREE.CapsuleGeometry(0.055, 0.08, 6, 12), kidneyGhostMat);
-    kid.position.set(s * 0.15, 0.02, -0.03);
-    const adr = new THREE.Mesh(new THREE.ConeGeometry(0.062, 0.075, 5), adrenalMat);
-    adr.position.set(s * 0.15, 0.125, -0.02);
-    adr.userData.anatomyLabel = 'Adrenal Gland (Cortex: Aldosterone, Cortisol, Androgens · Medulla: Adrenaline!)';
-    endoBody.add(kid, adr);
+  // Crescentic Golden Adrenal Glands perched right atop the REAL NIH CT Kidneys!
+  const adrenalMat = new THREE.MeshPhysicalMaterial({ color: 0xf59e0b, emissive: 0x92400e, emissiveIntensity: 0.4, roughness: 0.34, clearcoat: 0.16 });
+  [[-0.068, 0.352, -0.052], [0.064, 0.368, -0.052]].forEach(([ax, ay, az]) => {
+    const adr = new THREE.Mesh(new THREE.ConeGeometry(0.028, 0.036, 5), adrenalMat);
+    adr.scale.set(1.15, 0.88, 0.72);
+    adr.position.set(ax, ay, az);
+    adr.userData.anatomyLabel = 'Adrenal Gland (Suprarenal Cortex: Cortisol & Aldosterone · Medulla: Adrenaline!)';
+    endoBodyRoot.add(adr);
   });
 
-  // 4. Pancreas (Islets of Langerhans) in mid-upper abdomen
-  const pancMat = new THREE.MeshPhysicalMaterial({ color: 0xfbbf24, emissive: 0x78350f, emissiveIntensity: 0.25, roughness: 0.38 });
-  const pancCurve = new THREE.CatmullRomCurve3([
-    new THREE.Vector3(-0.08, 0.06, 0.05),
-    new THREE.Vector3(0.02, 0.09, 0.06),
-    new THREE.Vector3(0.17, 0.13, 0.04),
-  ]);
-  const pancreas = new THREE.Mesh(new THREE.TubeGeometry(pancCurve, 18, 0.044, 12, false), pancMat);
-  pancreas.userData.anatomyLabel = 'Pancreas — Islets of Langerhans (β-Cells: Insulin Lowers Glucose · α-Cells: Glucagon Raises Glucose!)';
-  endoBody.add(pancreas);
-
-  // 5. Gonads (Ovaries/Testes endocrine axis)
-  const gonadMat = new THREE.MeshPhysicalMaterial({ color: 0xec4899, emissive: 0x831843, emissiveIntensity: 0.25, roughness: 0.35 });
-  [-0.11, 0.11].forEach((gx) => {
-    const gn = new THREE.Mesh(new THREE.SphereGeometry(0.048, 14, 12), gonadMat);
-    gn.position.set(gx, -0.38, 0.04);
-    gn.userData.anatomyLabel = 'Gonads (FSH & LH Target — Secrete Estrogen, Progesterone & Testosterone!)';
-    endoBody.add(gn);
-  });
-
-  // Animated Forward Hormone Cascade (Pituitary -> Thyroid -> Adrenals) + Red NEGATIVE FEEDBACK Arc!
+  // Glowing Forward Blue Axis (Pituitary -> Thyroid -> Adrenals/Pancreas) + Curved RED Negative Feedback Loop (Inhibition -)!
   const axisDownCurve = new THREE.CatmullRomCurve3([
-    new THREE.Vector3(0, 0.92, 0.07),
-    new THREE.Vector3(0, 0.72, 0.09),
-    new THREE.Vector3(0.08, 0.42, 0.07),
-    new THREE.Vector3(0.15, 0.14, 0.02),
+    new THREE.Vector3(0.0, 0.735, 0.028),
+    new THREE.Vector3(0.0, 0.625, 0.055),
+    new THREE.Vector3(0.03, 0.48, 0.045),
+    new THREE.Vector3(0.06, 0.37, 0.01),
   ]);
   const feedbackUpCurve = new THREE.CatmullRomCurve3([
-    new THREE.Vector3(-0.10, 0.72, 0.09),
-    new THREE.Vector3(-0.34, 0.84, 0.10),
-    new THREE.Vector3(-0.24, 1.00, 0.09),
-    new THREE.Vector3(-0.05, 0.96, 0.07),
+    new THREE.Vector3(-0.045, 0.62, 0.05),
+    new THREE.Vector3(-0.18, 0.69, 0.06),
+    new THREE.Vector3(-0.14, 0.79, 0.05),
+    new THREE.Vector3(-0.028, 0.78, 0.025),
   ]);
-  endoBody.add(
-    new THREE.Mesh(new THREE.TubeGeometry(axisDownCurve, 28, 0.011, 8, false), new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.48 })),
-    new THREE.Mesh(new THREE.TubeGeometry(feedbackUpCurve, 28, 0.011, 8, false), new THREE.MeshBasicMaterial({ color: 0xf43f5e, transparent: true, opacity: 0.55 }))
+  endoBodyRoot.add(
+    new THREE.Mesh(new THREE.TubeGeometry(axisDownCurve, 28, 0.0055, 8, false), new THREE.MeshBasicMaterial({ color: 0x0ea5e9, transparent: true, opacity: 0.55 })),
+    new THREE.Mesh(new THREE.TubeGeometry(feedbackUpCurve, 28, 0.006, 8, false), new THREE.MeshBasicMaterial({ color: 0xe11d48, transparent: true, opacity: 0.65 }))
   );
 
   const tshDots = [];
   const fbDots = [];
   for (let i = 0; i < 6; i++) {
-    const td = new THREE.Mesh(new THREE.SphereGeometry(0.024, 8, 8), new THREE.MeshBasicMaterial({ color: 0x38bdf8 }));
-    endoBody.add(td);
+    const td = new THREE.Mesh(new THREE.SphereGeometry(0.013, 8, 8), new THREE.MeshBasicMaterial({ color: 0x38bdf8 }));
+    endoBodyRoot.add(td);
     tshDots.push({ mesh: td, phase: i / 6 });
-    const fd = new THREE.Mesh(new THREE.SphereGeometry(0.022, 8, 8), new THREE.MeshBasicMaterial({ color: 0xf43f5e }));
-    endoBody.add(fd);
+    const fd = new THREE.Mesh(new THREE.SphereGeometry(0.013, 8, 8), new THREE.MeshBasicMaterial({ color: 0xf43f5e }));
+    endoBodyRoot.add(fd);
     fbDots.push({ mesh: fd, phase: i / 6 });
   }
 
-  // --- RIGHT ZONE (X = +1.18): MAGNIFIED PANCREATIC ISLET + BLOOD CAPILLARY + TARGET MUSCLE CELL (GLUT4!) ---
+  // --- RIGHT ZONE (X = +1.18): BIOLOGICAL 3D PANCREATIC ISLET + ENDOTHELIAL CAPILLARY + PHOSPHOLIPID CELL MEMBRANE! ---
   const isletGroup = new THREE.Group();
   isletGroup.position.set(1.18, 0.02, 0.04);
   endoGroup.add(isletGroup);
 
-  // Top: Pancreatic Islet of Langerhans (Pink β-Cells making Insulin + Orange α-Cells making Glucagon!)
   const betaCells = [];
-  const betaMat = new THREE.MeshPhysicalMaterial({ color: 0x0ea5e9, emissive: 0x0369a1, emissiveIntensity: 0.28, roughness: 0.32 });
-  const alphaMat = new THREE.MeshPhysicalMaterial({ color: 0xf97316, emissive: 0x9a3412, emissiveIntensity: 0.25, roughness: 0.35 });
+  const betaMat = new THREE.MeshPhysicalMaterial({ color: 0x0284c7, emissive: 0x0369a1, emissiveIntensity: 0.28, roughness: 0.32, clearcoat: 0.22 });
+  const alphaMat = new THREE.MeshPhysicalMaterial({ color: 0xea580c, emissive: 0x9a3412, emissiveIntensity: 0.25, roughness: 0.35 });
+
+  // Translucent Organic Islet Capsule + Clustered Sculpted β & α Endocrine Cells
   const isletShell = new THREE.Mesh(
-    new THREE.SphereGeometry(0.46, 26, 20),
+    buildOrganicCellGeometry(0.48, 0.05, 4, 24),
     new THREE.MeshPhysicalMaterial({ color: 0xfef3c7, roughness: 0.3, transparent: true, opacity: 0.24, depthWrite: false })
   );
   isletShell.position.set(0, 0.72, 0);
-  isletShell.scale.set(1.35, 0.72, 0.85);
+  isletShell.scale.set(1.38, 0.72, 0.85);
   isletShell.userData.anatomyLabel = 'Pancreatic Islet of Langerhans (Blue β-Cells = Insulin · Orange α-Cells = Glucagon!)';
   isletGroup.add(isletShell);
 
-  for (let i = 0; i < 10; i++) {
-    const a = (i / 10) * Math.PI * 2;
-    const isBeta = i < 7;
-    const c = new THREE.Mesh(new THREE.SphereGeometry(isBeta ? 0.085 : 0.072, 14, 12), isBeta ? betaMat : alphaMat);
-    const r = isBeta ? 0.16 : 0.32;
-    c.position.set(Math.cos(a) * r * 1.25, 0.72 + Math.sin(a) * r * 0.55, (i % 2 ? 0.05 : -0.04));
+  for (let i = 0; i < 12; i++) {
+    const a = (i / 12) * Math.PI * 2;
+    const isBeta = i < 8;
+    const c = new THREE.Mesh(buildOrganicCellGeometry(isBeta ? 0.088 : 0.072, 0.07, 5, 16), isBeta ? betaMat : alphaMat);
+    const r = isBeta ? 0.16 : 0.34;
+    c.position.set(Math.cos(a) * r * 1.28, 0.72 + Math.sin(a) * r * 0.56, (i % 2 ? 0.06 : -0.04));
     isletGroup.add(c);
     if (isBeta) betaCells.push(c);
   }
 
-  // Middle: Translucent Bloodstream Capillary Carrying Golden GLUCOSE Spheres!
+  // Curved Biological Blood Capillary (open cutaway half-tube showing bloodstream & golden Glucose!)
+  const capCurve = new THREE.CatmullRomCurve3([
+    new THREE.Vector3(-0.92, 0.08, 0),
+    new THREE.Vector3(-0.32, 0.04, 0.02),
+    new THREE.Vector3(0.32, 0.04, 0.02),
+    new THREE.Vector3(0.92, 0.08, 0),
+  ]);
   const bloodPipe = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.18, 0.18, 1.85, 22, 1, true),
-    new THREE.MeshPhysicalMaterial({ color: 0xef4444, roughness: 0.25, transparent: true, opacity: 0.22, side: THREE.DoubleSide, depthWrite: false })
+    new THREE.TubeGeometry(capCurve, 28, 0.17, 18, false),
+    new THREE.MeshPhysicalMaterial({ color: 0xdc2626, roughness: 0.26, transparent: true, opacity: 0.22, side: THREE.DoubleSide, depthWrite: false })
   );
-  bloodPipe.rotation.z = Math.PI / 2;
-  bloodPipe.position.set(0, 0.06, 0);
   bloodPipe.userData.anatomyLabel = 'Bloodstream Capillary (Normal Fasting Glucose: 4.0–5.5 mmol/L!)';
   isletGroup.add(bloodPipe);
 
-  // Bottom: Target Muscle/Liver Cell Membrane + Insulin Receptor + Animated GLUT4 Glucose Transporter Gate!
-  const targetCell = new THREE.Mesh(
-    new THREE.BoxGeometry(1.72, 0.44, 0.52),
-    new THREE.MeshPhysicalMaterial({ color: 0xfecdd3, roughness: 0.44, transparent: true, opacity: 0.65 })
+  // Sculpted Curved Biological Target Cell + Phospholipid Bilayer Bead Row (NOT a flat pink box!)
+  const targetCellDome = new THREE.Mesh(
+    new THREE.SphereGeometry(0.92, 32, 20, 0, Math.PI * 2, 0, Math.PI * 0.34),
+    new THREE.MeshPhysicalMaterial({ color: 0xfda4af, roughness: 0.42, transparent: true, opacity: 0.45, side: THREE.DoubleSide })
   );
-  targetCell.position.set(0, -0.66, 0);
-  targetCell.userData.anatomyLabel = 'Target Muscle & Adipose Cell (Stores Glucose as Glycogen Once Insulin Unlocks GLUT4!)';
-  isletGroup.add(targetCell);
+  targetCellDome.scale.set(1.05, 0.72, 0.65);
+  targetCellDome.position.set(0, -1.04, 0);
+  targetCellDome.userData.anatomyLabel = 'Target Muscle & Liver Cell Membrane (Stores Glucose as Glycogen!)';
+  isletGroup.add(targetCellDome);
 
-  // Insulin Receptor (Y-shaped receptor on cell surface) + GLUT4 Channel Doors!
-  const receptor = buildAntibodyY(1.3);
-  receptor.position.set(-0.32, -0.38, 0.10);
-  receptor.userData.anatomyLabel = 'Insulin Tyrosine Kinase Receptor (Insulin Binding Triggers GLUT4 Translocation!)';
+  // Phospholipid Bilayer Membrane Heads curving neatly along the apical cell border!
+  const lipidMat = new THREE.MeshStandardMaterial({ color: 0xf43f5e, roughness: 0.4 });
+  for (let i = -9; i <= 9; i++) {
+    const x = i * 0.082;
+    if (Math.abs(x - 0.24) < 0.16) continue; // open doorway for GLUT4 channel!
+    const yArch = -0.44 - x * x * 0.18;
+    const headTop = new THREE.Mesh(new THREE.SphereGeometry(0.024, 8, 8), lipidMat);
+    headTop.position.set(x, yArch, 0.12);
+    const headBot = new THREE.Mesh(new THREE.SphereGeometry(0.022, 8, 8), lipidMat);
+    headBot.position.set(x, yArch - 0.055, 0.12);
+    isletGroup.add(headTop, headBot);
+  }
+
+  // Transmembrane Insulin Tyrosine-Kinase Receptor + Sculpted Cylindrical GLUT4 Channel Halves!
+  const receptor = buildAntibodyY(1.35);
+  receptor.position.set(-0.34, -0.37, 0.12);
+  receptor.userData.anatomyLabel = 'Insulin Tyrosine Kinase Receptor (Insulin Binding Triggers GLUT4 Channel Opening!)';
   isletGroup.add(receptor);
 
-  const glutLeft = new THREE.Mesh(new THREE.BoxGeometry(0.10, 0.16, 0.18), new THREE.MeshStandardMaterial({ color: 0x10b981, roughness: 0.32 }));
-  const glutRight = new THREE.Mesh(new THREE.BoxGeometry(0.10, 0.16, 0.18), new THREE.MeshStandardMaterial({ color: 0x10b981, roughness: 0.32 }));
-  glutLeft.position.set(0.14, -0.44, 0.10);
-  glutRight.position.set(0.32, -0.44, 0.10);
+  const glutMat = new THREE.MeshPhysicalMaterial({ color: 0x10b981, emissive: 0x047857, emissiveIntensity: 0.28, roughness: 0.28, clearcoat: 0.35 });
+  const glutLeft = new THREE.Mesh(new THREE.CapsuleGeometry(0.048, 0.12, 6, 12), glutMat);
+  const glutRight = new THREE.Mesh(new THREE.CapsuleGeometry(0.048, 0.12, 6, 12), glutMat);
+  glutLeft.position.set(0.16, -0.45, 0.12);
+  glutRight.position.set(0.32, -0.45, 0.12);
   glutLeft.userData.anatomyLabel = 'GLUT4 Glucose Channel (Opens When Insulin Binds — Stays Locked in Type 1 Diabetes!)';
   isletGroup.add(glutLeft, glutRight);
 
-  // Animated Cyan INSULIN Keys (β-Cells -> Blood -> Insulin Receptor!) & Golden GLUCOSE Particles (Blood -> Through GLUT4 Into Cell!)
+  // Animated Cyan INSULIN Keys & Golden GLUCOSE Particles
   const insulinDots = [];
   const glucoseDots = [];
-  const insMat = new THREE.MeshBasicMaterial({ color: 0x06b6d4 });
-  const gluMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, emissive: 0xca8a04, emissiveIntensity: 0.35, roughness: 0.25 });
+  const insMat = new THREE.MeshPhysicalMaterial({ color: 0x06b6d4, emissive: 0x0891b2, emissiveIntensity: 0.45, roughness: 0.2 });
+  const gluMat = new THREE.MeshPhysicalMaterial({ color: 0xfacc15, emissive: 0xca8a04, emissiveIntensity: 0.35, roughness: 0.25 });
   for (let i = 0; i < 8; i++) {
     const id = new THREE.Mesh(new THREE.OctahedronGeometry(0.036, 0), insMat);
     isletGroup.add(id);
     insulinDots.push({ mesh: id, phase: i / 8 });
   }
   for (let i = 0; i < 14; i++) {
-    const gd = new THREE.Mesh(new THREE.SphereGeometry(0.042, 10, 10), gluMat);
+    const gd = new THREE.Mesh(new THREE.SphereGeometry(0.040, 10, 10), gluMat);
     isletGroup.add(gd);
     glucoseDots.push({ mesh: gd, phase: i / 14, entersCell: i % 2 === 0 });
   }
 
-  addPin(endoGroup, 'Hypothalamus & Pituitary (Master Axis + Negative Feedback)', [-1.35, 1.32, 0.18], '#9333ea', 'Hypothalamus releases TRH/CRH → Anterior Pituitary releases TSH/ACTH → target glands release T3/T4 & Cortisol, which loop back (red) via Negative Feedback!');
-  addPin(endoGroup, 'Thyroid (T3/T4) · Parathyroid (Ca²⁺) · Adrenals (Cortisol)', [-1.98, 0.56, 0.18], '#ec4899', 'Thyroid controls metabolic rate (↑T3/T4 suppresses TSH in Graves\' Hyperthyroidism!). Adrenal Cortex makes Aldosterone/Cortisol; Medulla makes Adrenaline!');
-  addPin(endoGroup, 'Pancreatic Islet (Blue β-Cells = Insulin · Orange α = Glucagon)', [1.18, 1.20, 0.18], '#0284c7', 'High blood sugar stimulates β-cells to secrete Cyan Insulin diamonds into blood; Low blood sugar stimulates α-cells to secrete Glucagon!');
-  addPin(endoGroup, 'Insulin Receptor & Green GLUT4 Gate (Diabetes Mechanism!)', [1.18, -1.04, 0.18], '#10b981', 'Insulin unlocks GLUT4 doors pulling Gold Glucose into muscle/fat cells! In Type 1 Diabetes (0 Insulin), GLUT4 stays shut → Glucose piles up in blood (Hyperglycemia / DKA)!');
+  addPin(endoGroup, 'Hypothalamus & Bi-Lobed Pituitary (Real CT Brain · Negative Feedback)', [-1.32, 1.26, 0.18], '#9333ea', 'Hypothalamus secretes TRH/CRH → Anterior Pituitary secretes TSH/ACTH (blue downward) → Thyroid/Adrenals release T3/T4 & Cortisol, which loop back (red) via Negative Feedback!');
+  addPin(endoGroup, 'Thyroid (Over CT Trachea) · Adrenals (Over CT Kidneys) · CT Pancreas', [-1.96, 0.36, 0.18], '#e11d48', 'Real NIH CT Trachea, Kidneys, Pancreas & Liver! Thyroid controls BMR (↑T3/T4 suppresses TSH in Graves\' Disease!); Adrenals make Cortisol, Aldosterone & Adrenaline!');
+  addPin(endoGroup, 'Pancreatic Islet (Blue β-Cells = Insulin · Orange α = Glucagon)', [1.18, 1.20, 0.18], '#0284c7', 'High blood glucose triggers β-cells to release cyan Insulin keys into the capillary; fasting/low glucose triggers α-cells to release Glucagon!');
+  addPin(endoGroup, 'Lipid Bilayer · Insulin Receptor & Green GLUT4 Gate', [1.18, -1.04, 0.18], '#10b981', 'Insulin unlocks green GLUT4 channels pulling gold Glucose into muscle/fat cells! In Type 1 Diabetes (0 Insulin), GLUT4 locks shut → Hyperglycemia & DKA!');
 
   // =========================================================================
-  // VIEW 2: 🛡️ IMMUNE & LYMPHATIC SYSTEM LAB (LEFT LYMPHATIC BODY + RIGHT MICROSCOPIC BATTLE!)
+  // VIEW 2: 🛡️ IMMUNE & LYMPHATIC SYSTEM (REAL NIH CT BODY + ORGANS + ORGANIC BATTLE!)
   // =========================================================================
   const immGroup = new THREE.Group();
   immGroup.visible = false;
   root.add(immGroup);
 
-  // --- LEFT ZONE (X = -1.35): Full-Body Lymphatic Vessels, Nodes, Thymus, Spleen & Bone Marrow ---
-  const lymphBody = new THREE.Group();
-  lymphBody.position.set(-1.35, -0.02, 0);
-  immGroup.add(lymphBody);
-  lymphBody.add(buildTranslucentBodySilhouette());
+  // --- LEFT ZONE (X = -1.32): REAL NIH CT HUMAN BODY + THYMUS, SPLEEN, LUNGS (BALT), COLON (PEYER'S) & NODES! ---
+  const lymphBodyRoot = new THREE.Group();
+  lymphBodyRoot.position.set(-1.32, -0.58, 0);
+  lymphBodyRoot.scale.setScalar(ENDO_SC);
+  immGroup.add(lymphBodyRoot);
 
-  const lymphVesselMat = new THREE.MeshStandardMaterial({ color: 0x10b981, emissive: 0x047857, emissiveIntensity: 0.35, roughness: 0.3 });
-  const nodeMat = new THREE.MeshPhysicalMaterial({ color: 0x34d399, emissive: 0x059669, emissiveIntensity: 0.4, roughness: 0.32 });
+  let immCtStarted = false;
+  const ensureImmCtLoaded = () => {
+    if (immCtStarted) return;
+    immCtStarted = true;
 
-  // Thoracic Duct + Lymphatic Trunks (Legs -> Pelvis -> Thoracic Duct -> Left Subclavian Vein!)
+    const loadCcf = (key, matFn) => {
+      const meta = NIH_ORGANS[key];
+      if (!meta) return;
+      loadNihAlignedOrgan({
+        url: meta.url,
+        tr: meta.tr,
+        dim: meta.dim,
+        name: `${meta.name} (NIH Visible Human CT)`,
+        materialFn: matFn,
+      })
+        .then((model) => lymphBodyRoot.add(model))
+        .catch(() => {});
+    };
+
+    // Real NIH CT Clinical Cyan-Glass Human Body Contour (matching textbook Immune diagram!)
+    loadCcf('skin_shell', () =>
+      new THREE.MeshPhysicalMaterial({
+        color: 0x38bdf8,
+        roughness: 0.38,
+        transparent: true,
+        opacity: 0.16,
+        depthWrite: false,
+        side: THREE.FrontSide,
+      })
+    );
+    // Real NIH CT Lungs (soft rose translucent showing BALT bronchial lymphoid nodes!)
+    loadCcf('lung', () =>
+      new THREE.MeshPhysicalMaterial({
+        color: 0xf472b6,
+        roughness: 0.45,
+        transparent: true,
+        opacity: 0.28,
+        depthWrite: false,
+      })
+    );
+    // Real NIH CT Bi-Lobed Thymus (Primary T-Cell Maturation Organ!)
+    loadCcf('thymus', () =>
+      new THREE.MeshPhysicalMaterial({ color: 0xf97316, emissive: 0x9a3412, emissiveIntensity: 0.35, roughness: 0.36, clearcoat: 0.16 })
+    );
+    // Real NIH CT Spleen (Left Upper Quadrant Blood Filter & IgM Factory!)
+    loadCcf('spleen', () =>
+      new THREE.MeshPhysicalMaterial({ color: 0x9333ea, emissive: 0x581c87, emissiveIntensity: 0.35, roughness: 0.38, clearcoat: 0.16 })
+    );
+    // Real NIH CT Large Intestine (Translucent gut showing Peyer's Patches & Appendix!)
+    loadCcf('large_intestine', () =>
+      new THREE.MeshPhysicalMaterial({ color: 0xfb923c, roughness: 0.48, transparent: true, opacity: 0.30, depthWrite: false })
+    );
+    // Real NIH CT Pelvis (Red Bone Marrow Hematopoiesis Site!)
+    loadCcf('pelvis', () =>
+      new THREE.MeshPhysicalMaterial({ color: 0xe7dec8, roughness: 0.5, transparent: true, opacity: 0.32, depthWrite: false })
+    );
+  };
+
+  // Anatomical Branching Emerald Lymphatic Vessel Tree & 24 Bean-Shaped Lymph Nodes inside REAL NIH CT Body!
+  const lymphVesselMat = new THREE.MeshStandardMaterial({ color: 0x10b981, emissive: 0x047857, emissiveIntensity: 0.42, roughness: 0.3 });
+  const nodeMat = new THREE.MeshPhysicalMaterial({ color: 0x22c55e, emissive: 0x15803d, emissiveIntensity: 0.45, roughness: 0.3, clearcoat: 0.22 });
+
   const lymphPaths = [
-    [[-0.18, -1.02, 0.04], [-0.14, -0.45, 0.05], [-0.02, -0.10, 0.04], [-0.02, 0.52, 0.04], [-0.12, 0.62, 0.04]],
-    [[0.18, -1.02, 0.04], [0.14, -0.45, 0.05], [0.02, -0.10, 0.04]],
-    [[-0.44, 0.02, 0.04], [-0.36, 0.42, 0.04], [-0.12, 0.60, 0.04]],
-    [[0.44, 0.02, 0.04], [0.36, 0.42, 0.04], [0.12, 0.60, 0.04]],
-    [[-0.08, 0.90, 0.04], [-0.08, 0.66, 0.04]],
-    [[0.08, 0.90, 0.04], [0.08, 0.66, 0.04]],
+    // Left & Right Lower Limb -> Inguinal -> Cisterna Chyli -> Thoracic Duct -> Left Subclavian Vein!
+    [[-0.09, -0.22, 0.01], [-0.075, 0.04, 0.02], [-0.01, 0.24, 0.01], [-0.008, 0.54, 0.01], [0.065, 0.58, 0.01]],
+    [[0.09, -0.22, 0.01], [0.075, 0.04, 0.02], [0.01, 0.24, 0.01]],
+    // Left & Right Axillary / Upper Limb Trunks
+    [[-0.22, 0.34, 0.0], [-0.16, 0.52, 0.01], [-0.06, 0.58, 0.01]],
+    [[0.22, 0.34, 0.0], [0.16, 0.52, 0.01], [0.065, 0.58, 0.01]],
+    // Cervical / Tonsillar Trunks
+    [[-0.045, 0.74, 0.02], [-0.045, 0.60, 0.02]],
+    [[0.045, 0.74, 0.02], [0.045, 0.60, 0.02]],
   ];
   const lymphCurves = [];
   lymphPaths.forEach((pts) => {
     const c = new THREE.CatmullRomCurve3(pts.map((p) => new THREE.Vector3(...p)));
     lymphCurves.push(c);
-    const m = new THREE.Mesh(new THREE.TubeGeometry(c, 24, 0.014, 8, false), lymphVesselMat);
+    const m = new THREE.Mesh(new THREE.TubeGeometry(c, 22, 0.0058, 8, false), lymphVesselMat);
     m.userData.anatomyLabel = 'Lymphatic Vessels & Thoracic Duct (Drain Interstitial Fluid & Carry Antigens to Lymph Nodes!)';
-    lymphBody.add(m);
+    lymphBodyRoot.add(m);
   });
 
-  // Cervical, Axillary & Inguinal Lymph Node Clusters (visibly pulse/swell during active immune battle!)
+  // 22 Bean-Shaped Lymph Nodes (Tonsils/Adenoids, Cervical, Axillary, BALT, Mesenteric/Peyer's, Inguinal!)
   const lymphNodes = [];
   [
-    [-0.09, 0.78, 0.06], [0.09, 0.78, 0.06], // Cervical
-    [-0.32, 0.45, 0.06], [0.32, 0.45, 0.06], // Axillary
-    [-0.15, -0.46, 0.07], [0.15, -0.46, 0.07], // Inguinal
-    [0.0, -0.05, 0.06], // Cisterna Chyli / Mesenteric
+    [-0.032, 0.74, 0.032], [0.032, 0.74, 0.032], // Tonsils / Adenoids
+    [-0.052, 0.67, 0.026], [0.052, 0.67, 0.026], // Cervical Nodes
+    [-0.052, 0.62, 0.026], [0.052, 0.62, 0.026],
+    [-0.165, 0.52, 0.018], [0.165, 0.52, 0.018], // Axillary Nodes
+    [-0.145, 0.48, 0.018], [0.145, 0.48, 0.018],
+    [-0.06, 0.49, 0.03], [0.06, 0.49, 0.03],     // BALT (Bronchus-Associated Lymphoid Tissue!)
+    [-0.03, 0.34, 0.03], [0.03, 0.34, 0.03],     // Mesenteric Nodes
+    [-0.075, 0.14, 0.04], [0.075, 0.14, 0.04],   // Peyer's Patches & Appendix (GALT!)
+    [-0.085, 0.04, 0.032], [0.085, 0.04, 0.032], // Inguinal Nodes
+    [-0.072, -0.01, 0.032], [0.072, -0.01, 0.032],
   ].forEach(([nx, ny, nz]) => {
-    const nd = new THREE.Mesh(new THREE.SphereGeometry(0.042, 12, 10), nodeMat);
-    nd.scale.set(0.85, 1.25, 0.8);
+    const nd = new THREE.Mesh(new THREE.SphereGeometry(0.015, 10, 8), nodeMat);
+    nd.scale.set(0.82, 1.32, 0.78);
     nd.position.set(nx, ny, nz);
     nd.userData.anatomyLabel = 'Lymph Node Cluster (Filters Lymph & Activates B/T-Cells — Swells During Infection!)';
-    lymphBody.add(nd);
+    lymphBodyRoot.add(nd);
     lymphNodes.push(nd);
   });
 
-  // Primary & Secondary Lymphoid Organs: Thymus (T-Cell School), Spleen (LUQ), Red Bone Marrow (Femur/Pelvis!)
-  const thymus = new THREE.Mesh(
-    new THREE.SphereGeometry(0.085, 16, 12),
-    new THREE.MeshPhysicalMaterial({ color: 0xf472b6, emissive: 0x9d174d, emissiveIntensity: 0.3, roughness: 0.35 })
+  // Glowing Red Bone Marrow Shaft inside Right Femur/Humerus region
+  const marrowShaft = new THREE.Mesh(
+    new THREE.CapsuleGeometry(0.015, 0.18, 6, 10),
+    new THREE.MeshStandardMaterial({ color: 0xe11d48, emissive: 0x9f1239, emissiveIntensity: 0.5 })
   );
-  thymus.scale.set(1.15, 0.88, 0.55);
-  thymus.position.set(0.0, 0.50, 0.09);
-  thymus.userData.anatomyLabel = 'Thymus (Primary Lymphoid Organ: Educates T-Cells to Prevent Autoimmunity!)';
+  marrowShaft.position.set(-0.22, 0.42, 0.0);
+  marrowShaft.userData.anatomyLabel = 'Red Bone Marrow (Generates ALL Hematopoietic Stem Cells: Neutrophils, Macrophages, B & T-Cells!)';
+  lymphBodyRoot.add(marrowShaft);
 
-  const spleen = new THREE.Mesh(
-    new THREE.SphereGeometry(0.095, 16, 12),
-    new THREE.MeshPhysicalMaterial({ color: 0x9333ea, emissive: 0x581c87, emissiveIntensity: 0.3, roughness: 0.38 })
-  );
-  spleen.scale.set(0.85, 1.15, 0.72);
-  spleen.position.set(0.24, 0.14, 0.02);
-  spleen.userData.anatomyLabel = 'Spleen (Filters Old RBCs & Mounts Rapid IgM Defense Against Encapsulated Bacteria!)';
-
-  const marrow = new THREE.Mesh(
-    new THREE.CapsuleGeometry(0.036, 0.34, 6, 10),
-    new THREE.MeshStandardMaterial({ color: 0xe11d48, emissive: 0x9f1239, emissiveIntensity: 0.4 })
-  );
-  marrow.position.set(-0.18, -0.82, 0.02);
-  marrow.userData.anatomyLabel = 'Red Bone Marrow (Generates ALL Hematopoietic Stem Cells: Neutrophils, Macrophages, B & T-Cells!)';
-  lymphBody.add(thymus, spleen, marrow);
-
-  // Animated Immune Cells patrolling upward along Lymphatic Vessels
   const lymphDots = [];
   for (let i = 0; i < 8; i++) {
-    const ld = new THREE.Mesh(new THREE.SphereGeometry(0.022, 8, 8), new THREE.MeshBasicMaterial({ color: 0x6ee7b7 }));
-    lymphBody.add(ld);
+    const ld = new THREE.Mesh(new THREE.SphereGeometry(0.009, 8, 8), new THREE.MeshBasicMaterial({ color: 0x6ee7b7 }));
+    lymphBodyRoot.add(ld);
     lymphDots.push({ mesh: ld, curve: lymphCurves[i % lymphCurves.length], phase: (i * 0.17) % 1.0 });
   }
 
-  // --- RIGHT ZONE (X = +1.18): LIVE 3D MICROSCOPIC IMMUNE BATTLEGROUND! ---
+  // --- RIGHT ZONE (X = +1.18): ORGANIC SCULPTED 3D MICROSCOPIC IMMUNE BATTLEGROUND! ---
   const battleGroup = new THREE.Group();
   battleGroup.position.set(1.18, 0.02, 0.06);
   immGroup.add(battleGroup);
 
-  // 1. Invading Spiky Green Pathogen / Bacteria (Left-Top of Battleground!)
+  // 1. Spiky Rod/Coccus Pathogen Bacterium with Red Surface Antigens & Flagellar Pili
   const pathogenGroup = new THREE.Group();
-  pathogenGroup.position.set(-0.56, 0.42, 0.05);
-  const pathMat = new THREE.MeshPhysicalMaterial({ color: 0x22c55e, emissive: 0x15803d, emissiveIntensity: 0.35, roughness: 0.32 });
-  const pathCore = new THREE.Mesh(new THREE.SphereGeometry(0.18, 22, 16), pathMat);
-  pathCore.userData.anatomyLabel = 'Invading Pathogen / Bacterium (Covered in Surface Antigens Recognized by Immune Cells!)';
+  pathogenGroup.position.set(-0.56, 0.44, 0.05);
+  const pathCore = new THREE.Mesh(
+    buildOrganicCellGeometry(0.18, 0.08, 6, 26),
+    new THREE.MeshPhysicalMaterial({ color: 0x16a34a, emissive: 0x14532d, emissiveIntensity: 0.35, roughness: 0.35, clearcoat: 0.25 })
+  );
+  pathCore.userData.anatomyLabel = 'Invading Pathogen / Bacterium (Covered in Red Surface Antigens Targeted by IgG!)';
   pathogenGroup.add(pathCore);
   const spikeMat = new THREE.MeshStandardMaterial({ color: 0xef4444, roughness: 0.35 });
-  for (let i = 0; i < 14; i++) {
-    const phi = Math.acos(1 - (2 * (i + 0.5)) / 14);
+  for (let i = 0; i < 16; i++) {
+    const phi = Math.acos(1 - (2 * (i + 0.5)) / 16);
     const th = Math.PI * (1 + Math.sqrt(5)) * i;
     const dir = new THREE.Vector3(Math.sin(phi) * Math.cos(th), Math.cos(phi), Math.sin(phi) * Math.sin(th));
-    const sp = new THREE.Mesh(new THREE.ConeGeometry(0.026, 0.11, 8), spikeMat);
-    sp.position.copy(dir).multiplyScalar(0.21);
+    const sp = new THREE.Mesh(new THREE.ConeGeometry(0.024, 0.11, 8), spikeMat);
+    sp.position.copy(dir).multiplyScalar(0.205);
     sp.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir);
     pathogenGroup.add(sp);
   }
   battleGroup.add(pathogenGroup);
 
-  // 2. Macrophage (Innate First Responder — Engulfs Pathogen & Presents Red Antigen on MHC-II!)
+  // 2. Sculpted Amoeboid MACROPHAGE with Organic Pseudopods, Kidney Nucleus & MHC-II Antigen Dock!
   const macroGroup = new THREE.Group();
   macroGroup.position.set(-0.42, -0.44, 0.04);
-  const macroMat = new THREE.MeshPhysicalMaterial({ color: 0xf472b6, emissive: 0x831843, emissiveIntensity: 0.2, roughness: 0.36, transparent: true, opacity: 0.82 });
-  const macroBody = new THREE.Mesh(new THREE.SphereGeometry(0.26, 24, 18), macroMat);
-  macroBody.scale.set(1.18, 0.92, 0.82);
-  macroBody.userData.anatomyLabel = 'Macrophage (Innate Phagocyte: Eats Bacteria & Presents Antigen on MHC-II to Helper T-Cells!)';
-  const macroNuc = new THREE.Mesh(new THREE.SphereGeometry(0.10, 14, 12), new THREE.MeshStandardMaterial({ color: 0x6b21a8, roughness: 0.4 }));
-  macroNuc.position.set(-0.04, -0.02, 0.06);
-  // MHC-II pedestal holding red Antigen facing Helper T-Cell!
+  const macroMat = new THREE.MeshPhysicalMaterial({
+    color: 0xf472b6,
+    emissive: 0x831843,
+    emissiveIntensity: 0.18,
+    roughness: 0.42,
+    transparent: true,
+    opacity: 0.76,
+    clearcoat: 0.2,
+  });
+  const macroBody = new THREE.Mesh(buildOrganicCellGeometry(0.25, 0.14, 4, 28), macroMat);
+  macroBody.scale.set(1.20, 0.94, 0.84);
+  macroBody.userData.anatomyLabel = 'Macrophage (Innate Phagocyte: Extends Pseudopods to Engulf Bacteria & Presents Antigen on MHC-II!)';
+  // Reaching Pseudopod arms extending toward Pathogen!
+  [[-0.14, 0.22, 0.04, 0.4], [0.06, 0.24, 0.05, -0.25]].forEach(([px, py, pz, rz]) => {
+    const pod = new THREE.Mesh(new THREE.CapsuleGeometry(0.055, 0.16, 6, 10), macroMat);
+    pod.position.set(px, py, pz);
+    pod.rotation.z = rz;
+    macroGroup.add(pod);
+  });
+  const macroNuc = new THREE.Mesh(
+    new THREE.CapsuleGeometry(0.075, 0.08, 6, 12),
+    new THREE.MeshStandardMaterial({ color: 0x6b21a8, roughness: 0.4 })
+  );
+  macroNuc.position.set(-0.04, -0.02, 0.04);
+  macroNuc.rotation.z = 0.5;
+  // MHC-II Receptor Stem + Red Presented Antigen facing CD4+ Helper T-Cell!
+  const mhcStem = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.12, 8), new THREE.MeshStandardMaterial({ color: 0x38bdf8, roughness: 0.3 }));
+  mhcStem.rotation.z = Math.PI / 2;
+  mhcStem.position.set(0.28, 0.04, 0.06);
   const mhcAntigen = new THREE.Mesh(new THREE.SphereGeometry(0.042, 10, 10), spikeMat);
-  mhcAntigen.position.set(0.28, 0.05, 0.08);
-  macroGroup.add(macroBody, macroNuc, mhcAntigen);
+  mhcAntigen.position.set(0.35, 0.04, 0.06);
+  macroGroup.add(macroBody, macroNuc, mhcStem, mhcAntigen);
   battleGroup.add(macroGroup);
 
-  // 3. Helper T-Cell (CD4⁺ Coordinator — Activates B-Cells & Killer T-Cells via Cytokines!)
+  // 3. Textured Ruffled CD4⁺ Helper T-Cell (Docked via TCR to MHC-II Antigen, Firing Golden Cytokines!)
   const tHelper = new THREE.Group();
-  tHelper.position.set(0.32, -0.42, 0.06);
+  tHelper.position.set(0.34, -0.42, 0.06);
   const tHelperBody = new THREE.Mesh(
-    new THREE.SphereGeometry(0.20, 22, 16),
-    new THREE.MeshPhysicalMaterial({ color: 0xf59e0b, emissive: 0xb45309, emissiveIntensity: 0.3, roughness: 0.32 })
+    buildOrganicCellGeometry(0.20, 0.10, 7, 26),
+    new THREE.MeshPhysicalMaterial({ color: 0xf59e0b, emissive: 0xb45309, emissiveIntensity: 0.28, roughness: 0.38, clearcoat: 0.18 })
   );
-  tHelperBody.userData.anatomyLabel = 'Helper T-Cell (CD4⁺ "General" — Secretes Cytokines Activating B-Cells & Killer T-Cells!)';
+  tHelperBody.userData.anatomyLabel = 'Helper T-Cell (CD4⁺ "General" — Docks to MHC-II & Secretes IL-2/IFN-γ Cytokines!)';
   tHelper.add(tHelperBody);
   battleGroup.add(tHelper);
 
-  // 4. B-Cell / Plasma Cell & Memory B-Cell (Upper-Right — Fires Swarms of Y-Shaped IgG Antibodies!)
+  // 4. Ruffled B-Cell / Plasma Cell & Radiant Golden Memory B-Cell (Launches Swarms of Y-Shaped IgG!)
   const bCell = new THREE.Group();
-  bCell.position.set(0.56, 0.42, 0.06);
+  bCell.position.set(0.56, 0.44, 0.06);
   const bCellBody = new THREE.Mesh(
-    new THREE.SphereGeometry(0.22, 22, 16),
-    new THREE.MeshPhysicalMaterial({ color: 0x0284c7, emissive: 0x0369a1, emissiveIntensity: 0.35, roughness: 0.28 })
+    buildOrganicCellGeometry(0.22, 0.10, 7, 26),
+    new THREE.MeshPhysicalMaterial({ color: 0x0284c7, emissive: 0x0369a1, emissiveIntensity: 0.34, roughness: 0.34, clearcoat: 0.22 })
   );
-  bCellBody.userData.anatomyLabel = 'B-Cell / Plasma Cell (Secretes Specific Y-Shaped IgG Antibodies + Builds Long-Term Memory Cells!)';
+  bCellBody.userData.anatomyLabel = 'B-Cell / Plasma Cell (Secretes Specific Y-Shaped IgG Antibodies + Builds Memory Cells!)';
   bCell.add(bCellBody);
   battleGroup.add(bCell);
 
-  // Golden Memory B-Cell (glows brightly in Vaccinated / Secondary Response mode!)
   const memoryCell = new THREE.Mesh(
-    new THREE.SphereGeometry(0.14, 18, 14),
-    new THREE.MeshPhysicalMaterial({ color: 0xfacc15, emissive: 0xca8a04, emissiveIntensity: 0.55, roughness: 0.25 })
+    buildOrganicCellGeometry(0.14, 0.09, 6, 20),
+    new THREE.MeshPhysicalMaterial({ color: 0xfacc15, emissive: 0xca8a04, emissiveIntensity: 0.55, roughness: 0.28, clearcoat: 0.25 })
   );
-  memoryCell.position.set(0.68, 0.84, 0.06);
+  memoryCell.position.set(0.68, 0.86, 0.06);
   memoryCell.userData.anatomyLabel = 'Memory B-Cell (Created by Vaccines/Infection — Triggers 5× Faster Secondary IgG Surge!)';
   battleGroup.add(memoryCell);
 
-  // Animated Cytokine Pulses (Helper T-Cell -> B-Cell!) & Swarms of Flying Y-Shaped IgG Antibodies (B-Cell -> Pathogen!)
+  // Animated Cytokine Pulses & Swarms of Flying 3D Y-Shaped IgG Antibodies!
   const cytokineDots = [];
   for (let i = 0; i < 5; i++) {
     const cd = new THREE.Mesh(new THREE.SphereGeometry(0.025, 8, 8), new THREE.MeshBasicMaterial({ color: 0xfde047 }));
@@ -444,7 +567,7 @@ export function buildEndocrineImmuneLab(onLabelSelect = null) {
 
   const antibodySwarm = [];
   for (let i = 0; i < 10; i++) {
-    const ab = buildAntibodyY(1.05);
+    const ab = buildAntibodyY(1.08);
     battleGroup.add(ab);
     antibodySwarm.push({
       mesh: ab,
@@ -454,10 +577,10 @@ export function buildEndocrineImmuneLab(onLabelSelect = null) {
     });
   }
 
-  addPin(immGroup, 'Lymphatic Vessels · Nodes · Thymus · Spleen · Marrow', [-1.35, 1.32, 0.18], '#10b981', 'Red Bone Marrow produces B & T stem cells; T-cells mature in Thymus; Lymph Nodes & Spleen filter pathogens and launch adaptive immunity!');
-  addPin(immGroup, 'Pathogen Neutralized by Cyan Y-Shaped IgG Antibodies', [0.58, 1.06, 0.18], '#22c55e', 'Y-shaped Antibodies (IgG) bind pathogen surface antigens (opsonization/neutralization), tagging bacteria for instant destruction!');
-  addPin(immGroup, 'B-Cell & Golden Memory Cell (How Vaccines Work!)', [1.96, 1.06, 0.18], '#0284c7', 'Vaccines train Memory B & T-Cells safely so real exposure triggers an explosive, 5× faster Secondary Antibody Response before symptoms start!');
-  addPin(immGroup, 'Macrophage (MHC-II) → CD4⁺ Helper T-Cell (Cytokines)', [1.18, -0.96, 0.18], '#f59e0b', 'Innate meets Adaptive: Macrophage engulfs bacteria, presents Antigen on MHC-II to CD4⁺ Helper T-Cell, which fires Cytokines activating B-Cells!');
+  addPin(immGroup, 'Real NIH CT Thymus · Spleen · Lungs (BALT) · Gut (Peyer\'s) · Nodes', [-1.32, 1.28, 0.18], '#10b981', 'Real Visible Human CT Thymus (T-cell school), Spleen (IgM blood filter), Lungs (BALT), Intestine (Peyer\'s Patches & Appendix), Red Marrow & Lymphatic Vessels!');
+  addPin(immGroup, 'Pathogen Neutralized by Cyan Y-Shaped IgG Antibodies', [0.58, 1.08, 0.18], '#16a34a', 'Y-shaped Antibodies (IgG) lock onto pathogen surface antigens (opsonization/neutralization), tagging bacteria for instant destruction!');
+  addPin(immGroup, 'B-Cell & Golden Memory Cell (How Vaccines Work!)', [1.96, 1.08, 0.18], '#0284c7', 'Vaccines train Memory B & T-Cells safely so real exposure triggers an explosive, 5× faster Secondary Antibody Response before symptoms start!');
+  addPin(immGroup, 'Macrophage (Pseudopods + MHC-II) → CD4⁺ Helper T-Cell', [1.18, -0.96, 0.18], '#f59e0b', 'Innate meets Adaptive: Amoeboid Macrophage engulfs bacteria, presents Antigen on MHC-II to CD4⁺ Helper T-Cell, which fires Cytokines activating B-Cells!');
 
   const applySubMode = () => {
     endoGroup.visible = state.subMode === 'endocrine';
@@ -475,17 +598,20 @@ export function buildEndocrineImmuneLab(onLabelSelect = null) {
   };
 
   const update = (time, dt) => {
+    if (root.visible) {
+      if (endoGroup.visible && !endoCtStarted) ensureEndoCtLoaded();
+      if (immGroup.visible && !immCtStarted) ensureImmCtLoaded();
+    }
+
     if (endoGroup.visible) {
       const isHighSugar = state.endocrineMode === 'high_sugar';
       const isT1DM = state.endocrineMode === 't1dm';
       const isGraves = state.endocrineMode === 'graves';
 
-      // Thyroid enlarges & pulses bright in Graves' Hyperthyroidism!
-      const thySc = isGraves ? 1.38 + Math.sin(time * 5) * 0.08 : 1.0;
+      const thySc = isGraves ? 1.42 + Math.sin(time * 5) * 0.08 : 1.0;
       thyroidGroup.scale.setScalar(thySc);
-      thyroidMat.emissiveIntensity = isGraves ? 0.72 : 0.24;
+      thyroidMat.emissiveIntensity = isGraves ? 0.78 : 0.28;
 
-      // Pituitary TSH slows down when Graves' high T3/T4 triggers strong Negative Feedback!
       const tshSpeed = isGraves ? 0.10 : 0.42;
       const fbSpeed = isGraves ? 0.95 : 0.36;
       tshDots.forEach((d) => {
@@ -499,43 +625,37 @@ export function buildEndocrineImmuneLab(onLabelSelect = null) {
         d.mesh.scale.setScalar(isGraves ? 1.45 : 0.95);
       });
 
-      // β-Cells dim in Type 1 Diabetes (autoimmune loss -> zero Insulin!)
       betaCells.forEach((c) => {
         c.scale.setScalar(isT1DM ? 0.42 : isHighSugar ? 1.18 + Math.sin(time * 5) * 0.06 : 1.0);
       });
 
-      // GLUT4 doors OPEN wide when Insulin binds (Normal / High Sugar), LOCK SHUT in Type 1 Diabetes!
-      const glutOpen = isT1DM ? 0.0 : isHighSugar ? 0.16 : 0.09;
-      glutLeft.position.x = 0.18 - glutOpen;
+      const glutOpen = isT1DM ? 0.0 : isHighSugar ? 0.14 : 0.08;
+      glutLeft.position.x = 0.20 - glutOpen;
       glutRight.position.x = 0.28 + glutOpen;
 
-      // Animate Cyan Insulin keys dropping from β-Cells -> Insulin Receptor!
       const insSpeed = isHighSugar ? 0.75 : 0.40;
       insulinDots.forEach((d) => {
         d.mesh.visible = !isT1DM;
         if (isT1DM) return;
         d.phase = (d.phase + dt * insSpeed) % 1.0;
         d.mesh.position.set(
-          THREE.MathUtils.lerp(0.0, -0.32, d.phase),
-          THREE.MathUtils.lerp(0.58, -0.34, d.phase),
-          0.12
+          THREE.MathUtils.lerp(0.0, -0.34, d.phase),
+          THREE.MathUtils.lerp(0.58, -0.33, d.phase),
+          0.14
         );
         d.mesh.rotation.y = time * 3;
       });
 
-      // Animate Golden Glucose: pours into Target Cell via GLUT4 if unlocked, or piles up in Bloodstream in T1DM!
       const gluSpeed = isHighSugar || isT1DM ? 0.55 : 0.34;
       glucoseDots.forEach((g) => {
         g.phase = (g.phase + dt * gluSpeed) % 1.0;
         if (!isT1DM && g.entersCell && g.phase > 0.48) {
           const dropT = (g.phase - 0.48) / 0.52;
-          g.mesh.position.set(0.23, THREE.MathUtils.lerp(0.06, -0.70, dropT), 0.12);
+          g.mesh.position.set(0.24, THREE.MathUtils.lerp(0.05, -0.74, dropT), 0.14);
         } else {
-          g.mesh.position.set(
-            THREE.MathUtils.lerp(-0.85, 0.85, g.phase),
-            0.06 + Math.sin(g.phase * 14) * 0.06,
-            0.06
-          );
+          capCurve.getPointAt(g.phase, g.mesh.position);
+          g.mesh.position.y += Math.sin(g.phase * 14) * 0.05;
+          g.mesh.position.z += 0.05;
         }
       });
     }
@@ -543,42 +663,37 @@ export function buildEndocrineImmuneLab(onLabelSelect = null) {
     if (immGroup.visible) {
       const isVax = state.immuneMode === 'vaccine';
 
-      // Lymph nodes gently pulse & immune cells patrol upward along lymphatic vessels
       lymphNodes.forEach((n, idx) => {
         const sc = (isVax ? 1.08 : 1.24) + Math.sin(time * 3 + idx) * 0.08;
-        n.scale.set(0.85 * sc, 1.25 * sc, 0.8 * sc);
+        n.scale.set(0.82 * sc, 1.32 * sc, 0.78 * sc);
       });
       lymphDots.forEach((ld) => {
         ld.phase = (ld.phase + dt * (isVax ? 0.55 : 0.32)) % 1.0;
         ld.curve.getPointAt(ld.phase, ld.mesh.position);
       });
 
-      // Pathogen shrinks/neutralizes faster under Vaccinated Secondary Antibody Surge!
       pathogenGroup.rotation.y = time * 0.8;
       pathogenGroup.rotation.z = time * 0.5;
       pathogenGroup.scale.setScalar(isVax ? 0.72 + Math.sin(time * 7) * 0.05 : 1.05 + Math.sin(time * 3) * 0.06);
-
-      // Memory B-Cell glows vibrantly in Vaccinated Secondary Response!
+      macroBody.rotation.y = Math.sin(time * 1.1) * 0.18;
       memoryCell.scale.setScalar(isVax ? 1.32 + Math.sin(time * 6) * 0.10 : 0.78);
 
-      // Helper T-Cell fires golden Cytokines up to B-Cell
       cytokineDots.forEach((c) => {
         c.phase = (c.phase + dt * (isVax ? 0.85 : 0.45)) % 1.0;
         c.mesh.position.set(
-          THREE.MathUtils.lerp(0.34, 0.54, c.phase),
+          THREE.MathUtils.lerp(0.36, 0.54, c.phase),
           THREE.MathUtils.lerp(-0.24, 0.24, c.phase),
           0.12
         );
       });
 
-      // Swarms of Y-Shaped IgG Antibodies fly from B-Cell -> Pathogen!
       const abSpeed = isVax ? 0.95 : 0.38;
       antibodySwarm.forEach((ab, i) => {
         ab.mesh.visible = isVax || i < 5;
         ab.phase = (ab.phase + dt * abSpeed) % 1.0;
         ab.mesh.position.set(
           THREE.MathUtils.lerp(0.42, -0.44, ab.phase),
-          0.42 + Math.sin(ab.phase * Math.PI) * ab.yArc,
+          0.44 + Math.sin(ab.phase * Math.PI) * ab.yArc,
           0.08 + ab.zArc
         );
         ab.mesh.rotation.z = Math.PI / 2 + Math.sin(time * 4 + i) * 0.2;
@@ -586,7 +701,7 @@ export function buildEndocrineImmuneLab(onLabelSelect = null) {
     }
   };
 
-  const getCameraForSubMode = () => ({ pos: [0.02, 0.06, 5.75], target: [0.0, 0.02, 0] });
+  const getCameraForSubMode = () => ({ pos: [0.48, 0.06, 6.25], target: [0.48, 0.02, 0] });
 
   const getTelemetry = () => {
     if (state.subMode === 'endocrine') {
@@ -612,6 +727,6 @@ export function buildEndocrineImmuneLab(onLabelSelect = null) {
     setParams,
     getCameraForSubMode,
     getTelemetry,
-    defaultCamera: { pos: [0.02, 0.06, 5.75], target: [0.0, 0.02, 0] },
+    defaultCamera: { pos: [0.48, 0.06, 6.25], target: [0.48, 0.02, 0] },
   };
 }

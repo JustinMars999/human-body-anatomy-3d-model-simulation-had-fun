@@ -305,86 +305,118 @@ export function buildBloodFlowLab(onLabelSelect = null) {
   });
 
   // =========================================================================
-  // SUB-VIEW 2: ⚡ HEART ELECTRICAL CONDUCTION (SA -> AV -> HIS -> PURKINJE) & 4 ANIMATED VALVES!
+  // SUB-VIEW 2: ⚡ REAL NIH CT HEART ELECTRICAL CONDUCTION (SA -> AV -> HIS -> PURKINJE) & 4 VALVES!
   // =========================================================================
   const ecgGroup = new THREE.Group();
   ecgGroup.visible = false;
   root.add(ecgGroup);
 
-  // Glassy 4-Chamber Translucent Heart Cutaway + Great Vessels so ALL 4 Valves & Wiring Shine Clearly!
-  const glassMyoMat = new THREE.MeshPhysicalMaterial({
-    color: 0xe11d48,
-    roughness: 0.28,
-    clearcoat: 0.25,
-    transparent: true,
-    opacity: 0.22,
-    side: THREE.DoubleSide,
-    depthWrite: false,
-  });
   const ecgHeartPivot = new THREE.Group();
   ecgGroup.add(ecgHeartPivot);
 
-  const heartOuter = new THREE.Mesh(new THREE.SphereGeometry(0.95, 32, 24), glassMyoMat);
-  heartOuter.scale.set(0.92, 1.18, 0.78);
-  heartOuter.rotation.z = 0.22;
-  heartOuter.userData.anatomyLabel = '4-Chamber Heart Cutaway (RA · RV · LA · LV + Interventricular Septum)';
-  ecgHeartPivot.add(heartOuter);
+  // Lazy-stream the REAL NIH Visible Human CT-Scanned 3D Heart as a translucent Ruby-Glass Myocardium!
+  let ecgCtStarted = false;
+  const ensureEcgHeartLoaded = () => {
+    if (ecgCtStarted) return;
+    ecgCtStarted = true;
+    const heartMeta = NIH_ORGANS.heart;
+    loadNihAlignedOrgan({
+      url: heartMeta.url,
+      tr: null,
+      dim: heartMeta.dim,
+      name: '4-Chamber Heart Cutaway — Electrical Conduction (NIH Visible Human CT)',
+      materialFn: (_n, origMat) => {
+        const cloneOne = (m) => {
+          const cm = m.clone();
+          cm.color = new THREE.Color(0xdc2648);
+          cm.roughness = 0.34;
+          cm.metalness = 0.04;
+          cm.transparent = true;
+          cm.opacity = 0.34;
+          cm.depthWrite = false;
+          return cm;
+        };
+        return Array.isArray(origMat) ? origMat.map(cloneOne) : cloneOne(origMat);
+      },
+    })
+      .then((model) => {
+        model.updateMatrixWorld(true);
+        const box = new THREE.Box3().setFromObject(model);
+        const sz = new THREE.Vector3();
+        box.getSize(sz);
+        const sc = 2.35 / Math.max(sz.x, sz.y, sz.z, 0.001);
+        model.scale.multiplyScalar(sc);
+        model.updateMatrixWorld(true);
+        const pb = new THREE.Box3().setFromObject(model);
+        const pc = new THREE.Vector3();
+        pb.getCenter(pc);
+        model.position.sub(pc);
+        ecgHeartPivot.add(model);
+      })
+      .catch(() => {});
+  };
 
-  // Interventricular Septum & Atrioventricular Fibrous Ring
-  const septum = new THREE.Mesh(
-    new THREE.BoxGeometry(0.08, 1.05, 0.42),
-    new THREE.MeshPhysicalMaterial({ color: 0xbe123c, roughness: 0.45, transparent: true, opacity: 0.34, depthWrite: false })
-  );
-  septum.position.set(0.02, -0.34, 0);
-  septum.rotation.z = 0.16;
-  const aortaArch = new THREE.Mesh(
-    new THREE.TubeGeometry(new THREE.CatmullRomCurve3([new THREE.Vector3(0.14, 0.28, 0.02), new THREE.Vector3(0.06, 0.92, 0.0), new THREE.Vector3(-0.22, 1.18, -0.04), new THREE.Vector3(-0.46, 0.88, -0.08)]), 24, 0.14, 14, false),
-    new THREE.MeshPhysicalMaterial({ color: 0xdc2626, roughness: 0.36, transparent: true, opacity: 0.42 })
-  );
-  const pulmTrunk = new THREE.Mesh(
-    new THREE.TubeGeometry(new THREE.CatmullRomCurve3([new THREE.Vector3(-0.20, 0.18, 0.14), new THREE.Vector3(0.02, 0.76, 0.18), new THREE.Vector3(0.42, 0.88, 0.10)]), 20, 0.12, 12, false),
-    new THREE.MeshPhysicalMaterial({ color: 0x2563eb, roughness: 0.36, transparent: true, opacity: 0.42 })
-  );
-  ecgHeartPivot.add(septum, aortaArch, pulmTrunk);
-
-  // --- GLOWING GOLDEN ELECTRICAL CONDUCTION SYSTEM (SA -> AV -> HIS -> L/R BUNDLES -> PURKINJE!) ---
-  const wireMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, emissive: 0xca8a04, emissiveIntensity: 0.65, roughness: 0.25 });
+  // --- GLOWING GOLDEN ELECTRICAL CONDUCTION SYSTEM MOUNTED INSIDE REAL NIH CT HEART! ---
+  const wireMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, emissive: 0xca8a04, emissiveIntensity: 0.72, roughness: 0.24 });
   const nodeGeo = new THREE.SphereGeometry(0.088, 18, 14);
-  const saNode = new THREE.Mesh(nodeGeo, new THREE.MeshStandardMaterial({ color: 0xfef08a, emissive: 0xeab308, emissiveIntensity: 0.9 }));
-  saNode.position.set(-0.56, 0.56, 0.12);
-  saNode.userData.anatomyLabel = 'SA Node (Sinoatrial Pacemaker in Right Atrium — Fires 60–100 BPM · Generates P Wave!)';
+  const saNode = new THREE.Mesh(nodeGeo, new THREE.MeshStandardMaterial({ color: 0xfef08a, emissive: 0xeab308, emissiveIntensity: 0.95 }));
+  saNode.position.set(-0.54, 0.50, 0.18);
+  saNode.userData.anatomyLabel = 'SA Node (Sinoatrial Pacemaker at SVC/RA Junction — Fires 60–100 BPM · P Wave!)';
 
-  const avNode = new THREE.Mesh(new THREE.SphereGeometry(0.075, 16, 12), new THREE.MeshStandardMaterial({ color: 0xfde047, emissive: 0xd97706, emissiveIntensity: 0.85 }));
-  avNode.position.set(-0.08, 0.14, 0.12);
-  avNode.userData.anatomyLabel = 'AV Node (0.1s Physiological Delay Lets Atria Fill Ventricles · PR Interval!)';
+  const avNode = new THREE.Mesh(new THREE.SphereGeometry(0.078, 16, 12), new THREE.MeshStandardMaterial({ color: 0xfde047, emissive: 0xd97706, emissiveIntensity: 0.9 }));
+  avNode.position.set(-0.10, 0.08, 0.16);
+  avNode.userData.anatomyLabel = 'AV Node (0.12–0.20s Physiological Delay Lets Atria Fill Ventricles · PR Interval!)';
   ecgHeartPivot.add(saNode, avNode);
 
+  // Internodal Tracts (Anterior/Middle/Posterior) + Bachmann's Bundle to Left Atrium
   const internodalCurve = new THREE.CatmullRomCurve3([
-    new THREE.Vector3(-0.56, 0.56, 0.12),
-    new THREE.Vector3(-0.42, 0.34, 0.16),
-    new THREE.Vector3(-0.08, 0.14, 0.12),
+    new THREE.Vector3(-0.54, 0.50, 0.18),
+    new THREE.Vector3(-0.38, 0.28, 0.22),
+    new THREE.Vector3(-0.10, 0.08, 0.16),
+  ]);
+  const internodalMidCurve = new THREE.CatmullRomCurve3([
+    new THREE.Vector3(-0.54, 0.50, 0.18),
+    new THREE.Vector3(-0.46, 0.18, 0.20),
+    new THREE.Vector3(-0.10, 0.08, 0.16),
   ]);
   const bachmannCurve = new THREE.CatmullRomCurve3([
-    new THREE.Vector3(-0.56, 0.56, 0.12),
-    new THREE.Vector3(-0.10, 0.64, 0.14),
-    new THREE.Vector3(0.46, 0.54, 0.10),
+    new THREE.Vector3(-0.54, 0.50, 0.18),
+    new THREE.Vector3(-0.08, 0.58, 0.16),
+    new THREE.Vector3(0.46, 0.46, 0.12),
   ]);
+  // Bundle of His -> Right Bundle Branch + Left Anterior/Posterior Fascicles + Purkinje Arborizations!
   const rbbCurve = new THREE.CatmullRomCurve3([
-    new THREE.Vector3(-0.08, 0.14, 0.12),
-    new THREE.Vector3(-0.04, -0.06, 0.12),
-    new THREE.Vector3(-0.16, -0.58, 0.14),
-    new THREE.Vector3(-0.48, -0.66, 0.14),
-    new THREE.Vector3(-0.62, -0.24, 0.12),
+    new THREE.Vector3(-0.10, 0.08, 0.16),
+    new THREE.Vector3(-0.04, -0.10, 0.16),
+    new THREE.Vector3(-0.16, -0.58, 0.18),
+    new THREE.Vector3(-0.50, -0.66, 0.16),
+    new THREE.Vector3(-0.62, -0.22, 0.14),
   ]);
   const lbbCurve = new THREE.CatmullRomCurve3([
-    new THREE.Vector3(-0.08, 0.14, 0.12),
-    new THREE.Vector3(0.02, -0.06, 0.12),
-    new THREE.Vector3(0.14, -0.62, 0.14),
-    new THREE.Vector3(0.48, -0.68, 0.14),
-    new THREE.Vector3(0.64, -0.20, 0.12),
+    new THREE.Vector3(-0.10, 0.08, 0.16),
+    new THREE.Vector3(0.04, -0.10, 0.16),
+    new THREE.Vector3(0.18, -0.64, 0.18),
+    new THREE.Vector3(0.56, -0.68, 0.16),
+    new THREE.Vector3(0.68, -0.18, 0.14),
   ]);
-  [internodalCurve, bachmannCurve, rbbCurve, lbbCurve].forEach((c) => {
-    ecgHeartPivot.add(new THREE.Mesh(new THREE.TubeGeometry(c, 26, 0.022, 8, false), wireMat));
+  const lpfCurve = new THREE.CatmullRomCurve3([
+    new THREE.Vector3(0.04, -0.10, 0.16),
+    new THREE.Vector3(0.28, -0.44, 0.10),
+    new THREE.Vector3(0.56, -0.34, 0.08),
+  ]);
+  [internodalCurve, internodalMidCurve, bachmannCurve, rbbCurve, lbbCurve, lpfCurve].forEach((c, idx) => {
+    ecgHeartPivot.add(new THREE.Mesh(new THREE.TubeGeometry(c, 26, idx >= 3 ? 0.024 : 0.017, 8, false), wireMat));
+  });
+  // Branching Purkinje Fiber twigs fanning into both Ventricular Walls!
+  [
+    [[-0.36, -0.62, 0.17], [-0.46, -0.44, 0.18]],
+    [[-0.54, -0.50, 0.16], [-0.42, -0.34, 0.17]],
+    [[0.36, -0.66, 0.17], [0.46, -0.46, 0.18]],
+    [[0.58, -0.50, 0.16], [0.44, -0.32, 0.17]],
+    [[0.08, -0.46, 0.17], [0.22, -0.38, 0.16]],
+  ].forEach(([a, b]) => {
+    const twig = new THREE.CatmullRomCurve3([new THREE.Vector3(...a), new THREE.Vector3(...b)]);
+    ecgHeartPivot.add(new THREE.Mesh(new THREE.TubeGeometry(twig, 8, 0.011, 6, false), wireMat));
   });
 
   // Animated Bright Electric Sparks Racing Down Conduction Pathways!
@@ -501,6 +533,9 @@ export function buildBloodFlowLab(onLabelSelect = null) {
   const update = (time, dt) => {
     if (root.visible && !streamStarted && state.viewMode === 'circulation') {
       ensureRealModelsLoaded();
+    }
+    if (root.visible && ecgGroup.visible && !ecgCtStarted) {
+      ensureEcgHeartLoaded();
     }
     if (loadRing.visible) {
       loadRing.rotation.z = time * 2.5;
