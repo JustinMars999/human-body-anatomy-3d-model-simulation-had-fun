@@ -112,6 +112,162 @@ function buildCutawayTubeGeometry(curve, radialRadius, tubularSegments = 72, rad
 }
 
 /**
+ * Helper: Build a 100% seamless variable-radius organic lofted 3D skin mesh along a CatmullRomCurve3
+ * with closed rounded end-caps (eliminates stacked spheres / seams on fetal torso, arms & legs!).
+ */
+function buildTaperedLoftGeometry(curve, rxFn, rzFn, tubularSegs = 40, radialSegs = 24) {
+  const frames = curve.computeFrenetFrames(tubularSegs, false);
+  const positions = [];
+  const indices = [];
+
+  // Sample rings from u=0 -> u=1 with smooth hemispherical taper at the very tips
+  for (let i = 0; i <= tubularSegs; i++) {
+    const u = i / tubularSegs;
+    const p = curve.getPointAt(u);
+    const tangent = frames.tangents[i];
+
+    // Build stable Z-aligned lateral axis so torso/limb cross-sections never twist!
+    const zAxis = new THREE.Vector3(0, 0, 1);
+    const side = new THREE.Vector3().crossVectors(tangent, zAxis);
+    if (side.lengthSq() < 0.0005) side.set(1, 0, 0);
+    else side.normalize();
+    const lat = new THREE.Vector3().crossVectors(side, tangent).normalize();
+
+    // Smooth rounded dome cap taper at u=0 and u=1 (generous 14% dome so ends are organically rounded, never flat!)
+    let endCap = 1.0;
+    if (u < 0.12) endCap = Math.sin((u / 0.12) * (Math.PI / 2));
+    else if (u > 0.84) endCap = Math.sin(((1 - u) / 0.16) * (Math.PI / 2));
+    endCap = Math.max(0.002, endCap);
+
+    const rx = rxFn(u) * endCap;
+    const rz = rzFn(u) * endCap;
+
+    for (let j = 0; j <= radialSegs; j++) {
+      const a = (j / radialSegs) * Math.PI * 2;
+      const ca = Math.cos(a);
+      const sa = Math.sin(a);
+      const vx = p.x + side.x * ca * rx + lat.x * sa * rz;
+      const vy = p.y + side.y * ca * rx + lat.y * sa * rz;
+      const vz = p.z + side.z * ca * rx + lat.z * sa * rz;
+      positions.push(vx, vy, vz);
+    }
+  }
+
+  const stride = radialSegs + 1;
+  for (let i = 0; i < tubularSegs; i++) {
+    for (let j = 0; j < radialSegs; j++) {
+      const a = i * stride + j;
+      const b = (i + 1) * stride + j;
+      const c = (i + 1) * stride + (j + 1);
+      const d = i * stride + (j + 1);
+      indices.push(a, d, b);
+      indices.push(b, d, c);
+    }
+  }
+
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geo.setIndex(indices);
+  geo.computeVertexNormals();
+  return geo;
+}
+
+/**
+ * Helper: Sculpt ONE single seamless high-resolution 3D Human Fetal Head (facing -X!)
+ * using smooth continuous Gaussian sculpting (forehead, eye orbits, rosy cheeks, button nose, lips & chin)
+ * plus smooth vertex-color skin/blush/scalp shading — ZERO stuck-on balls or helmet seams!
+ */
+function buildSculptedFetalHeadGeometry() {
+  const geo = new THREE.SphereGeometry(0.235, 64, 48);
+  const pos = geo.attributes.position;
+  const colors = new Float32Array(pos.count * 3);
+  const baseSkin = new THREE.Color(0xf0b89a);
+  const blushCol = new THREE.Color(0xe5907c);
+  const lipCol = new THREE.Color(0xd9736b);
+  const browTint = new THREE.Color(0xd89f83);
+  const tmpCol = new THREE.Color();
+
+  const gauss = (dx, dy, dz, sx, sy, sz) => Math.exp(-0.5 * ((dx / sx) ** 2 + (dy / sy) ** 2 + (dz / sz) ** 2));
+
+  for (let i = 0; i < pos.count; i++) {
+    let x = pos.getX(i);
+    let y = pos.getY(i);
+    let z = pos.getZ(i);
+
+    // 1. Overall anatomical infant cranium shape: rounded occiput (+X), gentle infant forehead (-X,+Y), tapered jaw/chin (-Y)
+    x *= 1.04;
+    y *= 1.09;
+    z *= 0.94;
+
+    // Gentle cranial occiput fullness in upper back (+X, +Y)
+    if (x > 0 && y > -0.05) {
+      x += 0.025 * gauss(x - 0.14, y - 0.08, z, 0.16, 0.16, 0.22);
+    }
+
+    // Taper lower jaw smoothly toward delicate baby chin (real infant oval, not a round beachball!)
+    if (y < -0.02) {
+      const jawT = THREE.MathUtils.clamp((-0.02 - y) / 0.24, 0, 1);
+      z *= 1.0 - jawT * 0.24;
+      if (x > 0) x *= 1.0 - jawT * 0.22; // tuck posterior jaw cleanly into neck
+    }
+
+    // 2. Sculpt anterior facial features on the -X face surface!
+    if (x < 0.02) {
+      // Soft rounded infant forehead projection
+      x -= 0.018 * gauss(x + 0.18, y - 0.10, z, 0.14, 0.09, 0.16);
+
+      // Gentle recessed eye sockets (left & right at z = ±0.078, y = 0.012)
+      const eyeL = gauss(x + 0.21, y - 0.012, z - 0.078, 0.08, 0.036, 0.045);
+      const eyeR = gauss(x + 0.21, y - 0.012, z + 0.078, 0.08, 0.036, 0.045);
+      x += 0.022 * (eyeL + eyeR);
+
+      // Soft continuous chubby baby cheeks (blended smoothly right out of the mesh!)
+      const chL = gauss(x + 0.18, y + 0.068, z - 0.088, 0.09, 0.058, 0.062);
+      const chR = gauss(x + 0.18, y + 0.068, z + 0.088, 0.09, 0.058, 0.062);
+      x -= 0.020 * (chL + chR);
+      z += 0.018 * (chL - chR);
+
+      // Cute delicate baby button nose rising smoothly out of the center face!
+      const noseTip = gauss(x + 0.22, y + 0.046, z, 0.06, 0.026, 0.028);
+      const noseBridge = gauss(x + 0.22, y + 0.012, z, 0.06, 0.035, 0.020);
+      x -= 0.036 * noseTip + 0.012 * noseBridge;
+      y -= 0.006 * noseTip;
+
+      // Delicate upper & lower baby lips
+      const lipU = gauss(x + 0.21, y + 0.096, z, 0.06, 0.014, 0.036);
+      const lipL = gauss(x + 0.20, y + 0.118, z, 0.06, 0.014, 0.030);
+      const mouthCrease = gauss(x + 0.21, y + 0.107, z, 0.05, 0.006, 0.034);
+      x -= 0.016 * lipU + 0.014 * lipL - 0.010 * mouthCrease;
+
+      // Soft rounded baby chin
+      const chinBump = gauss(x + 0.17, y + 0.165, z, 0.08, 0.042, 0.052);
+      x -= 0.016 * chinBump;
+      y -= 0.010 * chinBump;
+    }
+
+    pos.setXYZ(i, x, y, z);
+
+    // 3. Soft anatomical vertex color blending (warm skin + rosy cheeks + soft lips + subtle eye shadow!)
+    tmpCol.copy(baseSkin);
+    if (x < 0) {
+      const blushAmt = Math.min(0.45, 0.42 * (gauss(x + 0.19, y + 0.068, z - 0.088, 0.09, 0.055, 0.062) + gauss(x + 0.19, y + 0.068, z + 0.088, 0.09, 0.055, 0.062)));
+      tmpCol.lerp(blushCol, blushAmt);
+      const lipAmt = Math.min(0.55, 0.55 * gauss(x + 0.21, y + 0.105, z, 0.06, 0.022, 0.038));
+      tmpCol.lerp(lipCol, lipAmt);
+      const orbitShade = Math.min(0.28, 0.26 * (gauss(x + 0.21, y - 0.012, z - 0.078, 0.08, 0.032, 0.044) + gauss(x + 0.21, y - 0.012, z + 0.078, 0.08, 0.032, 0.044)));
+      tmpCol.lerp(browTint, orbitShade);
+    }
+    colors[i * 3] = tmpCol.r;
+    colors[i * 3 + 1] = tmpCol.g;
+    colors[i * 3 + 2] = tmpCol.b;
+  }
+
+  geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+  geo.computeVertexNormals();
+  return geo;
+}
+
+/**
  * Helper: Build a detailed anatomical 3D Spermatozoon (Acrosome Cap, Head, Mitochondrial Midpiece, & articulated Flagellum!)
  */
 function buildRealisticSperm(scale = 1.0) {
@@ -856,27 +1012,26 @@ export function buildEmbryologyLab(onLabelSelect = null) {
     clearcoat: 0.18,
   });
 
-  // Warm lifelike organic fetal skin & soft facial feature materials
+  // Warm velvety lifelike organic fetal skin (MATTE subsurface sheen — ZERO shiny plastic glare!)
   const fetusSkinMat = new THREE.MeshPhysicalMaterial({
-    color: 0xf1b89a,
-    emissive: 0x6b2816,
-    emissiveIntensity: 0.08,
-    roughness: 0.44,
-    clearcoat: 0.08,
+    color: 0xeeb79b,
+    emissive: 0x5c2314,
+    emissiveIntensity: 0.07,
+    roughness: 0.78,
+    metalness: 0.0,
+    clearcoat: 0.0,
+    sheen: 0.38,
+    sheenRoughness: 0.75,
+    sheenColor: new THREE.Color(0xffdcc9),
   });
   const fetusBlushMat = new THREE.MeshPhysicalMaterial({
-    color: 0xe69a83,
-    roughness: 0.46,
+    color: 0xe29882,
+    roughness: 0.80,
+    clearcoat: 0.0,
   });
   const fetusLidMat = new THREE.MeshStandardMaterial({
-    color: 0xb6755e,
-    roughness: 0.55,
-  });
-  const fetusHairMat = new THREE.MeshStandardMaterial({
-    color: 0x6b4430,
-    roughness: 0.72,
-    transparent: true,
-    opacity: 0.0,
+    color: 0xa66b56,
+    roughness: 0.78,
   });
 
   const wombGroup = new THREE.Group();
@@ -936,188 +1091,196 @@ export function buildEmbryologyLab(onLabelSelect = null) {
 
   wombGroup.add(uterusOuter, uterusCavity, uterusRim, cervixRing, placentaGroup, yolkSac);
 
-  // --- SCULPTED, LIFELIKE CURLED 3D FETUS (Back on +X, Sweet Profile & Limbs Facing -X Toward Placenta!) ---
+  // --- SCULPTED, LIFELIKE SEAMLESS 3D HUMAN FETUS (Zero Caterpillar Rolls — Continuous Sculpted Skin!) ---
   const fetusPivot = new THREE.Group();
-  fetusPivot.position.set(0.10, -0.02, -0.06);
+  fetusPivot.position.set(0.10, -0.02, -0.04);
+  fetusPivot.rotation.y = 0.24; // Gentle 3/4 view showing sweet sleeping face, curled hands & limbs!
   wombGroup.add(fetusPivot);
 
-  // 1. Silky-Smooth Continuous C-Curved Fetal Spine, Rounded Thorax, Soft Plump Belly & Rounded Buttocks (zero creases!)
-  const spineCurve = new THREE.CatmullRomCurve3([
-    new THREE.Vector3(0.06, 0.30, 0.0),
-    new THREE.Vector3(0.14, 0.14, 0.0),
-    new THREE.Vector3(0.14, -0.05, 0.0),
-    new THREE.Vector3(0.10, -0.22, 0.0),
+  // 1. ONE SINGLE SEAMLESS VARIABLE-RADIUS TORSO (Neck -> Rounded Shoulders -> Ribcage -> Soft Baby Belly -> Rounded Buttocks!)
+  const torsoSpline = new THREE.CatmullRomCurve3([
+    new THREE.Vector3(0.03, 0.38, 0.0),   // Upper neck joining head cleanly
+    new THREE.Vector3(0.10, 0.21, 0.0),   // Rounded upper back / shoulders
+    new THREE.Vector3(0.11, 0.02, 0.0),   // Mid-back & soft belly
+    new THREE.Vector3(0.08, -0.18, 0.0),  // Lower lumbar & hips
+    new THREE.Vector3(0.02, -0.34, 0.0),  // Smooth rounded baby buttocks dome
   ]);
-  const smoothTorso = new THREE.Mesh(new THREE.TubeGeometry(spineCurve, 28, 0.178, 22, false), fetusSkinMat);
+  const torsoGeo = buildTaperedLoftGeometry(
+    torsoSpline,
+    (u) => {
+      if (u < 0.22) return THREE.MathUtils.lerp(0.088, 0.146, u / 0.22);
+      if (u < 0.62) return THREE.MathUtils.lerp(0.146, 0.172, (u - 0.22) / 0.40);
+      return THREE.MathUtils.lerp(0.172, 0.155, (u - 0.62) / 0.38);
+    },
+    (u) => {
+      if (u < 0.24) return THREE.MathUtils.lerp(0.090, 0.166, u / 0.24);
+      if (u < 0.56) return THREE.MathUtils.lerp(0.166, 0.156, (u - 0.24) / 0.32);
+      return THREE.MathUtils.lerp(0.156, 0.164, (u - 0.56) / 0.44);
+    },
+    52,
+    28
+  );
+  const smoothTorso = new THREE.Mesh(torsoGeo, fetusSkinMat);
   smoothTorso.userData.anatomyLabel = 'Developing Fetus (Natural Curled Fetal Attitude)';
-  const neckBlend = new THREE.Mesh(new THREE.SphereGeometry(0.125, 20, 16), fetusSkinMat);
-  neckBlend.position.set(0.06, 0.30, 0.0);
-  const softBelly = new THREE.Mesh(new THREE.SphereGeometry(0.165, 22, 18), fetusSkinMat);
-  softBelly.scale.set(1.05, 1.18, 0.96);
-  softBelly.position.set(0.03, -0.05, 0.0);
-  const smoothPelvis = new THREE.Mesh(new THREE.SphereGeometry(0.182, 22, 18), fetusSkinMat);
-  smoothPelvis.position.set(0.10, -0.22, 0.0);
-  fetusPivot.add(smoothTorso, neckBlend, softBelly, smoothPelvis);
+  fetusPivot.add(smoothTorso);
 
   // Early Embryonic C-Tail (visible Weeks 4–8, smoothly regresses to 0 by Week 10!)
   const embryoTail = new THREE.Mesh(
-    new THREE.TubeGeometry(
+    buildTaperedLoftGeometry(
       new THREE.CatmullRomCurve3([
-        new THREE.Vector3(0.08, -0.28, 0),
-        new THREE.Vector3(-0.04, -0.34, 0.02),
-        new THREE.Vector3(-0.14, -0.26, 0.04),
+        new THREE.Vector3(0.04, -0.28, 0),
+        new THREE.Vector3(-0.06, -0.34, 0.02),
+        new THREE.Vector3(-0.15, -0.26, 0.04),
       ]),
-      14,
-      0.045,
-      10,
-      false
+      (u) => THREE.MathUtils.lerp(0.055, 0.016, u),
+      (u) => THREE.MathUtils.lerp(0.055, 0.016, u),
+      16,
+      12
     ),
     fetusSkinMat
   );
   fetusPivot.add(embryoTail);
 
-  // 2. Sculpted Lifelike Fetal Head (Tilted gently forward in peaceful sleeping posture facing LEFT-FRONT!)
+  // 2. SINGLE-MESH VERTEX-SCULPTED HUMAN BABY HEAD (Smooth Forehead, Orbits, Rosy Cheeks, Button Nose, Lips & Chin!)
   const headGroup = new THREE.Group();
-  headGroup.position.set(0.02, 0.50, 0.01);
-  headGroup.rotation.z = 0.22; // sweet natural chin-tucked fetal flexion!
+  headGroup.position.set(0.01, 0.52, 0.0);
+  headGroup.rotation.z = 0.20; // peaceful chin-tucked fetal flexion
   fetusPivot.add(headGroup);
 
-  // Rounded Cranial Dome (slightly larger occiput + smooth forehead)
-  const cranium = new THREE.Mesh(new THREE.SphereGeometry(0.245, 32, 24), fetusSkinMat);
-  cranium.scale.set(1.06, 1.08, 0.96);
-  cranium.userData.anatomyLabel = 'Fetal Cranium (Fontanelles Allow Gentle Molding Through Birth Canal!)';
-  headGroup.add(cranium);
+  const headGeo = buildSculptedFetalHeadGeometry();
+  const baseHeadColors = new Float32Array(headGeo.attributes.color.array);
+  const headMat = new THREE.MeshPhysicalMaterial({
+    vertexColors: true,
+    roughness: 0.78,
+    metalness: 0.0,
+    clearcoat: 0.0,
+    sheen: 0.36,
+    sheenRoughness: 0.75,
+    sheenColor: new THREE.Color(0xffdcc9),
+    emissive: 0x451a0c,
+    emissiveIntensity: 0.06,
+  });
+  const sculptedHead = new THREE.Mesh(headGeo, headMat);
+  sculptedHead.userData.anatomyLabel = 'Fetal Cranium (Fontanelles Allow Gentle Molding Through Birth Canal!)';
+  headGroup.add(sculptedHead);
 
-  // Subtle Soft Newborn Hair Cap (gently fades in from Week 24 -> 40!)
-  const hairCap = new THREE.Mesh(new THREE.SphereGeometry(0.251, 28, 18, 0, Math.PI * 2, 0, Math.PI * 0.52), fetusHairMat);
-  hairCap.scale.set(1.06, 1.07, 0.96);
-  hairCap.rotation.z = -0.28;
-  headGroup.add(hairCap);
+  // Smoothly paint soft newborn peach-fuzz hair tint right onto the cranial scalp (zero hard helmet edge!)
+  const updateNewbornHairTint = (hairAmt) => {
+    const pos = headGeo.attributes.position;
+    const col = headGeo.attributes.color;
+    const hairR = 0.44, hairG = 0.28, hairB = 0.20;
+    for (let i = 0; i < pos.count; i++) {
+      const x = pos.getX(i);
+      const y = pos.getY(i);
+      // Softly cover upper & posterior scalp only (never face/forehead!)
+      const scalpMask = THREE.MathUtils.smoothstep(y + x * 0.42, 0.07, 0.21);
+      const blend = scalpMask * hairAmt * 0.62;
+      const br = baseHeadColors[i * 3];
+      const bg = baseHeadColors[i * 3 + 1];
+      const bb = baseHeadColors[i * 3 + 2];
+      col.setXYZ(i, br + (hairR - br) * blend, bg + (hairG - bg) * blend, bb + (hairB - bb) * blend);
+    }
+    col.needsUpdate = true;
+  };
 
-  // Soft Rounded Cheeks & Chin facing left-front (-X, +Z)
-  const chin = new THREE.Mesh(new THREE.SphereGeometry(0.115, 18, 14), fetusSkinMat);
-  chin.scale.set(1.0, 0.88, 0.92);
-  chin.position.set(-0.13, -0.145, 0.0);
-  headGroup.add(chin);
-
-  [-0.088, 0.088].forEach((cz) => {
-    const cheek = new THREE.Mesh(new THREE.SphereGeometry(0.095, 16, 12), fetusBlushMat);
-    cheek.position.set(-0.145, -0.065, cz);
-    headGroup.add(cheek);
-
-    // Peaceful closed sleeping fetal eyelid arch!
-    const lid = new THREE.Mesh(new THREE.TorusGeometry(0.036, 0.0085, 8, 16, Math.PI * 0.85), fetusLidMat);
-    lid.position.set(-0.195, -0.005, cz * 0.88);
-    lid.rotation.y = Math.PI / 2 - Math.sign(cz) * 0.35;
-    lid.rotation.z = Math.PI + 0.15;
+  // Delicate sleeping closed Eyelid lashes & tiny sculpted Ears nestled flush onto the sculpted head!
+  [-1, 1].forEach((s) => {
+    const lid = new THREE.Mesh(new THREE.TorusGeometry(0.028, 0.0055, 8, 16, Math.PI * 0.85), fetusLidMat);
+    lid.position.set(-0.208, 0.008, s * 0.076);
+    lid.rotation.y = Math.PI / 2 - s * 0.34;
+    lid.rotation.z = Math.PI + 0.12;
     headGroup.add(lid);
 
-    // Subtle soft fetal eyebrow
-    const brow = new THREE.Mesh(new THREE.TorusGeometry(0.042, 0.006, 6, 12, Math.PI * 0.65), fetusLidMat);
-    brow.position.set(-0.20, 0.042, cz * 0.88);
-    brow.rotation.y = Math.PI / 2 - Math.sign(cz) * 0.35;
-    brow.rotation.z = 0.25;
-    headGroup.add(brow);
-
-    // Tiny sculpted Ear (Pinna) on each side of the head!
-    const ear = new THREE.Mesh(new THREE.TorusGeometry(0.042, 0.014, 8, 16, Math.PI * 1.45), fetusSkinMat);
-    ear.position.set(0.03, -0.04, Math.sign(cz) * 0.228);
-    ear.rotation.z = -0.3;
+    // Subtle soft curved baby ear (pinna) tucked cleanly against side of head
+    const ear = new THREE.Mesh(new THREE.TorusGeometry(0.036, 0.011, 8, 16, Math.PI * 1.4), fetusSkinMat);
+    ear.position.set(0.02, -0.036, s * 0.212);
+    ear.rotation.y = s * 0.22;
+    ear.rotation.z = -0.25;
     headGroup.add(ear);
   });
 
-  // Cute sculpted small button nose
-  const nose = new THREE.Mesh(new THREE.SphereGeometry(0.038, 14, 12), fetusSkinMat);
-  nose.scale.set(1.15, 0.88, 0.85);
-  nose.position.set(-0.245, -0.048, 0.0);
-  headGroup.add(nose);
-
-  // Delicate small baby lips
-  const lipUpper = new THREE.Mesh(new THREE.SphereGeometry(0.032, 12, 10), fetusBlushMat);
-  lipUpper.scale.set(0.85, 0.52, 1.35);
-  lipUpper.position.set(-0.225, -0.105, 0.0);
-  const lipLower = new THREE.Mesh(new THREE.SphereGeometry(0.028, 12, 10), fetusBlushMat);
-  lipLower.scale.set(0.82, 0.48, 1.2);
-  lipLower.position.set(-0.218, -0.128, 0.0);
-  headGroup.add(lipUpper, lipLower);
-
-  // 3. Softly Glowing Beating Fetal Heart (~150 BPM) cleanly tucked in anterior thorax!
+  // 3. Soft Subsurface Beating Fetal Heart Glow (~150 BPM) subtly visible over anterior sternum (tucked cleanly inside chest!)
   const fetalHeart = new THREE.Mesh(
-    new THREE.SphereGeometry(0.052, 16, 12),
-    new THREE.MeshStandardMaterial({ color: 0xe11d48, emissive: 0xbe123c, emissiveIntensity: 0.72, roughness: 0.28 })
+    new THREE.SphereGeometry(0.032, 16, 12),
+    new THREE.MeshBasicMaterial({ color: 0xf43f5e, transparent: true, opacity: 0.46 })
   );
-  fetalHeart.position.set(-0.02, 0.14, 0.13);
+  fetalHeart.position.set(-0.075, 0.15, 0.045);
+  fetalHeart.scale.set(0.85, 1.05, 0.65);
   fetalHeart.userData.anatomyLabel = 'Fetal Heart (~140–160 BPM — Beats by Week 6! Foramen Ovale & Ductus Arteriosus Shunts)';
   fetusPivot.add(fetalHeart);
 
-  // 4. Organic Tapered Upper & Lower Limbs With Sculpted Tiny Hands, Fingers, Knees & Feet!
+  // 4. SEAMLESS TAPERED CHUBBY ARMS & LEGS WITH SCULPTED TINY HANDS & FEET!
   const limbsGroup = new THREE.Group();
   [-1, 1].forEach((side) => {
-    const zS = side * 0.155;
+    const zS = side * 0.142;
 
-    // Upper Arm -> Elbow -> Forearm tucked peacefully up near Chin/Chest!
-    const shoulder = new THREE.Mesh(new THREE.SphereGeometry(0.068, 14, 12), fetusSkinMat);
-    shoulder.position.set(0.08, 0.22, zS);
+    // Seamless Tapered Arm: Smooth rounded bend at elbow (zero crease!) -> Wrist near Chin!
     const armCurve = new THREE.CatmullRomCurve3([
-      new THREE.Vector3(0.08, 0.22, zS),
-      new THREE.Vector3(-0.04, 0.08, zS * 1.12), // Elbow
-      new THREE.Vector3(-0.16, 0.22, zS * 0.62), // Wrist near chin!
+      new THREE.Vector3(0.07, 0.23, zS * 0.90),
+      new THREE.Vector3(0.02, 0.11, zS * 1.10),
+      new THREE.Vector3(-0.06, 0.08, zS * 1.02),
+      new THREE.Vector3(-0.155, 0.21, zS * 0.54),
     ]);
-    const armMesh = new THREE.Mesh(new THREE.TubeGeometry(armCurve, 20, 0.054, 12, false), fetusSkinMat);
-    const elbowCap = new THREE.Mesh(new THREE.SphereGeometry(0.056, 12, 10), fetusSkinMat);
-    elbowCap.position.set(-0.04, 0.08, zS * 1.12);
+    const armGeo = buildTaperedLoftGeometry(
+      armCurve,
+      (u) => THREE.MathUtils.lerp(0.056, 0.032, u),
+      (u) => THREE.MathUtils.lerp(0.054, 0.032, u),
+      32,
+      16
+    );
+    const armMesh = new THREE.Mesh(armGeo, fetusSkinMat);
 
-    // Tiny Sculpted Hand + 4 curled fingers + thumb!
+    // Sculpted Tiny Curled Baby Hand + 4 tiny fingers + thumb tucked gently under chin!
     const handGroup = new THREE.Group();
-    handGroup.position.set(-0.18, 0.24, zS * 0.56);
-    const palm = new THREE.Mesh(new THREE.SphereGeometry(0.052, 14, 12), fetusSkinMat);
+    handGroup.position.set(-0.168, 0.23, zS * 0.48);
+    const palm = new THREE.Mesh(new THREE.SphereGeometry(0.040, 14, 12), fetusSkinMat);
     palm.scale.set(1.05, 0.92, 0.75);
     handGroup.add(palm);
     for (let f = 0; f < 4; f++) {
-      const fing = new THREE.Mesh(new THREE.CapsuleGeometry(0.011, 0.024, 4, 6), fetusSkinMat);
-      fing.position.set(-0.036, -0.022 + f * 0.016, side * 0.012);
-      fing.rotation.z = 1.3;
+      const fing = new THREE.Mesh(new THREE.CapsuleGeometry(0.0085, 0.019, 4, 6), fetusSkinMat);
+      fing.position.set(-0.026, -0.016 + f * 0.012, side * 0.009);
+      fing.rotation.z = 1.35;
       handGroup.add(fing);
     }
 
-    // Plump Thigh -> Bent Knee -> Tapered Shin -> Tiny Sculpted Foot tucked cleanly in fetal flexion!
-    const hip = new THREE.Mesh(new THREE.SphereGeometry(0.088, 14, 12), fetusSkinMat);
-    hip.position.set(0.07, -0.22, zS * 0.85);
-    const thighCurve = new THREE.CatmullRomCurve3([
-      new THREE.Vector3(0.07, -0.22, zS * 0.85),
-      new THREE.Vector3(-0.16, -0.14, zS * 1.12), // Bent Knee tucked up!
+    // Seamless Tapered Leg: Plump Baby Thigh -> Smooth wide-arc Knee (zero fold!) -> Tapered Calf -> Ankle!
+    const legCurve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(0.05, -0.20, zS * 0.85),
+      new THREE.Vector3(-0.06, -0.14, zS * 1.12),
+      new THREE.Vector3(-0.165, -0.17, zS * 1.06),
+      new THREE.Vector3(-0.145, -0.28, zS * 0.86),
+      new THREE.Vector3(-0.08, -0.38, zS * 0.62),
     ]);
-    const thighMesh = new THREE.Mesh(new THREE.TubeGeometry(thighCurve, 14, 0.074, 12, false), fetusSkinMat);
-    const kneeCap = new THREE.Mesh(new THREE.SphereGeometry(0.072, 14, 12), fetusSkinMat);
-    kneeCap.position.set(-0.16, -0.14, zS * 1.12);
+    const legGeo = buildTaperedLoftGeometry(
+      legCurve,
+      (u) => THREE.MathUtils.lerp(0.072, 0.036, u),
+      (u) => THREE.MathUtils.lerp(0.068, 0.036, u),
+      36,
+      18
+    );
+    const legMesh = new THREE.Mesh(legGeo, fetusSkinMat);
 
-    const shinCurve = new THREE.CatmullRomCurve3([
-      new THREE.Vector3(-0.16, -0.14, zS * 1.12),
-      new THREE.Vector3(-0.08, -0.37, zS * 0.72), // Ankle
-    ]);
-    const shinMesh = new THREE.Mesh(new THREE.TubeGeometry(shinCurve, 14, 0.056, 12, false), fetusSkinMat);
-
-    // Sculpted Little Foot with rounded heel & 4 tiny toes!
+    // Sculpted Little Baby Foot with rounded heel & 4 tiny toes!
     const footGroup = new THREE.Group();
-    footGroup.position.set(-0.11, -0.40, zS * 0.66);
+    footGroup.position.set(-0.105, -0.40, zS * 0.56);
     footGroup.rotation.z = 0.25;
-    const footSole = new THREE.Mesh(new THREE.CapsuleGeometry(0.040, 0.072, 6, 10), fetusSkinMat);
+    const footSole = new THREE.Mesh(new THREE.CapsuleGeometry(0.034, 0.064, 6, 10), fetusSkinMat);
     footSole.rotation.z = Math.PI / 2;
-    footSole.scale.set(1.0, 0.85, 0.85);
+    footSole.scale.set(1.0, 0.82, 0.85);
     footGroup.add(footSole);
     for (let t = 0; t < 4; t++) {
-      const toe = new THREE.Mesh(new THREE.SphereGeometry(0.013, 8, 8), fetusSkinMat);
-      toe.position.set(-0.062, -0.005, -0.022 + t * 0.015);
+      const toe = new THREE.Mesh(new THREE.SphereGeometry(0.011, 8, 8), fetusSkinMat);
+      toe.position.set(-0.052, -0.004, -0.018 + t * 0.012);
       footGroup.add(toe);
     }
 
-    limbsGroup.add(shoulder, armMesh, elbowCap, handGroup, hip, thighMesh, kneeCap, shinMesh, footGroup);
+    limbsGroup.add(armMesh, handGroup, legMesh, footGroup);
   });
   fetusPivot.add(limbsGroup);
 
   // Exact local Belly Button (Umbilicus) marker inside fetusPivot so the Umbilical Cord ALWAYS stays glued to baby's belly!
   const umbilicusLocal = new THREE.Object3D();
-  umbilicusLocal.position.set(-0.14, -0.07, 0.02);
+  umbilicusLocal.position.set(-0.08, -0.05, 0.02);
   fetusPivot.add(umbilicusLocal);
 
   // 5. DYNAMICALLY ATTACHED 3-VESSEL UMBILICAL CORD ("AVA": 1 Red Vein + 2 Blue Arteries in Wharton's Jelly!)
@@ -1223,8 +1386,11 @@ export function buildEmbryologyLab(onLabelSelect = null) {
     embryoTail.visible = wk < 9.5;
     embryoTail.scale.setScalar(Math.max(0.01, 1.0 - THREE.MathUtils.smoothstep(wk, 5.5, 9.5)));
 
-    // Soft newborn hair cap fades in gently from Week 24 -> 40
-    fetusHairMat.opacity = THREE.MathUtils.smoothstep(wk, 22, 36) * 0.62;
+    // Soft newborn scalp hair tint fades in gently from Week 24 -> 40 (no sharp helmet edge!)
+    const hairAmt = THREE.MathUtils.smoothstep(wk, 22, 36);
+    if (Math.abs(wk - lastCordWeek) > 0.15) {
+      updateNewbornHairTint(hairAmt);
+    }
 
     // Yolk Sac nourishes early embryo (Weeks 4–11) then regresses as Placenta matures!
     yolkSac.visible = wk < 12;
