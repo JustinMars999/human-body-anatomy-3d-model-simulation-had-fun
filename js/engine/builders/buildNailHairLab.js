@@ -267,14 +267,14 @@ function buildOrganicFiveToeFoot(skinMat, onLabel) {
     return Math.sqrt(dx * dx + dy * dy + dz * dz) - r;
   };
 
-  // 5 Anatomical Toes (Hallux -> 5th Little Toe) cleanly separated with realistic Asian-foot graduation!
+  // 5 Anatomical Toes (Hallux -> 5th Little Toe) cleanly separated with realistic Asian-foot graduation & snug per-toe nail sizing!
   const toeDefs = [
-    // { label, a:[x,y,z], b:[x,y,z], rA, rB, nw, nl, yaw }
-    { label: 'Hallux (1st Big Toe) & Toenail', a: [-0.41, 0.00, 0.06], b: [-0.43, -0.014, 0.62], rA: 0.132, rB: 0.136, nw: 0.195, nl: 0.195, yaw: -0.03 },
-    { label: '2nd Toe & Toenail',              a: [-0.14, 0.00, 0.06], b: [-0.15, -0.014, 0.56], rA: 0.084, rB: 0.086, nw: 0.118, nl: 0.140, yaw:  0.00 },
-    { label: '3rd Toe & Toenail',              a: [ 0.08, 0.00, 0.02], b: [ 0.09, -0.015, 0.49], rA: 0.078, rB: 0.079, nw: 0.106, nl: 0.128, yaw:  0.03 },
-    { label: '4th Toe & Toenail',              a: [ 0.28, -0.004, -0.04], b: [ 0.30, -0.016, 0.38], rA: 0.072, rB: 0.072, nw: 0.092, nl: 0.112, yaw:  0.06 },
-    { label: '5th (Little) Toe & Toenail',     a: [ 0.45, -0.008, -0.12], b: [ 0.48, -0.018, 0.24], rA: 0.064, rB: 0.063, nw: 0.078, nl: 0.094, yaw:  0.10 },
+    // { label, a:[x,y,z], b:[x,y,z], rA, rB, nw, nl, tNail, yaw }
+    { label: 'Hallux (1st Big Toe) & Toenail', a: [-0.41, 0.00, 0.06], b: [-0.43, -0.014, 0.62], rA: 0.132, rB: 0.136, nw: 0.184, nl: 0.184, tNail: 0.78, yaw: -0.03 },
+    { label: '2nd Toe & Toenail',              a: [-0.14, 0.00, 0.06], b: [-0.15, -0.014, 0.56], rA: 0.084, rB: 0.086, nw: 0.106, nl: 0.128, tNail: 0.77, yaw:  0.00 },
+    { label: '3rd Toe & Toenail',              a: [ 0.08, 0.00, 0.02], b: [ 0.09, -0.015, 0.49], rA: 0.078, rB: 0.079, nw: 0.094, nl: 0.114, tNail: 0.76, yaw:  0.03 },
+    { label: '4th Toe & Toenail',              a: [ 0.28, -0.004, -0.04], b: [ 0.30, -0.016, 0.38], rA: 0.072, rB: 0.072, nw: 0.074, nl: 0.088, tNail: 0.73, yaw:  0.06 },
+    { label: '5th (Little) Toe & Toenail',     a: [ 0.45, -0.008, -0.12], b: [ 0.48, -0.018, 0.24], rA: 0.064, rB: 0.063, nw: 0.056, nl: 0.066, tNail: 0.69, yaw:  0.10 },
   ];
 
   // Unified Seamless Forefoot + 5 Toes SDF (negative = inside solid foot, positive = outside air)
@@ -363,10 +363,11 @@ function buildOrganicFiveToeFoot(skinMat, onLabel) {
 
   // Analytically project each of the 5 photorealistic toenails directly onto the exact SDF dorsal toe surface!
   const eps = 0.004;
-  toeDefs.forEach((td) => {
-    // Center of distal nailbed along each toe (~82% toward distal tip)
-    const tNail = 0.80;
-    const nx = td.a[0] + (td.b[0] - td.a[0]) * tNail;
+  toeDefs.forEach((td, idx) => {
+    // Center of distal nailbed along each toe (well inside rounded distal toe pulp — zero lateral or distal overhang!)
+    const tNail = td.tNail || 0.76;
+    const xShift = idx === 4 ? -0.016 : idx === 3 ? -0.006 : 0;
+    const nx = td.a[0] + (td.b[0] - td.a[0]) * tNail + xShift;
     const nz = td.a[2] + (td.b[2] - td.a[2]) * tNail;
 
     // March down from dorsal air (y = +0.40) to exact SDF = 0 surface crossing!
@@ -377,11 +378,11 @@ function buildOrganicFiveToeFoot(skinMat, onLabel) {
       sy -= Math.max(0.0015, d * 0.65);
     }
 
-    // Exact analytical surface normal via central difference gradient of evalFootSDF
+    // Exact analytical surface normal strongly stabilized toward dorsal +Y so lateral 4th/5th toenails stay dead-center!
     const gx = evalFootSDF(nx + eps, sy, nz) - evalFootSDF(nx - eps, sy, nz);
     const gy = evalFootSDF(nx, sy + eps, nz) - evalFootSDF(nx, sy - eps, nz);
     const gz = evalFootSDF(nx, sy, nz + eps) - evalFootSDF(nx, sy, nz - eps);
-    const yAxis = new THREE.Vector3(gx, gy, gz).normalize().lerp(new THREE.Vector3(0, 1, 0), 0.35).normalize();
+    const yAxis = new THREE.Vector3(gx, gy, gz).normalize().lerp(new THREE.Vector3(0, 1, 0), 0.72).normalize();
 
     // Toe forward direction (+Z axis of nail)
     const zApprox = new THREE.Vector3(td.b[0] - td.a[0], 0, td.b[2] - td.a[2]).normalize();
@@ -389,9 +390,9 @@ function buildOrganicFiveToeFoot(skinMat, onLabel) {
     const zAxis = new THREE.Vector3().crossVectors(xAxis, yAxis).normalize();
     const basis = new THREE.Matrix4().makeBasis(xAxis, yAxis, zAxis);
 
-    const nail = buildSurfaceNailOverlay(td.nw * 0.94, td.nl * 0.96, td.rB * 0.26, true, skinMat);
+    const nail = buildSurfaceNailOverlay(td.nw, td.nl, td.rB * 0.28, true, skinMat);
     nail.quaternion.setFromRotationMatrix(basis);
-    nail.position.set(nx, sy, nz).addScaledVector(yAxis, -0.004);
+    nail.position.set(nx, sy, nz).addScaledVector(yAxis, -0.007);
     nail.userData.anatomyLabel = `${td.label} (Hard α-Keratin · ~1 mm/month Growth)`;
     foot.add(nail);
   });
@@ -705,10 +706,10 @@ export function buildNailHairLab(onLabelSelect = null) {
 
           // Exact normalized [0..1] finger sectors (Pinky strictly left of Ring!) + Thumb sector — guaranteed to catch ALL 5 fingers!
           const fingerBands = [
-            { name: 'Pinky Fingernail',  nxMin: 0.04, nxMax: 0.19, nyMin: 0.50, w: 0.086, l: 0.125, roll:  0.14 },
-            { name: 'Ring Fingernail',   nxMin: 0.22, nxMax: 0.42, nyMin: 0.70, w: 0.102, l: 0.148, roll:  0.04 },
-            { name: 'Middle Fingernail', nxMin: 0.44, nxMax: 0.64, nyMin: 0.74, w: 0.108, l: 0.155, roll: -0.14 },
-            { name: 'Index Fingernail',  nxMin: 0.66, nxMax: 0.90, nyMin: 0.56, w: 0.104, l: 0.150, roll: -0.34 },
+            { name: 'Pinky Fingernail',  nxMin: 0.04, nxMax: 0.19, nyMin: 0.50, w: 0.076, l: 0.114, roll:  0.14 },
+            { name: 'Ring Fingernail',   nxMin: 0.22, nxMax: 0.42, nyMin: 0.70, w: 0.094, l: 0.138, roll:  0.04 },
+            { name: 'Middle Fingernail', nxMin: 0.44, nxMax: 0.64, nyMin: 0.74, w: 0.100, l: 0.144, roll: -0.14 },
+            { name: 'Index Fingernail',  nxMin: 0.66, nxMax: 0.90, nyMin: 0.56, w: 0.096, l: 0.140, roll: -0.34 },
           ];
           const peaks = fingerBands.map(() => null);
           let thumbPeak = null;
@@ -774,11 +775,11 @@ export function buildNailHairLab(onLabelSelect = null) {
           };
 
           fingerBands.forEach((bd, idx) => {
-            const custom = idx === 0 ? [-0.005, -0.072] : null;
-            placeNailAt(peaks[idx], bd.w, bd.l, bd.roll, bd.name, 0.088, custom);
+            const custom = idx === 0 ? [0.008, -0.076] : null;
+            placeNailAt(peaks[idx], bd.w, bd.l, bd.roll, bd.name, 0.096, custom);
           });
-          // Center Thumb fingernail cleanly on the upper-dorsal distal thumb surface (never hanging off lower edge!)
-          placeNailAt(thumbPeak, 0.110, 0.140, -0.66, 'Thumb Fingernail', 0.078, [-0.068, -0.022]);
+          // Center Thumb fingernail cleanly INSIDE the dorsal thumb contour (zero right-edge overhang!)
+          placeNailAt(thumbPeak, 0.096, 0.126, -0.64, 'Thumb Fingernail', 0.092, [-0.096, -0.012]);
         }
       })
       .catch(() => {});
