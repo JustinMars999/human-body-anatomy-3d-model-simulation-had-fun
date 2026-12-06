@@ -24,7 +24,7 @@ export function buildSkinHandLab(onLabelSelect = null) {
   };
 
   const addPin = (parent, text, pos, color, fn) => {
-    const p = makePinLabel(text, { color, onClick: () => onLabelSelect && onLabelSelect(text, fn) });
+    const p = makePinLabel(text, { color, fn, onClick: () => onLabelSelect && onLabelSelect(text, fn) });
     p.position.set(...pos);
     parent.add(p);
     return p;

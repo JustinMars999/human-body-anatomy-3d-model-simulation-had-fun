@@ -24,7 +24,7 @@ export function buildSurgicalCircumcisionLab(onLabelSelect = null) {
   };
 
   const addPin = (parent, text, pos, color, fn) => {
-    const p = makePinLabel(text, { color, onClick: () => onLabelSelect && onLabelSelect(text, fn) });
+    const p = makePinLabel(text, { color, fn, onClick: () => onLabelSelect && onLabelSelect(text, fn) });
     p.position.set(...pos);
     parent.add(p);
     return p;
@@ -145,6 +145,7 @@ export function buildSurgicalCircumcisionLab(onLabelSelect = null) {
   const shaft = new THREE.Mesh(new THREE.LatheGeometry(shaftLathePts, 36), padMat);
   shaft.rotation.z = -Math.PI / 2;
   shaft.position.set(0, 0.12, 0);
+  shaft.userData.anatomyLabel = 'Shaft Skin & Dartos/Buck’s Fascia (Preserved Proximal Tissue)';
 
   const cuffLathePts = [
     new THREE.Vector2(0.254, 0.27),
@@ -154,6 +155,7 @@ export function buildSurgicalCircumcisionLab(onLabelSelect = null) {
   const mucosalCuff = new THREE.Mesh(new THREE.LatheGeometry(cuffLathePts, 36), cuffMat);
   mucosalCuff.rotation.z = -Math.PI / 2;
   mucosalCuff.position.set(0, 0.12, 0);
+  mucosalCuff.userData.anatomyLabel = 'Inner Mucosal Cuff (5 mm Landmark Below Corona)';
 
   // Smooth Continuous Anatomical Corona & Glans Dome (single organic LatheGeometry!)
   const glansLathePts = [
@@ -168,10 +170,12 @@ export function buildSurgicalCircumcisionLab(onLabelSelect = null) {
   const glans = new THREE.Mesh(new THREE.LatheGeometry(glansLathePts, 36), glansMat);
   glans.rotation.z = -Math.PI / 2;
   glans.position.set(0, 0.12, 0);
+  glans.userData.anatomyLabel = 'Glans Penis & Corona (Protected Throughout Procedure)';
   const corona = new THREE.Group(); // preserved variable reference for clean compatibility
 
   // Intact Smooth Tapered Prepuce (continuous smooth sleeve with realistic folded tip!)
   const prepuceGroup = new THREE.Group();
+  prepuceGroup.userData.anatomyLabel = 'Prepuce / Foreskin (Outer Skin + Inner Mucosa)';
   const prepLathePts = [
     new THREE.Vector2(0.262, 0.24),
     new THREE.Vector2(0.292, 0.42),
@@ -191,6 +195,7 @@ export function buildSurgicalCircumcisionLab(onLabelSelect = null) {
   excisedRing.rotation.z = -Math.PI / 2;
   excisedRing.position.set(0.95, 0.12, 0);
   excisedRing.visible = false;
+  excisedRing.userData.anatomyLabel = 'Excised Prepuce / Foreskin Cuff';
 
   modelRoot.add(shaft, mucosalCuff, corona, glans, prepuceGroup, excisedRing);
 
@@ -203,6 +208,7 @@ export function buildSurgicalCircumcisionLab(onLabelSelect = null) {
   // --- HELPER: Stainless Steel Forceps & #15 Scalpel ---
   function makeForceps(len = 0.95) {
     const g = new THREE.Group();
+    g.userData.anatomyLabel = 'Surgical Traction Forceps / Kocher Clamp';
     const b1 = new THREE.Mesh(new THREE.BoxGeometry(len, 0.022, 0.03), steelMat);
     b1.position.set(len * 0.5, 0.015, 0);
     const b2 = new THREE.Mesh(new THREE.BoxGeometry(len, 0.022, 0.03), steelMat);
@@ -217,6 +223,7 @@ export function buildSurgicalCircumcisionLab(onLabelSelect = null) {
 
   function makeScalpel() {
     const g = new THREE.Group();
+    g.userData.anatomyLabel = '#15 Surgical Scalpel Blade';
     const handle = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.04, 0.02), steelMat);
     handle.position.set(0.38, 0, 0);
     const blade = new THREE.Mesh(new THREE.ConeGeometry(0.04, 0.19, 4), steelMat);
@@ -228,6 +235,7 @@ export function buildSurgicalCircumcisionLab(onLabelSelect = null) {
 
   // --- STAGE 1 SHARED: DPNB ANESTHESIA AT 10 & 2 O'CLOCK ---
   const dpnbGroup = new THREE.Group();
+  dpnbGroup.userData.anatomyLabel = 'Dorsal Penile Nerve Block (10 & 2 o’clock — Plain 1% Lidocaine)';
   [-0.14, 0.14].forEach((z) => {
     const aura = new THREE.Mesh(new THREE.SphereGeometry(0.18, 16, 14), blockMat);
     aura.position.set(-0.46, 0.35, z);
@@ -241,6 +249,7 @@ export function buildSurgicalCircumcisionLab(onLabelSelect = null) {
 
   // --- STAGE 3 SHARED: 4-0 ABSORBABLE SUTURES ---
   const sutureGroup = new THREE.Group();
+  sutureGroup.userData.anatomyLabel = '4-0 Vicryl Rapide Absorbable Sutures';
   for (let i = 0; i < 12; i++) {
     const a = (i / 12) * Math.PI * 2;
     const st = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.015, 0.015), sutureMat);

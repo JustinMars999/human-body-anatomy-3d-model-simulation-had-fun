@@ -1,20 +1,21 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { CSS2DRenderer } from 'three/addons/renderers/CSS2DRenderer.js';
-import { buildRealBodyAtlas } from './builders/buildRealBodyAtlas.js?v=20';
-import { buildBloodFlowLab } from './builders/buildBloodFlowLab.js?v=29';
+import { buildRealBodyAtlas } from './builders/buildRealBodyAtlas.js?v=37';
+import { buildBloodFlowLab } from './builders/buildBloodFlowLab.js?v=37';
 import { buildMuscleBoneLab } from './builders/buildMuscleBoneLab.js?v=25';
-import { buildChemicalLab } from './builders/buildChemicalLab.js?v=25';
-import { buildDigestiveLab } from './builders/buildDigestiveLab.js?v=25';
-import { buildEndocrineImmuneLab } from './builders/buildEndocrineImmuneLab.js?v=31';
-import { buildEmbryologyLab } from './builders/buildEmbryologyLab.js?v=27';
-import { buildSpermatogenesisLab } from './builders/buildSpermatogenesisLab.js?v=26';
-import { buildNailHairLab } from './builders/buildNailHairLab.js?v=36';
-import { buildSurgicalCircumcisionLab } from './builders/buildSurgicalCircumcisionLab.js?v=25';
-import { buildSkinHandLab } from './builders/buildSkinHandLab.js?v=25';
+import { buildChemicalLab } from './builders/buildChemicalLab.js?v=37';
+import { buildDigestiveLab } from './builders/buildDigestiveLab.js?v=37';
+import { buildEndocrineImmuneLab } from './builders/buildEndocrineImmuneLab.js?v=37';
+import { buildEmbryologyLab } from './builders/buildEmbryologyLab.js?v=37';
+import { buildSpermatogenesisLab } from './builders/buildSpermatogenesisLab.js?v=37';
+import { buildNailHairLab } from './builders/buildNailHairLab.js?v=37';
+import { buildSurgicalCircumcisionLab } from './builders/buildSurgicalCircumcisionLab.js?v=37';
+import { buildSkinHandLab } from './builders/buildSkinHandLab.js?v=37';
 import { buildBoneSkeletonLab } from './builders/buildBoneSkeletonLab.js?v=25';
-import { buildNervousSystemLab } from './builders/buildNervousSystemLab.js?v=25';
-import { setLabelsVisible } from './labels.js?v=14';
+import { buildNervousSystemLab } from './builders/buildNervousSystemLab.js?v=37';
+import { setLabelsVisible } from './labels.js?v=37';
+import { lookupStructureInfo } from '../data/structureFunctions.js?v=37';
 
 export class AnatomyEngine {
   constructor(container, callbacks = {}) {
@@ -54,6 +55,17 @@ export class AnatomyEngine {
     this.renderer.domElement.style.touchAction = 'none'; // Smooth 360° touch/trackpad drag!
     this.renderer.domElement.style.display = 'block';
     this.container.appendChild(this.renderer.domElement);
+
+    // Crisp Textbook SVG Leader-Line Overlay (connects margin-fanned labels to exact 3D organs!)
+    this.leaderSvg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    this.leaderSvg.setAttribute('class', 'label-leaders-svg');
+    this.leaderSvg.style.position = 'absolute';
+    this.leaderSvg.style.inset = '0';
+    this.leaderSvg.style.width = '100%';
+    this.leaderSvg.style.height = '100%';
+    this.leaderSvg.style.pointerEvents = 'none';
+    this.leaderSvg.style.zIndex = '4';
+    this.container.appendChild(this.leaderSvg);
 
     // 3D CSS2D Overlay Renderer for crisp clickable anatomical labels!
     this.labelRenderer = new CSS2DRenderer();
@@ -411,7 +423,7 @@ export class AnatomyEngine {
   }
 
   _raycastActiveModuleMesh(clientX, clientY) {
-    if (!['skeleton', 'blood', 'skin_hand', 'nervous', 'physio'].includes(this.mode)) return null;
+    if (!['skeleton', 'blood', 'skin_hand', 'nervous', 'physio', 'surgical'].includes(this.mode)) return null;
     const active = this._getActiveModule();
     if (!active || !active.root) return null;
     const rect = this.renderer.domElement.getBoundingClientRect();
@@ -431,9 +443,19 @@ export class AnatomyEngine {
         obj = obj.parent;
       }
       if (!vis) continue;
-      const lbl = hit.object.userData?.anatomyLabel;
-      if (!lbl || /Body Surface|Anatomical Body Contour|Bony Pelvis \(NIH CT Reference\)/i.test(lbl)) continue;
-      return { mesh: hit.object, anatomyLabel: lbl };
+
+      // Walk UP parent hierarchy so multi-mesh cells, valves, glands & tissue layers ALWAYS resolve their label & function!
+      let lbl = null;
+      let fn = null;
+      let cur = hit.object;
+      while (cur && cur !== active.root) {
+        if (!lbl && cur.userData?.anatomyLabel) lbl = cur.userData.anatomyLabel;
+        if (!fn && cur.userData?.anatomyFunction) fn = cur.userData.anatomyFunction;
+        if (lbl && fn) break;
+        cur = cur.parent;
+      }
+      if (!lbl || /Body Surface|Anatomical Body Contour|Bony Pelvis \(NIH CT Reference\)|Body Shell Reference/i.test(lbl)) continue;
+      return { mesh: hit.object, anatomyLabel: lbl, anatomyFunction: fn };
     }
     return null;
   }
@@ -502,10 +524,8 @@ export class AnatomyEngine {
       } else {
         const modHit = this._raycastActiveModuleMesh(e.clientX, e.clientY);
         if (modHit && this.callbacks.onPinInfo) {
-          this.callbacks.onPinInfo(
-            modHit.anatomyLabel,
-            `Real 3D CT/Z-Anatomy mesh selected directly in the scene. Drag to rotate 360°, zoom in to inspect surface landmarks, or click any clinical pin for exam pearls!`
-          );
+          const info = lookupStructureInfo(modHit.anatomyLabel, modHit.anatomyFunction);
+          this.callbacks.onPinInfo(info.title, info.fullFn, info.category);
         }
       }
     });
@@ -573,7 +593,7 @@ export class AnatomyEngine {
         obj.element.style.display = vis ? '' : 'none';
         if (vis) {
           activeElements.add(obj.element);
-          visibleItems.push(obj.element);
+          visibleItems.push({ el: obj.element, color: obj.userData.pinColor || '#0284c7' });
         }
       }
     });
@@ -586,51 +606,125 @@ export class AnatomyEngine {
       }
     }
 
-    // Automatic 2D Screen-Space Anti-Overlap Spacing (keeps labels clean & never stacked!)
-    if (visibleItems.length > 1 && !document.body.classList.contains('labels-dots')) {
-      const rects = visibleItems.map((el) => {
+    const isDots = document.body.classList.contains('labels-dots');
+    if (visibleItems.length === 0 || isDots) {
+      visibleItems.forEach(({ el }) => {
         el.style.marginTop = '0px';
         el.style.marginLeft = '0px';
-        const r = el.getBoundingClientRect();
-        return { el, x: r.left, y: r.top, w: r.width || 90, h: r.height || 20, dy: 0, dx: 0 };
       });
-      rects.sort((a, b) => a.y - b.y);
+      if (this.leaderSvg) this.leaderSvg.innerHTML = '';
+      return;
+    }
 
-      const padY = 4;
-      for (let pass = 0; pass < 3; pass++) {
+    // Measure safe textbook viewport bounds dynamically from live DOM (zero topbar or sidebar overlap!)
+    const topbar = document.querySelector('.topbar');
+    const floatBar = document.getElementById('atlasFloatBar');
+    const leftPanel = document.getElementById('leftPanel');
+    const rightPanel = document.getElementById('rightPanel');
+    const bottomDock = document.getElementById('bottomDock');
+    const isDesktop = window.innerWidth > 1024;
+    const topH = topbar ? topbar.getBoundingClientRect().bottom + 8 : 66;
+    const floatExtra = floatBar && !floatBar.classList.contains('hidden') ? 44 : 0;
+    const minX = isDesktop && leftPanel && !leftPanel.classList.contains('hidden') && !leftPanel.classList.contains('collapsed') ? 322 : 14;
+    const maxX = isDesktop && rightPanel && !rightPanel.classList.contains('hidden') && !rightPanel.classList.contains('collapsed') ? window.innerWidth - 368 : window.innerWidth - 14;
+    const minY = topH + floatExtra;
+    const maxY = bottomDock && !bottomDock.classList.contains('hidden')
+      ? Math.min(window.innerHeight - 16, bottomDock.getBoundingClientRect().top - 10)
+      : window.innerHeight - 18;
+
+    const rects = visibleItems.map(({ el, color }) => {
+      el.style.marginTop = '0px';
+      el.style.marginLeft = '0px';
+      const r = el.getBoundingClientRect();
+      return {
+        el,
+        color,
+        x: r.left,
+        y: r.top,
+        w: r.width || 90,
+        h: r.height || 20,
+        ax: r.left + (r.width || 90) * 0.5, // True 3D projected anchor point!
+        ay: r.top + (r.height || 20) * 0.5,
+        dy: 0,
+        dx: 0,
+      };
+    });
+
+    const centerStageX = (minX + maxX) * 0.5;
+    const stageW = Math.max(200, maxX - minX);
+    const useTextbookMargins = (this.mode === 'atlas' && rects.length >= 6 && stageW >= 340);
+
+    if (useTextbookMargins) {
+      // === TEXTBOOK PLATE LAYOUT (Netter's / Gray's Style): Fan labels cleanly to Left & Right margins ===
+      // Keeps the 3D organs 100% clear & unobstructed while thin SVG leader lines point directly to each organ!
+      const leftCol = [];
+      const rightCol = [];
+      // Compute actual anatomical centerline from the visible organ anchors so left & right columns stay symmetrically balanced!
+      const sortedX = rects.map((r) => r.ax).sort((a, b) => a - b);
+      const bodyCenterX = sortedX[Math.floor(sortedX.length * 0.5)] || centerStageX;
+      // Sort top-to-bottom first, then split cleanly by side relative to bodyCenterX (with midline alternating left/right!)
+      rects.sort((a, b) => a.ay - b.ay);
+      rects.forEach((r) => {
+        if (Math.abs(r.ax - bodyCenterX) < 18) {
+          (leftCol.length <= rightCol.length ? leftCol : rightCol).push(r);
+        } else if (r.ax < bodyCenterX) {
+          leftCol.push(r);
+        } else {
+          rightCol.push(r);
+        }
+      });
+
+      const placeColumn = (col, isLeft) => {
+        if (!col.length) return;
+        col.sort((a, b) => a.ay - b.ay);
+        const availH = Math.max(120, maxY - minY);
+        const gap = Math.min(27, Math.max(21, availH / Math.max(col.length, 1)));
+        const colLeftX = isLeft ? minX + 4 : null;
+        const colRightX = !isLeft ? maxX - 4 : null;
+
+        // First assign ideal Y near anchor, then enforce clean non-overlapping vertical spacing!
+        const ys = col.map((r) => Math.max(minY, Math.min(maxY - r.h, r.ay - r.h * 0.5)));
+        for (let i = 1; i < ys.length; i++) {
+          if (ys[i] < ys[i - 1] + gap) ys[i] = ys[i - 1] + gap;
+        }
+        // Pull back up from bottom if overflowed
+        if (ys[ys.length - 1] > maxY - col[col.length - 1].h) {
+          ys[ys.length - 1] = maxY - col[col.length - 1].h;
+          for (let i = ys.length - 2; i >= 0; i--) {
+            if (ys[i] > ys[i + 1] - gap) ys[i] = Math.max(minY, ys[i + 1] - gap);
+          }
+        }
+
+        col.forEach((r, i) => {
+          const targetX = isLeft ? colLeftX : (colRightX - r.w);
+          r.dx = targetX - r.x;
+          r.dy = ys[i] - r.y;
+          r.isLeftCol = isLeft;
+        });
+      };
+
+      placeColumn(leftCol, true);
+      placeColumn(rightCol, false);
+    } else if (rects.length > 1) {
+      // === CLEAN ANTI-OVERLAP SPACING FOR FOCUSED LABS ===
+      rects.sort((a, b) => a.y - b.y);
+      const padY = 5;
+      for (let pass = 0; pass < 4; pass++) {
         for (let i = 0; i < rects.length; i++) {
           for (let j = i + 1; j < rects.length; j++) {
             const a = rects[i];
             const b = rects[j];
-            const ax = a.x + a.dx;
-            const ay = a.y + a.dy;
-            const bx = b.x + b.dx;
-            const by = b.y + b.dy;
-
-            const overlapX = ax < bx + b.w + 6 && ax + a.w + 6 > bx;
-            const overlapY = ay < by + b.h + padY && ay + a.h + padY > by;
-            if (overlapX && overlapY) {
+            const ax = a.x + a.dx, ay = a.y + a.dy;
+            const bx = b.x + b.dx, by = b.y + b.dy;
+            if (ax < bx + b.w + 8 && ax + a.w + 8 > bx && ay < by + b.h + padY && ay + a.h + padY > by) {
               const pushY = (ay + a.h + padY - by) * 0.55;
               a.dy -= pushY;
               b.dy += pushY;
-              // Gently alternate left/right offset so labels fan cleanly off the model centerline!
-              const shiftX = (j % 2 === 0 ? 1 : -1) * 14;
-              b.dx += shiftX;
+              b.dx += (b.ax >= centerStageX ? 1 : -1) * 10;
             }
           }
         }
       }
-
-      // Safe Viewport Bounds (prevents 3D labels from EVER clipping behind topbar, sidebars, or bottom dock!)
-      const leftPanel = document.getElementById('leftPanel');
-      const rightPanel = document.getElementById('rightPanel');
-      const bottomDock = document.getElementById('bottomDock');
-      const isDesktop = window.innerWidth > 1024;
-      const minX = isDesktop && leftPanel && !leftPanel.classList.contains('hidden') && !leftPanel.classList.contains('collapsed') ? 322 : 12;
-      const maxX = isDesktop && rightPanel && !rightPanel.classList.contains('hidden') && !rightPanel.classList.contains('collapsed') ? window.innerWidth - 372 : window.innerWidth - 12;
-      const minY = 66;
-      const maxY = bottomDock && !bottomDock.classList.contains('hidden') ? window.innerHeight - 96 : window.innerHeight - 16;
-
       for (let i = 0; i < rects.length; i++) {
         const r = rects[i];
         const clampedX = Math.max(minX, Math.min(maxX - r.w, r.x + r.dx));
@@ -638,32 +732,46 @@ export class AnatomyEngine {
         r.dx = clampedX - r.x;
         r.dy = clampedY - r.y;
       }
-
-      // Final quick vertical de-overlap pass after viewport clamping
       rects.sort((a, b) => (a.y + a.dy) - (b.y + b.dy));
       for (let i = 0; i < rects.length; i++) {
         for (let j = i + 1; j < rects.length; j++) {
-          const a = rects[i];
-          const b = rects[j];
+          const a = rects[i], b = rects[j];
           const ax = a.x + a.dx, ay = a.y + a.dy;
           const bx = b.x + b.dx, by = b.y + b.dy;
-          if (ax < bx + b.w + 4 && ax + a.w + 4 > bx && ay < by + b.h + 3 && ay + a.h + 3 > by) {
-            const need = ay + a.h + 3 - by;
-            b.dy = Math.min(maxY - b.h - b.y, b.dy + need);
+          if (ax < bx + b.w + 4 && ax + a.w + 4 > bx && ay < by + b.h + 4 && ay + a.h + 4 > by) {
+            b.dy = Math.min(maxY - b.h - b.y, b.dy + (ay + a.h + 4 - by));
           }
         }
       }
+    }
 
-      for (let i = 0; i < rects.length; i++) {
-        const r = rects[i];
-        if (Math.abs(r.dy) > 0.5) r.el.style.marginTop = `${Math.round(r.dy)}px`;
-        if (Math.abs(r.dx) > 0.5) r.el.style.marginLeft = `${Math.round(r.dx)}px`;
+    // Apply pixel offsets & render crisp thin textbook SVG leader lines whenever a label is fanned/offset!
+    const svgParts = [];
+    const isDark = document.body.classList.contains('dark-mode');
+    const lineStrokeBase = isDark ? 'rgba(148, 163, 184, 0.55)' : 'rgba(51, 65, 85, 0.42)';
+
+    for (let i = 0; i < rects.length; i++) {
+      const r = rects[i];
+      if (Math.abs(r.dy) > 0.5) r.el.style.marginTop = `${Math.round(r.dy)}px`;
+      if (Math.abs(r.dx) > 0.5) r.el.style.marginLeft = `${Math.round(r.dx)}px`;
+
+      const lx = r.x + r.dx;
+      const ly = r.y + r.dy + r.h * 0.5;
+      const attachX = useTextbookMargins
+        ? (r.isLeftCol ? lx + r.w : lx)
+        : (r.ax >= lx + r.w ? lx + r.w : (r.ax <= lx ? lx : lx + r.w * 0.5));
+      const dist = Math.hypot(attachX - r.ax, ly - r.ay);
+
+      if ((useTextbookMargins || dist > 26) && r.ay >= minY - 24 && r.ay <= maxY + 24) {
+        const elbowX = useTextbookMargins ? (attachX + (r.isLeftCol ? 12 : -12)) : (attachX + r.ax) * 0.5;
+        svgParts.push(
+          `<polyline points="${Math.round(attachX)},${Math.round(ly)} ${Math.round(elbowX)},${Math.round(ly)} ${Math.round(r.ax)},${Math.round(r.ay)}" fill="none" stroke="${lineStrokeBase}" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round"/>`,
+          `<circle cx="${Math.round(r.ax)}" cy="${Math.round(r.ay)}" r="3.1" fill="${r.color}" stroke="${isDark ? '#0f172a' : '#ffffff'}" stroke-width="1.2"/>`
+        );
       }
-    } else {
-      visibleItems.forEach((el) => {
-        el.style.marginTop = '0px';
-        el.style.marginLeft = '0px';
-      });
+    }
+    if (this.leaderSvg) {
+      this.leaderSvg.innerHTML = svgParts.join('');
     }
   }
 }

@@ -6,7 +6,7 @@ export function buildChemicalLab(onLabelSelect = null) {
   root.name = 'ChemicalLabRoot';
 
   const addPin = (parent, text, pos, color, fn) => {
-    const p = makePinLabel(text, { color, onClick: () => onLabelSelect && onLabelSelect(text, fn) });
+    const p = makePinLabel(text, { color, fn, onClick: () => onLabelSelect && onLabelSelect(text, fn) });
     p.position.set(...pos);
     parent.add(p);
     return p;
@@ -39,6 +39,7 @@ export function buildChemicalLab(onLabelSelect = null) {
   });
   const alveolus = new THREE.Mesh(new THREE.SphereGeometry(0.92, 32, 24), alvMat);
   alveolus.position.set(0, 0.56, 0);
+  alveolus.userData.anatomyLabel = 'Alveolus (Type I & Type II Pneumocytes)';
   gasGroup.add(alveolus);
 
   // Thin Respiratory Membrane highlight ring where diffusion happens!
@@ -48,6 +49,7 @@ export function buildChemicalLab(onLabelSelect = null) {
   );
   membraneRing.rotation.x = Math.PI / 2;
   membraneRing.position.set(0, -0.35, 0.1);
+  membraneRing.userData.anatomyLabel = 'Respiratory Membrane (0.5 μm Gas-Exchange Barrier)';
   gasGroup.add(membraneRing);
 
   // Pulmonary Capillary curving right underneath the Alveolus
@@ -69,6 +71,7 @@ export function buildChemicalLab(onLabelSelect = null) {
       depthWrite: false,
     })
   );
+  capWall.userData.anatomyLabel = 'Pulmonary Capillary Endothelium';
   gasGroup.add(capWall);
 
   // Red Blood Cells flowing left -> right (Deoxygenated Venous Blue-Purple -> Oxygenated Bright Red!)
@@ -84,6 +87,7 @@ export function buildChemicalLab(onLabelSelect = null) {
       roughness: 0.32,
     });
     const rbc = new THREE.Mesh(rbcGeo, mat);
+    rbc.userData.anatomyLabel = 'Red Blood Cell (Erythrocyte — Hemoglobin O₂ Carrier)';
     gasGroup.add(rbc);
     rbcs.push({ mesh: rbc, mat, t: i / 12 });
   }
@@ -94,6 +98,7 @@ export function buildChemicalLab(onLabelSelect = null) {
   const o2Geo = new THREE.SphereGeometry(0.046, 10, 8);
   for (let i = 0; i < 26; i++) {
     const pair = new THREE.Group();
+    pair.userData.anatomyLabel = 'O₂ Oxygen Molecule (Diffusing into Hemoglobin)';
     const a = new THREE.Mesh(o2Geo, o2Mat);
     const b = new THREE.Mesh(o2Geo, o2Mat);
     a.position.x = -0.036;
@@ -115,6 +120,7 @@ export function buildChemicalLab(onLabelSelect = null) {
   const co2Geo = new THREE.SphereGeometry(0.05, 10, 8);
   for (let i = 0; i < 20; i++) {
     const mol = new THREE.Mesh(co2Geo, co2Mat);
+    mol.userData.anatomyLabel = 'CO₂ Carbon Dioxide Molecule (Diffusing Out to Be Exhaled)';
     gasGroup.add(mol);
     co2Particles.push({
       mesh: mol,
@@ -144,9 +150,11 @@ export function buildChemicalLab(onLabelSelect = null) {
   });
   const axonStem = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.18, 0.72, 16), neuronMat);
   axonStem.position.set(0, 1.38, 0);
+  axonStem.userData.anatomyLabel = 'Motor Neuron Axon (Delivers Action Potential to Muscle)';
   const axonBulb = new THREE.Mesh(new THREE.SphereGeometry(0.36, 20, 16), neuronMat);
   axonBulb.scale.set(1.25, 0.68, 0.9);
   axonBulb.position.set(0, 0.98, 0);
+  axonBulb.userData.anatomyLabel = 'Neuromuscular Junction Terminal (Releases Acetylcholine ACh)';
   atpGroup.add(axonStem, axonBulb);
 
   // Action Potential Spark traveling down the axon
@@ -155,6 +163,7 @@ export function buildChemicalLab(onLabelSelect = null) {
     new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.95 })
   );
   spark.position.set(0, 1.7, 0);
+  spark.userData.anatomyLabel = 'Action Potential Nerve Impulse (Electrical Depolarization Wave)';
   atpGroup.add(spark);
 
   // Sarcomere: Left & Right Z-Discs (pull inward during contraction!)
@@ -163,6 +172,8 @@ export function buildChemicalLab(onLabelSelect = null) {
   const zRight = new THREE.Group();
   const zLeftBar = new THREE.Mesh(new THREE.BoxGeometry(0.12, 1.32, 0.58), zDiscMat);
   const zRightBar = new THREE.Mesh(new THREE.BoxGeometry(0.12, 1.32, 0.58), zDiscMat);
+  zLeftBar.userData.anatomyLabel = 'Sarcomere Z-Disc (Anchors Actin Thin Filaments & Shortens Muscle)';
+  zRightBar.userData.anatomyLabel = 'Sarcomere Z-Disc (Anchors Actin Thin Filaments & Shortens Muscle)';
   zLeft.add(zLeftBar);
   zRight.add(zRightBar);
   zLeft.position.set(-1.55, -0.35, 0);
@@ -175,11 +186,13 @@ export function buildChemicalLab(onLabelSelect = null) {
     const aL = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.036, 1.15, 10), actinMat);
     aL.rotation.z = Math.PI / 2;
     aL.position.set(0.58, yOff, 0);
+    aL.userData.anatomyLabel = 'Actin Thin Filament (Troponin-Tropomyosin Binding Track)';
     zLeft.add(aL);
 
     const aR = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.036, 1.15, 10), actinMat);
     aR.rotation.z = Math.PI / 2;
     aR.position.set(-0.58, yOff, 0);
+    aR.userData.anatomyLabel = 'Actin Thin Filament (Troponin-Tropomyosin Binding Track)';
     zRight.add(aR);
   });
 
@@ -190,6 +203,7 @@ export function buildChemicalLab(onLabelSelect = null) {
     const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.058, 0.058, 1.56, 12), myosinMat);
     rod.rotation.z = Math.PI / 2;
     rod.position.set(0, -0.35 + yOff, 0);
+    rod.userData.anatomyLabel = 'Myosin Thick Filament (ATP-Powered Molecular Motor)';
     atpGroup.add(rod);
 
     for (let x = -0.62; x <= 0.62; x += 0.24) {
@@ -199,6 +213,7 @@ export function buildChemicalLab(onLabelSelect = null) {
         pivot.position.set(x, -0.35 + yOff, 0);
         const head = new THREE.Mesh(new THREE.CapsuleGeometry(0.025, 0.11, 6, 8), myosinMat);
         head.position.set(0, dirY * 0.08, 0);
+        head.userData.anatomyLabel = 'Myosin Cross-Bridge Head (Hydrolyzes ATP to Pull Actin)';
         pivot.add(head);
         atpGroup.add(pivot);
         myosinHeads.push({ pivot, sideX: Math.sign(x), dirY });
@@ -212,6 +227,7 @@ export function buildChemicalLab(onLabelSelect = null) {
   const caGeo = new THREE.SphereGeometry(0.048, 10, 8);
   for (let i = 0; i < 24; i++) {
     const ion = new THREE.Mesh(caGeo, caMat);
+    ion.userData.anatomyLabel = 'Ca²⁺ Calcium Ion (Unlocks Troponin-Tropomyosin on Actin)';
     atpGroup.add(ion);
     caIons.push({
       mesh: ion,
@@ -228,6 +244,7 @@ export function buildChemicalLab(onLabelSelect = null) {
   const atpGeo = new THREE.OctahedronGeometry(0.055);
   for (let i = 0; i < 12; i++) {
     const sp = new THREE.Mesh(atpGeo, atpMat);
+    sp.userData.anatomyLabel = 'ATP Energy Molecule (Powers Myosin Cross-Bridge Cycling)';
     atpGroup.add(sp);
     atpSparks.push({
       mesh: sp,

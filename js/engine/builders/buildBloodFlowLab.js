@@ -191,9 +191,15 @@ export function buildBloodFlowLab(onLabelSelect = null) {
 
   const addFlowCircuit = (pts, radius, isRed, count, speed = 0.28, tubeOpacity = 0.22) => {
     const v = makeFlowPath(pts, radius, isRed ? 0xe11d48 : 0x2563eb, tubeOpacity);
+    v.mesh.userData.anatomyLabel = isRed
+      ? 'Oxygenated Systemic Artery (Red — High-Pressure O₂ Blood)'
+      : 'Deoxygenated Systemic Vein (Blue — Venous Return to Heart)';
     ccfGroup.add(v.mesh);
     for (let i = 0; i < count; i++) {
       const m = new THREE.Mesh(rbcGeo, isRed ? redDot : blueDot);
+      m.userData.anatomyLabel = isRed
+        ? 'Oxygenated Red Blood Cell (HbO₂ — Bright Crimson)'
+        : 'Deoxygenated Red Blood Cell (Venous Return Carrying CO₂)';
       ccfGroup.add(m);
       particles.push({ mesh: m, curve: v.curve, t: i / count, speed });
     }
@@ -298,6 +304,7 @@ export function buildBloodFlowLab(onLabelSelect = null) {
   vesselLabels.forEach((vl) => {
     const pin = makePinLabel(vl.name, {
       color: vl.color,
+      fn: vl.fn,
       onClick: () => onLabelSelect && onLabelSelect(vl.name, vl.fn),
     });
     pin.position.set(...vl.pos);
@@ -404,8 +411,18 @@ export function buildBloodFlowLab(onLabelSelect = null) {
     new THREE.Vector3(0.28, -0.44, 0.10),
     new THREE.Vector3(0.56, -0.34, 0.08),
   ]);
+  const wireLabels = [
+    'Internodal Atrial Conduction Tract (SA → AV Node)',
+    'Internodal Atrial Conduction Tract (SA → AV Node)',
+    'Bachmann’s Bundle (Left Atrial Conduction)',
+    'Bundle of His & Right Bundle Branch (RV Conduction)',
+    'Bundle of His & Left Bundle Branch (LV Conduction)',
+    'Left Posterior Fascicle (Purkinje Network)',
+  ];
   [internodalCurve, internodalMidCurve, bachmannCurve, rbbCurve, lbbCurve, lpfCurve].forEach((c, idx) => {
-    ecgHeartPivot.add(new THREE.Mesh(new THREE.TubeGeometry(c, 26, idx >= 3 ? 0.024 : 0.017, 8, false), wireMat));
+    const wm = new THREE.Mesh(new THREE.TubeGeometry(c, 26, idx >= 3 ? 0.024 : 0.017, 8, false), wireMat);
+    wm.userData.anatomyLabel = wireLabels[idx];
+    ecgHeartPivot.add(wm);
   });
   // Branching Purkinje Fiber twigs fanning into both Ventricular Walls!
   [
@@ -416,7 +433,9 @@ export function buildBloodFlowLab(onLabelSelect = null) {
     [[0.08, -0.46, 0.17], [0.22, -0.38, 0.16]],
   ].forEach(([a, b]) => {
     const twig = new THREE.CatmullRomCurve3([new THREE.Vector3(...a), new THREE.Vector3(...b)]);
-    ecgHeartPivot.add(new THREE.Mesh(new THREE.TubeGeometry(twig, 8, 0.011, 6, false), wireMat));
+    const pm = new THREE.Mesh(new THREE.TubeGeometry(twig, 8, 0.011, 6, false), wireMat);
+    pm.userData.anatomyLabel = 'Purkinje Fibers (Rapid Bottom-Up Ventricular Depolarization — QRS!)';
+    ecgHeartPivot.add(pm);
   });
 
   // Animated Bright Electric Sparks Racing Down Conduction Pathways!
@@ -436,6 +455,7 @@ export function buildBloodFlowLab(onLabelSelect = null) {
   const makeValve = (pos, color, cusps, label) => {
     const vg = new THREE.Group();
     vg.position.set(...pos);
+    vg.userData.anatomyLabel = label;
     const ring = new THREE.Mesh(new THREE.TorusGeometry(0.14, 0.022, 10, 24), new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.35 }));
     ring.rotation.x = Math.PI / 2;
     vg.add(ring);
@@ -652,7 +672,7 @@ export function buildBloodFlowLab(onLabelSelect = null) {
     update,
     setParams,
     getTelemetry,
-    defaultCamera: { pos: [0.18, 0.22, 4.15], target: [0.02, 0.12, 0] },
+    defaultCamera: { pos: [0.18, 0.28, 4.65], target: [0.02, 0.22, 0] },
     heartCamera: { pos: [0.12, 0.88, 0.95], target: [0.05, 0.80, 0.05] },
     ecgCamera: { pos: [0.02, 0.12, 4.25], target: [0.0, 0.06, 0] },
   };

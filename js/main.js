@@ -1,12 +1,28 @@
-import { AnatomyEngine } from './engine/AnatomyEngine.js?v=36';
+import { AnatomyEngine } from './engine/AnatomyEngine.js?v=37';
 import { NIH_ORGANS, NIH_ORGAN_LIST, NIH_SYSTEMS } from './data/nihCatalog.js?v=14';
 import { MEDICAL_EXAM_60 } from './data/medicalExamBank.js?v=19';
 import { BM_SYSTEMS, BM_ORGANS, UI_LABELS, STUDY_UNITS, MEDICAL_RANKS, CLINICAL_QUICK_NOTES, MODULE_QUICK_NOTES } from './data/i18nGlossary.js?v=31';
+import { lookupStructureInfo } from './data/structureFunctions.js?v=37';
 import { SurgicalVideoPlayer } from './ui/surgicalVideoPlayer.js?v=14';
 
 // === DOM ===
 const viewport = document.getElementById('viewport');
 const hoverTooltip = document.getElementById('hoverTooltip');
+const quickStudyCard = document.getElementById('quickStudyCard');
+
+// Dynamically measure topbar height so panels, float-bar & reopen pills NEVER clip behind a wrapped navbar!
+const syncTopbarHeight = () => {
+  const tb = document.querySelector('.topbar');
+  if (!tb) return;
+  const h = Math.ceil(tb.getBoundingClientRect().bottom);
+  document.documentElement.style.setProperty('--topbar-h', `${h}px`);
+};
+syncTopbarHeight();
+window.addEventListener('resize', syncTopbarHeight);
+if (typeof ResizeObserver !== 'undefined') {
+  const tbEl = document.querySelector('.topbar');
+  if (tbEl) new ResizeObserver(syncTopbarHeight).observe(tbEl);
+}
 const loadPill = document.getElementById('loadPill');
 const loadText = document.getElementById('loadText');
 const stepBanner = document.getElementById('stepBanner');
@@ -115,6 +131,70 @@ const surgicalVideo = new SurgicalVideoPlayer(document.getElementById('surgicalV
   }
 });
 
+// Helper: Render rich 2-line Textbook Hover Callout clamped inside screen bounds!
+function showTextbookHoverTooltip({ title, category, shortFn }, x, y) {
+  if (!hoverTooltip || !title) {
+    if (hoverTooltip) hoverTooltip.style.display = 'none';
+    return;
+  }
+  hoverTooltip.innerHTML = `
+    <div class="ht-head">
+      <span class="ht-cat">${category || 'Anatomy'}</span>
+      <span class="ht-title">${title}</span>
+    </div>
+    <div class="ht-fn">${shortFn || ''}</div>
+    <div class="ht-hint">Click for textbook note &amp; clinical pearl</div>
+  `;
+  hoverTooltip.style.display = 'block';
+  const tw = hoverTooltip.offsetWidth || 280;
+  const th = hoverTooltip.offsetHeight || 72;
+  const px = Math.min(window.innerWidth - tw - 12, Math.max(12, x + 16));
+  const py = Math.min(window.innerHeight - th - 12, Math.max(12, y - 14));
+  hoverTooltip.style.left = `${px}px`;
+  hoverTooltip.style.top = `${py}px`;
+}
+
+// Listen for hover events directly on 3D pin labels too!
+window.addEventListener('anatolab-pin-hover', (ev) => {
+  if (currentMode === 'quiz' || !ev.detail) {
+    if (hoverTooltip) hoverTooltip.style.display = 'none';
+    return;
+  }
+  showTextbookHoverTooltip(ev.detail, ev.detail.x, ev.detail.y);
+});
+
+// Helper: Show floating Quick-Study Textbook Card if right panel is collapsed/hidden so clicks ALWAYS teach!
+function showQuickStudyCardIfCollapsed(title, fn, category = 'Anatomy') {
+  if (!quickStudyCard) return;
+  const panelHidden = rightPanel.classList.contains('collapsed') || rightPanel.classList.contains('hidden') || window.innerWidth <= 1024;
+  if (!panelHidden) {
+    quickStudyCard.classList.add('hidden');
+    return;
+  }
+  quickStudyCard.innerHTML = `
+    <div class="qsc-head">
+      <div>
+        <span class="qsc-cat">${category}</span>
+        <div class="qsc-title">📍 ${title}</div>
+      </div>
+      <button class="chip-btn" id="closeQuickStudyBtn" title="Close">✕</button>
+    </div>
+    <div class="qsc-body">${fn}</div>
+    <div class="qsc-actions">
+      <span style="font-size:10.5px;color:var(--text-muted)">Interactive 3D Textbook Note</span>
+      <button class="chip-btn active" id="openFullGuideBtn">📋 Full Guide →</button>
+    </div>
+  `;
+  quickStudyCard.classList.remove('hidden');
+  document.getElementById('closeQuickStudyBtn')?.addEventListener('click', () => quickStudyCard.classList.add('hidden'));
+  document.getElementById('openFullGuideBtn')?.addEventListener('click', () => {
+    quickStudyCard.classList.add('hidden');
+    rightPanel.classList.remove('collapsed', 'mobile-closed');
+    reopenRightBtn.classList.add('hidden');
+    refreshCurrentRightPanel();
+  });
+}
+
 // === INIT MASTER 3D ENGINE ===
 const engine = new AnatomyEngine(viewport, {
   onLoadProgress: ({ loaded, total, currentName }) => {
@@ -128,34 +208,50 @@ const engine = new AnatomyEngine(viewport, {
     }
   },
   onSelect: (organId, submeshName) => {
-    if (currentMode === 'atlas') renderAtlasInspector(organId, submeshName);
+    if (currentMode === 'atlas') {
+      renderAtlasInspector(organId, submeshName);
+      if (organId) {
+        const meta = NIH_ORGANS[organId];
+        if (meta) {
+          const info = lookupStructureInfo(submeshName || meta.name, meta.summary || meta.function);
+          showQuickStudyCardIfCollapsed(info.title, meta.summary || meta.function || info.fullFn, meta.system || info.category);
+        }
+      }
+    }
   },
-  onPinInfo: (title, fn) => {
-    activePinCard = { title, fn };
+  onPinInfo: (title, fn, category) => {
+    const info = lookupStructureInfo(title, fn);
+    activePinCard = { title: info.title, fn: fn && fn.length > 24 ? fn : info.fullFn, category: category || info.category };
     refreshCurrentRightPanel();
     rightPanelBody.scrollTop = 0;
+    showQuickStudyCardIfCollapsed(activePinCard.title, activePinCard.fn, activePinCard.category);
   },
   onHover: (hit, x, y) => {
     if (currentMode === 'quiz' || !hit) {
       hoverTooltip.style.display = 'none';
       return;
     }
-    let label = null;
     if (hit.anatomyLabel) {
-      label = hit.anatomyLabel;
-    } else if (hit.organId) {
-      const meta = NIH_ORGANS[hit.organId];
-      if (!meta) return;
-      label = hit.submeshName && hit.submeshName !== meta.name ? `${meta.name} — ${hit.submeshName}` : meta.name;
-    }
-    if (!label) {
-      hoverTooltip.style.display = 'none';
+      const info = lookupStructureInfo(hit.anatomyLabel, hit.anatomyFunction || null);
+      showTextbookHoverTooltip(info, x, y);
       return;
     }
-    hoverTooltip.textContent = label;
-    hoverTooltip.style.left = `${x + 14}px`;
-    hoverTooltip.style.top = `${y - 12}px`;
-    hoverTooltip.style.display = 'block';
+    if (hit.organId) {
+      const meta = NIH_ORGANS[hit.organId];
+      if (!meta) {
+        hoverTooltip.style.display = 'none';
+        return;
+      }
+      const displayLabel = hit.submeshName && hit.submeshName !== meta.name ? `${meta.name} — ${hit.submeshName}` : meta.name;
+      const info = lookupStructureInfo(displayLabel, meta.summary || meta.function || null);
+      showTextbookHoverTooltip({
+        title: displayLabel,
+        category: info.category || meta.system || 'Organ',
+        shortFn: info.shortFn,
+      }, x, y);
+      return;
+    }
+    hoverTooltip.style.display = 'none';
   },
   onQuizClick: (organId) => handleOsceAnswer(organId),
   onTelemetry: (mode, data) => updateTelemetry(mode, data),
@@ -165,6 +261,7 @@ function pinFocusHtml() {
   if (!activePinCard) return '';
   return `
     <div class="pin-focus-card">
+      ${activePinCard.category ? `<span class="qsc-cat" style="margin-bottom:5px">${activePinCard.category}</span>` : ''}
       <h4>📍 ${activePinCard.title}</h4>
       <p>${activePinCard.fn}</p>
     </div>
@@ -645,6 +742,7 @@ document.getElementById('sexSwitch').addEventListener('click', (e) => {
   document.querySelectorAll('#sexSwitch .chip-btn').forEach((b) => b.classList.remove('active'));
   btn.classList.add('active');
   activePinCard = null;
+  if (quickStudyCard) quickStudyCard.classList.add('hidden');
   engine.atlasMod.setSex(btn.dataset.sex);
   renderAtlasInspector(null);
 });
@@ -711,6 +809,7 @@ document.getElementById('cameraPresets').addEventListener('click', (e) => {
 
 document.getElementById('resetAtlasBtn').addEventListener('click', () => {
   activePinCard = null;
+  if (quickStudyCard) quickStudyCard.classList.add('hidden');
   compareState.active = false;
   compareToggleBtn.classList.remove('active');
   sliceViewActive = false;
@@ -858,6 +957,7 @@ function renderAtlasInspector(organId, submeshName = null) {
     rightPanelBody.querySelectorAll('[data-jump]').forEach((card) => {
       card.addEventListener('click', () => {
         activePinCard = null;
+  if (quickStudyCard) quickStudyCard.classList.add('hidden');
         engine.selectOrgan(card.dataset.jump, null, true);
       });
     });
@@ -1775,6 +1875,7 @@ function renderBottomDock() {
         boneState.subMode = b.dataset.bs;
         boneState.view = 'anterior';
         activePinCard = null;
+  if (quickStudyCard) quickStudyCard.classList.add('hidden');
         engine.boneMod.setParams({ subMode: boneState.subMode, cutaway: boneState.cutaway });
         const cam = engine.boneMod.getCameraForSubMode(boneState.subMode, 'anterior');
         if (cam) engine.flyTo(cam.pos, cam.target, 0.45);
@@ -1825,6 +1926,7 @@ function renderBottomDock() {
       b.addEventListener('click', () => {
         nervousState.subMode = b.dataset.ns;
         activePinCard = null;
+  if (quickStudyCard) quickStudyCard.classList.add('hidden');
         engine.nervousMod.setParams({
           subMode: nervousState.subMode,
           glassCortex: nervousState.glassCortex,
@@ -1894,6 +1996,7 @@ function renderBottomDock() {
         surgicalState.walkthroughPlaying = false;
         surgicalState.stage = surgicalState.method === 'stapler_zsr' ? 2 : 0;
         activePinCard = null;
+  if (quickStudyCard) quickStudyCard.classList.add('hidden');
         if (surgicalState.videoOpen) surgicalVideo.setMethod(surgicalState.method);
         engine.surgicalMod.setParams({ method: surgicalState.method, stage: surgicalState.stage, walkthroughPlaying: false });
         renderSurgicalCircumcisionGuide();
@@ -1996,6 +2099,7 @@ function renderBottomDock() {
       b.addEventListener('click', () => {
         skinHandState.subMode = b.dataset.sh;
         activePinCard = null;
+  if (quickStudyCard) quickStudyCard.classList.add('hidden');
         if (skinHandState.subMode === 'embryology') {
           engine.setSkinHandView('embryology');
           engine.embryoMod.setParams({ week: skinHandState.embryoWeek, playing: skinHandState.embryoPlaying });
@@ -2253,6 +2357,7 @@ function renderBottomDock() {
       b.addEventListener('click', () => {
         const v = b.dataset.ps;
         activePinCard = null;
+  if (quickStudyCard) quickStudyCard.classList.add('hidden');
         if (['endocrine', 'immune'].includes(v)) {
           physioState.sub = 'endo_immune';
           physioState.endoImmSub = v;
@@ -2807,6 +2912,7 @@ document.getElementById('quizNextBtn').addEventListener('click', () => {
 function switchMode(newMode) {
   currentMode = newMode;
   activePinCard = null;
+  if (quickStudyCard) quickStudyCard.classList.add('hidden');
   document.querySelectorAll('.mode-btn').forEach((b) => b.classList.toggle('active', b.dataset.mode === newMode));
   hoverTooltip.style.display = 'none';
   stepBanner.classList.toggle('active', false);

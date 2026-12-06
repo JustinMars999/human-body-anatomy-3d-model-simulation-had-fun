@@ -33,7 +33,7 @@ export function buildNervousSystemLab(onLabelSelect = null) {
   };
 
   const addPin = (parent, text, pos, color, fn) => {
-    const p = makePinLabel(text, { color, onClick: () => onLabelSelect && onLabelSelect(text, fn) });
+    const p = makePinLabel(text, { color, fn, onClick: () => onLabelSelect && onLabelSelect(text, fn) });
     p.position.set(...pos);
     parent.add(p);
     return p;
@@ -148,6 +148,7 @@ export function buildNervousSystemLab(onLabelSelect = null) {
   addPin(brainGroup, 'Cerebellum (Balance & Motor Precision)', [0.56, -0.62, -0.78], '#ec4899', 'Coordinates posture, gait, and smooth precision movement ("DANISH" signs of cerebellar lesion: Dysdiadochokinesia, Ataxia, Nystagmus, Intention tremor, Slurred speech, Hypotonia).');
   addPin(brainGroup, 'Brainstem (Midbrain · Pons · Medulla)', [-0.12, -0.88, -0.18], '#8b5cf6', 'Controls breathing, heart rate, blood pressure & consciousness (ARAS); houses nuclei of Cranial Nerves CN III–XII!');
   addPin(brainGroup, 'Deep Limbic: Thalamus · Hippocampus · Amygdala', [-0.62, 0.14, 0.14], '#eab308', 'Toggle "Glass Cortex" below to see inside! Thalamus = sensory relay; Hippocampus = memory consolidation; Amygdala = fear/emotion.');
+  addPin(brainGroup, 'Circle of Willis (Brain Arterial Ring)', [0.36, -0.44, 0.34], '#dc2626', 'Protective arterial anastomosis at the base of the brain linking Internal Carotid & Basilar arteries; common site of saccular "berry" aneurysms.');
 
   // =========================================================================
   // SUB-MODE 2: FULL-BODY CNS & PERIPHERAL NERVOUS SYSTEM (BRAIN + SPINAL CORD + PLEXUSES!)

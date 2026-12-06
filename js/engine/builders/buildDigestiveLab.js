@@ -87,7 +87,7 @@ export function buildDigestiveLab(onLabelSelect = null) {
   };
 
   const addPin = (parent, text, pos, color, fn) => {
-    const p = makePinLabel(text, { color, onClick: () => onLabelSelect && onLabelSelect(text, fn) });
+    const p = makePinLabel(text, { color, fn, onClick: () => onLabelSelect && onLabelSelect(text, fn) });
     p.position.set(...pos);
     parent.add(p);
     return p;
@@ -309,31 +309,37 @@ export function buildDigestiveLab(onLabelSelect = null) {
     ccfPt(-0.042, 0.285, 0.016),
     ccfPt(-0.016, 0.258, 0.022),
     ccfPt(0.028, 0.265, 0.036),
-    // Stage 4: Coiled Small Intestine — Jejunum -> Ileum (t: 0.50 - 0.76)
-    ccfPt(0.065, 0.245, 0.056),
-    ccfPt(-0.018, 0.220, 0.068),
-    ccfPt(0.075, 0.192, 0.068),
-    ccfPt(-0.015, 0.162, 0.065),
-    ccfPt(0.058, 0.135, 0.056),
-    ccfPt(-0.052, 0.125, 0.035), // Ileocecal Valve (RLQ!)
-    // Stage 5: Large Intestine — Cecum -> Ascending -> Transverse -> Descending -> Sigmoid -> Rectum (t: 0.76 - 1.00)
-    ccfPt(-0.082, 0.118, 0.018), // Cecum
-    ccfPt(-0.088, 0.225, 0.015), // Ascending Colon
-    ccfPt(-0.082, 0.310, 0.025), // Hepatic Flexure
-    ccfPt(0.005, 0.295, 0.075), // Transverse Colon
-    ccfPt(0.095, 0.335, 0.010), // Splenic Flexure
-    ccfPt(0.098, 0.185, 0.005), // Descending Colon
-    ccfPt(0.055, 0.082, 0.008), // Sigmoid Colon
-    ccfPt(0.002, 0.015, -0.028), // Rectum
+    // Stage 4: Coiled Small Intestine — Jejunum -> Ileum (t: 0.50 - 0.74)
+    ccfPt(0.048, 0.242, 0.052),
+    ccfPt(-0.018, 0.215, 0.062),
+    ccfPt(0.058, 0.186, 0.062),
+    ccfPt(-0.012, 0.158, 0.058),
+    ccfPt(0.042, 0.128, 0.048),
+    ccfPt(-0.056, 0.105, 0.032), // Ileocecal Valve (RLQ!)
+    // Stage 5: Large Intestine — strictly INSIDE real NIH CT Colon lumen (Cecum -> Ascending -> Transverse -> Descending -> Sigmoid -> Rectum!)
+    ccfPt(-0.092, 0.092, 0.026), // Cecum (RLQ)
+    ccfPt(-0.096, 0.195, 0.016), // Ascending Colon
+    ccfPt(-0.084, 0.292, 0.022), // Hepatic Flexure (under Liver)
+    ccfPt(-0.010, 0.278, 0.078), // Transverse Colon (Mid-Anterior)
+    ccfPt(0.068, 0.320, 0.042),  // Transverse Colon (Left)
+    ccfPt(0.106, 0.352, 0.002),  // Splenic Flexure (LUQ)
+    ccfPt(0.112, 0.222, -0.016), // Descending Colon (Upper)
+    ccfPt(0.102, 0.118, -0.012), // Descending Colon (Lower)
+    ccfPt(0.062, 0.068, -0.008), // Sigmoid Colon
+    ccfPt(0.018, 0.052, -0.028), // Rectosigmoid Junction
+    ccfPt(0.002, 0.008, -0.042), // Upper Rectum
+    ccfPt(0.000, -0.022, -0.042), // Lower Rectum (smooth fade inside lumen — never drops out!)
   ]);
 
-  // Glowing Animated Bolus -> Chyme -> Stool Cluster + Halo Ring!
+  // Glowing Animated Bolus -> Chyme -> Stool Cluster + Halo Ring (sized cleanly inside colon lumen!)
   const bolusGroup = new THREE.Group();
-  const bolusMat = new THREE.MeshStandardMaterial({ color: 0xf59e0b, emissive: 0xb45309, emissiveIntensity: 0.55, roughness: 0.3 });
-  const bolusCore = new THREE.Mesh(new THREE.SphereGeometry(0.017, 16, 12), bolusMat);
+  bolusGroup.userData.anatomyLabel = 'Food Bolus / Chyme / Stool (Live GI Digestion Tracer)';
+  const bolusMat = new THREE.MeshStandardMaterial({ color: 0xf59e0b, emissive: 0xb45309, emissiveIntensity: 0.55, roughness: 0.3, transparent: true, opacity: 1.0 });
+  const bolusCore = new THREE.Mesh(new THREE.SphereGeometry(0.013, 16, 12), bolusMat);
+  const bolusHaloMat = new THREE.MeshBasicMaterial({ color: 0xfde047, side: THREE.DoubleSide, transparent: true, opacity: 0.85 });
   const bolusHalo = new THREE.Mesh(
-    new THREE.RingGeometry(0.021, 0.027, 24),
-    new THREE.MeshBasicMaterial({ color: 0xfde047, side: THREE.DoubleSide, transparent: true, opacity: 0.88 })
+    new THREE.RingGeometry(0.016, 0.021, 24),
+    bolusHaloMat
   );
   bolusGroup.add(bolusCore, bolusHalo);
   giCcf.add(bolusGroup);
@@ -343,6 +349,7 @@ export function buildDigestiveLab(onLabelSelect = null) {
     new THREE.TorusGeometry(0.019, 0.004, 8, 18),
     new THREE.MeshBasicMaterial({ color: 0xfde047, transparent: true, opacity: 0.85 })
   );
+  periRing.userData.anatomyLabel = 'Esophageal Peristalsis Wave (Smooth Muscle Contraction)';
   giCcf.add(periRing);
 
   // Animated Green Bile Droplets (Gallbladder -> Duodenum) & Cyan Pancreatic Enzyme Droplets (Pancreas -> Duodenum)!
@@ -352,7 +359,9 @@ export function buildDigestiveLab(onLabelSelect = null) {
   const pancDropMat = new THREE.MeshBasicMaterial({ color: 0x22d3ee });
   for (let i = 0; i < 6; i++) {
     const bd = new THREE.Mesh(new THREE.SphereGeometry(0.006, 8, 8), bileDropMat);
+    bd.userData.anatomyLabel = 'Bile Salts (Emulsifies Dietary Fats in Duodenum)';
     const pd = new THREE.Mesh(new THREE.SphereGeometry(0.006, 8, 8), pancDropMat);
+    pd.userData.anatomyLabel = 'Pancreatic Enzymes (HCO₃⁻, Lipase, Amylase, Trypsin)';
     giCcf.add(bd, pd);
     bileDrops.push({ mesh: bd, phase: i / 6 });
     pancDrops.push({ mesh: pd, phase: i / 6 });
@@ -363,12 +372,13 @@ export function buildDigestiveLab(onLabelSelect = null) {
   const nutMat = new THREE.MeshBasicMaterial({ color: 0xfde047 });
   for (let i = 0; i < 8; i++) {
     const nm = new THREE.Mesh(new THREE.SphereGeometry(0.0065, 8, 8), nutMat);
+    nm.userData.anatomyLabel = 'Absorbed Glucose & Amino Acids (Entering Hepatic Portal Vein → Liver)';
     giCcf.add(nm);
     portalNutrients.push({ mesh: nm, phase: i / 8 });
   }
 
   // Clickable 3D Clinical Labels for GI Tract
-  addPin(giGroup, '1. Esophagus (Peristalsis · pH 6.8)', [0.08, 1.12, 0.14], '#f59e0b', 'Muscular tube moving food bolus downward via wave-like peristalsis (starts with Salivary α-Amylase in mouth!).');
+  addPin(giGroup, '1. Mouth & Esophagus (Salivary Amylase)', [0.08, 1.12, 0.14], '#f59e0b', 'Chewing + Salivary α-Amylase begin starch digestion in the mouth; Esophageal peristalsis pushes the bolus down to the Stomach (pH 6.8).');
   addPin(giGroup, '2. Stomach (HCl pH 1.5 & Pepsin)', [0.56, 0.42, 0.24], '#ea580c', 'Parietal cells make HCl & Intrinsic Factor (essential for Vitamin B12!); Chief cells make Pepsinogen → Pepsin to digest protein.');
   addPin(giGroup, '3. Liver & Gallbladder (Green Bile)', [-0.58, 0.44, 0.24], '#16a34a', 'Real NIH CT Liver produces Bile; Gallbladder stores & squirts Bile via CCK into the Duodenum to emulsify dietary fats!');
   addPin(giGroup, '4. Pancreas & Duodenum (pH 8.0)', [-0.46, 0.06, 0.20], '#06b6d4', 'Real NIH CT Pancreas secretes HCO₃⁻ (neutralizes stomach acid!) + Lipase, Amylase & Trypsinogen into the Duodenal C-loop.');
@@ -899,6 +909,11 @@ export function buildDigestiveLab(onLabelSelect = null) {
       const st = getActiveStage(p);
       giFullCurve.getPointAt(p, bolusGroup.position);
       bolusMat.color.setHex(st.color);
+      // Smoothly fade in at esophagus top & fade out cleanly inside rectum so bolus never "drops out" awkwardly!
+      const edgeFade = p < 0.03 ? p / 0.03 : p > 0.95 ? Math.max(0, (1 - p) / 0.05) : 1.0;
+      bolusMat.opacity = edgeFade;
+      bolusHaloMat.opacity = 0.85 * edgeFade;
+      bolusGroup.scale.setScalar(0.85 + edgeFade * 0.15);
       bolusHalo.rotation.z = time * 2.8;
       bolusHalo.scale.setScalar(1.0 + Math.sin(time * 6) * 0.14);
 
