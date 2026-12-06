@@ -638,7 +638,9 @@ export function buildBloodFlowLab(onLabelSelect = null) {
   };
 
   const getTelemetry = () => {
-    const effBpm = state.rhythm === 'avblock' ? 38 : state.rhythm === 'afib' ? 118 : state.bpm;
+    const effBpm = state.viewMode === 'ecg_valves'
+      ? (state.rhythm === 'avblock' ? 38 : state.rhythm === 'afib' ? 118 : state.bpm)
+      : state.bpm;
     const co = ((effBpm * 70) / 1000).toFixed(1);
     const vPh = state.ventPhase;
     const phase =
