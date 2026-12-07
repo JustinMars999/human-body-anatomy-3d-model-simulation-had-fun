@@ -1,0 +1,260 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+    <title>AnatoLab 3D Pro [TEST STAGING] — Interactive 3D Medical Textbook &amp; CT/MRI Slicer</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Space+Grotesk:wght@600;700&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="./css/styles.css?v=13" />
+    <script type="importmap">
+      {
+        "imports": {
+          "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+          "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+        }
+      }
+    </script>
+  </head>
+  <body>
+    <div id="viewport"></div>
+    <div id="hoverTooltip" class="hover-tooltip"></div>
+    <div id="quickStudyCard" class="quick-study-card hidden"></div>
+
+    <!-- NIH Cloud Stream Status Indicator -->
+    <div id="loadPill" class="load-pill">
+      <span class="spinner"></span>
+      <span id="loadText">Streaming NIH Visible Human 3D models from cloud...</span>
+    </div>
+
+    <!-- Floating Top-Center Pro Spatial HUD Bar (EasyAnat-Inspired: 3D View | Slice View | Compare | Quiz This View) -->
+    <div id="atlasFloatBar" class="atlas-float-bar">
+      <div class="seg-group">
+        <button class="seg-btn active" id="view3dBtn">🧍 3D View</button>
+        <button class="seg-btn" id="viewSliceBtn">🩻 Slice View</button>
+      </div>
+      <button class="seg-btn" id="compareToggleBtn">⚖️ Compare</button>
+      <button class="seg-btn" id="quizViewBtn">🎯 Quiz This View</button>
+    </div>
+
+    <!-- Live Step Narration Banner (Surgical Walkthrough) -->
+    <div id="stepBanner" class="step-banner"></div>
+
+    <!-- Original 60fps Clinical Animation Video Player (Visible in Surgical Mode on demand) -->
+    <section id="surgicalVideoCard" class="video-theater" style="display: none"></section>
+
+    <!-- Instant Global Search Modal (Press '/' anywhere!) -->
+    <div id="searchModal" class="search-modal hidden">
+      <div class="search-dialog">
+        <div class="search-input-row">
+          <span>🔍</span>
+          <input type="text" id="globalSearchInput" placeholder="Search any organ, bone, ENT, or lab... (Esc to close)" autocomplete="off" />
+          <button class="chip-btn" id="closeSearchBtn">Esc</button>
+        </div>
+        <div id="searchResults" class="search-results"></div>
+      </div>
+    </div>
+
+    <!-- Non-blocking First-Visit 3-Step Onboarding Card -->
+    <div id="onboardCard" class="onboard-card hidden">
+      <div class="onboard-head">
+        <strong>✨ Welcome to AnatoLab 3D Pro</strong>
+        <button class="chip-btn" id="dismissOnboardBtn">Got it ✓</button>
+      </div>
+      <ol class="onboard-steps">
+        <li>Press <strong>/</strong> (or 🔍) to jump straight to any organ, bone, or lab.</li>
+        <li>Use <strong>◐ Ghost</strong> layers, <strong>⚖️ Compare</strong> (Gold vs. Cyan cm axes), and <strong>🩻 Slice View</strong>.</li>
+        <li>Open <strong>🎯 Study Path</strong> for 6 Duolingo-style units, 60s Time Trial &amp; Daily Quiz!</li>
+      </ol>
+    </div>
+
+    <!-- Top Clinical Studio Bar -->
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-icon">MD</div>
+        <div>
+          <div class="brand-title">AnatoLab 3D Pro <span class="staging-badge">🧪 TEST</span></div>
+          <div class="brand-sub">Staging Sandbox · Synchronized 3D + CT/MRI</div>
+        </div>
+      </div>
+
+      <nav class="mode-tabs" id="modeTabs">
+        <button class="mode-btn active" data-mode="atlas">🧍 3D Atlas</button>
+        <button class="mode-btn" data-mode="skeleton">🦴 Skeleton</button>
+        <button class="mode-btn" data-mode="nervous">🧠 Nervous</button>
+        <button class="mode-btn" data-mode="surgical">🔪 Circumcision</button>
+        <button class="mode-btn" data-mode="skin_hand">🔬 Organs &amp; ENT</button>
+        <button class="mode-btn" data-mode="blood">❤️ Blood</button>
+        <button class="mode-btn" data-mode="physio">💪 Physio &amp; GI</button>
+        <button class="mode-btn" data-mode="quiz">🎯 Study Path</button>
+      </nav>
+
+      <div class="top-actions">
+        <button class="chip-btn" id="openSearchBtn" title="Instant Search (Shortcut: /)">🔍 /</button>
+        <button class="chip-btn" id="langToggleBtn" title="Switch English / Bahasa Melayu">🌐 EN</button>
+        <button class="chip-btn active" id="labelsToggleBtn" title="Show/Hide 3D Labels (Clean / Dots / Off)">🏷️ Labels</button>
+        <button class="chip-btn" id="spinToggleBtn" title="Auto-Rotate 360°">🔄 360°</button>
+        <button class="chip-btn" id="themeToggleBtn" title="Switch Light / Dark Studio">🌙 Dark</button>
+      </div>
+    </header>
+
+    <!-- Floating Re-Open Pills when Sidebars Are Collapsed (Gives 95% 3D Canvas!) -->
+    <button class="panel-reopen reopen-left hidden" id="reopenLeftBtn" title="Show Atlas Controls">☰ Controls</button>
+    <button class="panel-reopen reopen-right hidden" id="reopenRightBtn" title="Show Clinical Inspector">📋 Inspector</button>
+
+    <!-- Duolingo-Style Study Path & 60-Question Oxbridge / USMLE Exam Panel (Right Side — Never Blocks 3D Body!) -->
+    <section id="quizBanner" class="quiz-banner">
+      <div class="quiz-header-row">
+        <span class="vid-badge" id="quizModeBadge">OXBRIDGE · STUDY PATH (60 Qs)</span>
+        <span id="quizTimer" class="vid-clock">⏱ 00:00</span>
+      </div>
+
+      <!-- Mode Tabs inside Study Path: Path Hub vs Active Question -->
+      <div class="chip-grid" id="quizViewTabs" style="margin: 8px 0">
+        <button class="chip-btn active" id="quizTabPathBtn">🗺️ 6-Unit Path</button>
+        <button class="chip-btn" id="quizTabDailyBtn">📅 Daily 5</button>
+        <button class="chip-btn" id="quizTabSpeedBtn">⚡ 60s Trial</button>
+        <button class="chip-btn" id="quizTabAllBtn">📝 All 60</button>
+      </div>
+
+      <!-- View A: Duolingo-Style 6-Unit Progression Hub -->
+      <div id="quizPathHub"></div>
+
+      <!-- View B: Active Interactive Question Runner -->
+      <div id="quizRunnerView" style="display: none">
+        <div class="chip-grid" id="quizFilterRow" style="margin: 0 0 8px">
+          <button class="chip-btn" id="quizBackPathBtn">← Units</button>
+          <button class="chip-btn active" data-qf="all">All</button>
+          <button class="chip-btn" data-qf="spotter">🎯 Spotter</button>
+          <button class="chip-btn" data-qf="sba">📝 SBA</button>
+          <button class="chip-btn" id="quizShuffleBtn">🔀 Shuffle</button>
+        </div>
+        <div class="quiz-meta">
+          <span id="quizProgress">Question 1 / 60</span>
+          <span id="quizScore">Score: 0 · Streak: 0 🔥</span>
+        </div>
+        <div id="quizCategory" class="badge" style="margin-bottom: 8px">Cardiovascular · 3D Spotter</div>
+        <div id="quizPrompt" class="quiz-prompt">Loading Oxbridge Medical Exam...</div>
+        <div id="quizOptions" class="quiz-options"></div>
+        <div id="quizFeedback" class="quiz-feedback"></div>
+        <div class="action-row" style="margin-bottom: 0">
+          <button class="btn" id="quizPrevBtn" style="flex: 0.6">← Prev</button>
+          <button class="btn" id="quizHintBtn">💡 Hint</button>
+          <button class="btn" id="quizRevealBtn">👁 Reveal</button>
+          <button class="btn btn-primary" id="quizNextBtn">Next →</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Left Panel: Real NIH Atlas Dissection, Ghost ◐ & Slicing Controls -->
+    <aside id="leftPanel" class="side-panel side-left mobile-closed">
+      <div class="panel-header">
+        <div class="panel-title" id="leftPanelTitle">🧬 Clinical Atlas Controls</div>
+        <div style="display: flex; gap: 5px">
+          <button class="chip-btn" id="resetAtlasBtn">Reset</button>
+          <button class="chip-btn" id="collapseLeftBtn" title="Collapse Controls for Full 3D View">◂</button>
+        </div>
+      </div>
+      <div class="panel-body">
+        <div class="section-label">Anatomical Model (NIH Visible Human)</div>
+        <div class="sex-switch" id="sexSwitch">
+          <button class="chip-btn active" data-sex="male">♂ Male Atlas</button>
+          <button class="chip-btn" data-sex="female">♀ Female Atlas</button>
+        </div>
+
+        <div class="section-label">360° Rotation &amp; Camera Views</div>
+        <div class="slider-row" style="margin-bottom: 7px">
+          <span>0°</span>
+          <input type="range" id="rotate360Slider" min="0" max="360" step="1" value="0" />
+          <span id="rotate360Val">0°</span>
+        </div>
+        <div class="chip-grid" id="cameraPresets">
+          <button class="chip-btn" data-cam="front">Anterior</button>
+          <button class="chip-btn" data-cam="back">Posterior</button>
+          <button class="chip-btn" data-cam="left">Left Lat</button>
+          <button class="chip-btn" data-cam="right">Right Lat</button>
+          <button class="chip-btn" data-cam="top">Axial Top</button>
+          <button class="chip-btn" data-cam="pelvis">♀ Repro</button>
+          <button class="chip-btn" data-cam="full">Full Height</button>
+        </div>
+
+        <div class="section-label">Dissection Tools</div>
+        <div class="slider-row" style="margin-bottom: 8px">
+          <span>Explode</span>
+          <input type="range" id="explodeSlider" min="0" max="1" step="0.02" value="0" />
+          <span id="explodeVal">0%</span>
+        </div>
+        <div class="chip-grid">
+          <button class="chip-btn" id="xrayBtn">🩻 X-Ray All</button>
+          <button class="chip-btn" id="loadVascBtn">🩸 + Vasculature</button>
+          <button class="chip-btn" id="loadSkinBtn">👤 + Skin Shell</button>
+        </div>
+
+        <div class="section-label">Organ Systems (Solid · ◐ Ghost · Off)</div>
+        <div id="systemList"></div>
+
+        <div class="section-label">Quick Slicing Planes (or use 🩻 Slice View)</div>
+        <div class="layer-row">
+          <div class="layer-top">
+            <span class="layer-name-wrap">Axial Slice (Horizontal)</span>
+            <input type="checkbox" class="layer-toggle" id="sliceAxialToggle" />
+          </div>
+          <div class="slider-row">
+            <span>Inf</span>
+            <input type="range" id="sliceAxialRange" min="-0.85" max="0.92" step="0.01" value="0.42" />
+            <span>Sup</span>
+          </div>
+        </div>
+        <div class="layer-row">
+          <div class="layer-top">
+            <span class="layer-name-wrap">Sagittal Slice (Left / Right)</span>
+            <input type="checkbox" class="layer-toggle" id="sliceSagToggle" />
+          </div>
+          <div class="slider-row">
+            <span>R</span>
+            <input type="range" id="sliceSagRange" min="-0.3" max="0.3" step="0.01" value="0.0" />
+            <span>L</span>
+          </div>
+        </div>
+        <div class="layer-row">
+          <div class="layer-top">
+            <span class="layer-name-wrap">Coronal Slice (Front / Back)</span>
+            <input type="checkbox" class="layer-toggle" id="sliceCorToggle" />
+          </div>
+          <div class="slider-row">
+            <span>Post</span>
+            <input type="range" id="sliceCorRange" min="-0.22" max="0.22" step="0.01" value="0.0" />
+            <span>Ant</span>
+          </div>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Right Panel: Surgical Inspector, Compare Tool & Procedure Guides -->
+    <aside id="rightPanel" class="side-panel side-right mobile-closed">
+      <div class="panel-header">
+        <div class="panel-title" id="rightPanelTitle">📋 Clinical Inspector</div>
+        <button class="chip-btn" id="collapseRightBtn" title="Collapse Panel for Full 3D View">▸</button>
+      </div>
+      <div class="panel-body" id="rightPanelBody"></div>
+    </aside>
+
+    <!-- Synchronized Live 2D CT & T2-MRI Radiology Split Tray (Active in 🩻 Slice View!) -->
+    <section id="radiologyTray" class="radiology-tray hidden"></section>
+
+    <!-- Bottom Interactive Dock (Also hosts Pro Slice View HUD when active in Atlas!) -->
+    <div id="bottomDock" class="bottom-dock hidden"></div>
+
+    <!-- Mobile Panel Triggers -->
+    <div class="mobile-bar">
+      <button class="btn btn-primary" id="mobileLayersBtn">Controls</button>
+      <button class="btn btn-primary" id="mobileInfoBtn">Clinical Guide</button>
+    </div>
+
+    <script type="module" src="./js/main.js?v=39"></script>
+  </body>
+</html>

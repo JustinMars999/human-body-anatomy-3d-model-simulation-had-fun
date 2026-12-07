@@ -1,0 +1,3152 @@
+import { AnatomyEngine } from './engine/AnatomyEngine.js?v=39';
+import { NIH_ORGANS, NIH_ORGAN_LIST, NIH_SYSTEMS } from './data/nihCatalog.js?v=14';
+import { MEDICAL_EXAM_60 } from './data/medicalExamBank.js?v=19';
+import { BM_SYSTEMS, BM_ORGANS, UI_LABELS, STUDY_UNITS, MEDICAL_RANKS, CLINICAL_QUICK_NOTES, MODULE_QUICK_NOTES } from './data/i18nGlossary.js?v=31';
+import { lookupStructureInfo } from './data/structureFunctions.js?v=37';
+import { SurgicalVideoPlayer } from './ui/surgicalVideoPlayer.js?v=14';
+import { RadiologySliceViewer, RADIOLOGY_PROFILES } from './ui/radiologySliceViewer.js?v=39';
+
+// === DOM ===
+const viewport = document.getElementById('viewport');
+const hoverTooltip = document.getElementById('hoverTooltip');
+const quickStudyCard = document.getElementById('quickStudyCard');
+const radiologyTray = document.getElementById('radiologyTray');
+
+// Dynamically measure topbar height so panels, float-bar & reopen pills NEVER clip behind a wrapped navbar!
+const syncTopbarHeight = () => {
+  const tb = document.querySelector('.topbar');
+  if (!tb) return;
+  const h = Math.ceil(tb.getBoundingClientRect().bottom);
+  document.documentElement.style.setProperty('--topbar-h', `${h}px`);
+};
+syncTopbarHeight();
+window.addEventListener('resize', syncTopbarHeight);
+if (typeof ResizeObserver !== 'undefined') {
+  const tbEl = document.querySelector('.topbar');
+  if (tbEl) new ResizeObserver(syncTopbarHeight).observe(tbEl);
+}
+const loadPill = document.getElementById('loadPill');
+const loadText = document.getElementById('loadText');
+const stepBanner = document.getElementById('stepBanner');
+const atlasFloatBar = document.getElementById('atlasFloatBar');
+const view3dBtn = document.getElementById('view3dBtn');
+const viewSliceBtn = document.getElementById('viewSliceBtn');
+const compareToggleBtn = document.getElementById('compareToggleBtn');
+const quizViewBtn = document.getElementById('quizViewBtn');
+const modeTabs = document.getElementById('modeTabs');
+const leftPanel = document.getElementById('leftPanel');
+const rightPanel = document.getElementById('rightPanel');
+const leftPanelTitle = document.getElementById('leftPanelTitle');
+const rightPanelTitle = document.getElementById('rightPanelTitle');
+const rightPanelBody = document.getElementById('rightPanelBody');
+const reopenLeftBtn = document.getElementById('reopenLeftBtn');
+const reopenRightBtn = document.getElementById('reopenRightBtn');
+const systemList = document.getElementById('systemList');
+const bottomDock = document.getElementById('bottomDock');
+const themeToggleBtn = document.getElementById('themeToggleBtn');
+const labelsToggleBtn = document.getElementById('labelsToggleBtn');
+const spinToggleBtn = document.getElementById('spinToggleBtn');
+const langToggleBtn = document.getElementById('langToggleBtn');
+const searchModal = document.getElementById('searchModal');
+const globalSearchInput = document.getElementById('globalSearchInput');
+const searchResultsEl = document.getElementById('searchResults');
+const onboardCard = document.getElementById('onboardCard');
+
+// Quiz & Study Path DOM
+const quizBanner = document.getElementById('quizBanner');
+const quizModeBadge = document.getElementById('quizModeBadge');
+const quizPathHub = document.getElementById('quizPathHub');
+const quizRunnerView = document.getElementById('quizRunnerView');
+const quizProgress = document.getElementById('quizProgress');
+const quizScoreEl = document.getElementById('quizScore');
+const quizTimerEl = document.getElementById('quizTimer');
+const quizCategoryEl = document.getElementById('quizCategory');
+const quizPrompt = document.getElementById('quizPrompt');
+const quizOptionsEl = document.getElementById('quizOptions');
+const quizFeedback = document.getElementById('quizFeedback');
+
+// State
+let currentMode = 'atlas';
+let lang = 'en'; // 'en' | 'bm'
+let isDark = false;
+let labelMode = 'clean'; // 'clean' | 'dots' | 'off'
+let autoSpin = false;
+let activePinCard = null;
+let sliceViewActive = false;
+let sliceActiveAxis = 'axial'; // 'axial' | 'sagittal' | 'coronal'
+const compareState = { active: false, organA: 'heart', organB: 'kidney_left' };
+
+// Persistent Study Progress (localStorage — zero login needed!)
+function loadProgress() {
+  try {
+    const raw = localStorage.getItem('anatolab_progress_v4');
+    if (raw) return JSON.parse(raw);
+  } catch {}
+  return { xp: 0, masteredIds: [], bestSpeed: 0, dailyDoneDate: '' };
+}
+function saveProgress() {
+  try {
+    localStorage.setItem('anatolab_progress_v4', JSON.stringify(studyProg));
+  } catch {}
+}
+const studyProg = loadProgress();
+
+let quizDeck = [...MEDICAL_EXAM_60];
+let quizFilter = 'all';
+let quizRunType = 'all'; // 'all' | 'unit' | 'daily' | 'speed'
+let quizIndex = 0;
+let quizScore = 0;
+let quizAttempted = 0;
+let quizStreak = 0;
+let quizAnswered = false;
+let quizSeconds = 0;
+let quizCountdown = 60;
+let quizTimerHandle = null;
+
+const boneState = { subMode: 'full_skeleton', showOutline: false, view: 'anterior', cutaway: true };
+const nervousState = { subMode: 'brain_3d', glassCortex: false, demyelinated: false, playing: true };
+const surgicalState = { method: 'stapler_zsr', stage: 2, walkthroughPlaying: false, videoOpen: false };
+const skinHandState = { subMode: 'female_repro', carpalReleased: false, maleCircumcised: false, skinTemp: 'hot', showMuscles: true, embryoWeek: 1, embryoPlaying: true, spermFocus: 'overview', spermPlaying: true, nailDigit: 'hand', nailExploded: true, hairDamaged: false, hairGoosebumps: false };
+const bloodState = { bpm: 72, cutaway: false, playing: true, viewMode: 'circulation', rhythm: 'sinus' };
+const ecgHistory = new Array(80).fill(0);
+const physioState = {
+  sub: 'digestive',
+  region: 'arm',
+  flexionDeg: 50,
+  autoAnimate: true,
+  chemSub: 'gas_exchange',
+  digestSub: 'gi_tract',
+  digestPlaying: true,
+  celiacAtrophy: false,
+  cckMeal: false,
+  renalMode: 'normal',
+  endoImmSub: 'endocrine',
+  endocrineMode: 'normal',
+  immuneMode: 'primary',
+};
+
+const surgicalVideo = new SurgicalVideoPlayer(document.getElementById('surgicalVideoCard'), () => {
+  surgicalState.videoOpen = false;
+  if (currentMode === 'surgical') {
+    renderSurgicalCircumcisionGuide();
+    renderBottomDock();
+  }
+});
+
+// Helper: Render rich 2-line Textbook Hover Callout clamped inside screen bounds!
+function showTextbookHoverTooltip({ title, category, shortFn }, x, y) {
+  if (!hoverTooltip || !title) {
+    if (hoverTooltip) hoverTooltip.style.display = 'none';
+    return;
+  }
+  hoverTooltip.innerHTML = `
+    <div class="ht-head">
+      <span class="ht-cat">${category || 'Anatomy'}</span>
+      <span class="ht-title">${title}</span>
+    </div>
+    <div class="ht-fn">${shortFn || ''}</div>
+    <div class="ht-hint">Click for textbook note &amp; clinical pearl</div>
+  `;
+  hoverTooltip.style.display = 'block';
+  const tw = hoverTooltip.offsetWidth || 280;
+  const th = hoverTooltip.offsetHeight || 72;
+  const px = Math.min(window.innerWidth - tw - 12, Math.max(12, x + 16));
+  const py = Math.min(window.innerHeight - th - 12, Math.max(12, y - 14));
+  hoverTooltip.style.left = `${px}px`;
+  hoverTooltip.style.top = `${py}px`;
+}
+
+// Listen for hover events directly on 3D pin labels too!
+window.addEventListener('anatolab-pin-hover', (ev) => {
+  if (currentMode === 'quiz' || !ev.detail) {
+    if (hoverTooltip) hoverTooltip.style.display = 'none';
+    return;
+  }
+  showTextbookHoverTooltip(ev.detail, ev.detail.x, ev.detail.y);
+});
+
+// Helper: Show floating Quick-Study Textbook Card if right panel is collapsed/hidden so clicks ALWAYS teach!
+function showQuickStudyCardIfCollapsed(title, fn, category = 'Anatomy') {
+  if (!quickStudyCard) return;
+  const panelHidden = rightPanel.classList.contains('collapsed') || rightPanel.classList.contains('hidden') || window.innerWidth <= 1024;
+  if (!panelHidden) {
+    quickStudyCard.classList.add('hidden');
+    return;
+  }
+  quickStudyCard.innerHTML = `
+    <div class="qsc-head">
+      <div>
+        <span class="qsc-cat">${category}</span>
+        <div class="qsc-title">📍 ${title}</div>
+      </div>
+      <button class="chip-btn" id="closeQuickStudyBtn" title="Close">✕</button>
+    </div>
+    <div class="qsc-body">${fn}</div>
+    <div class="qsc-actions">
+      <span style="font-size:10.5px;color:var(--text-muted)">Interactive 3D Textbook Note</span>
+      <button class="chip-btn active" id="openFullGuideBtn">📋 Full Guide →</button>
+    </div>
+  `;
+  quickStudyCard.classList.remove('hidden');
+  document.getElementById('closeQuickStudyBtn')?.addEventListener('click', () => quickStudyCard.classList.add('hidden'));
+  document.getElementById('openFullGuideBtn')?.addEventListener('click', () => {
+    quickStudyCard.classList.add('hidden');
+    rightPanel.classList.remove('collapsed', 'mobile-closed');
+    reopenRightBtn.classList.add('hidden');
+    refreshCurrentRightPanel();
+  });
+}
+
+// === INIT MASTER 3D ENGINE ===
+const engine = new AnatomyEngine(viewport, {
+  onLoadProgress: ({ loaded, total, currentName }) => {
+    if (total === 0) return;
+    if (loaded >= total) {
+      loadText.textContent = `✓ Loaded ${loaded} NIH Visible Human 3D organs from cloud`;
+      setTimeout(() => loadPill.classList.add('done'), 1400);
+    } else {
+      loadPill.classList.remove('done');
+      loadText.textContent = `Streaming NIH 3D Cloud (${loaded}/${total}): ${currentName}`;
+    }
+    if (sliceViewActive && typeof radiologyViewer !== 'undefined') {
+      radiologyViewer.render(sliceActiveAxis, engine.atlasMod.state.slicePos[sliceActiveAxis], engine.selectedOrganId);
+    }
+  },
+  onSelect: (organId, submeshName) => {
+    if (currentMode === 'atlas') {
+      renderAtlasInspector(organId, submeshName);
+      if (sliceViewActive && typeof radiologyViewer !== 'undefined') {
+        radiologyViewer.render(sliceActiveAxis, engine.atlasMod.state.slicePos[sliceActiveAxis], organId);
+      }
+      if (organId) {
+        const meta = NIH_ORGANS[organId];
+        if (meta) {
+          const info = lookupStructureInfo(submeshName || meta.name, meta.summary || meta.function);
+          showQuickStudyCardIfCollapsed(info.title, meta.summary || meta.function || info.fullFn, meta.system || info.category);
+        }
+      }
+    }
+  },
+  onPinInfo: (title, fn, category) => {
+    const info = lookupStructureInfo(title, fn);
+    activePinCard = { title: info.title, fn: fn && fn.length > 24 ? fn : info.fullFn, category: category || info.category };
+    refreshCurrentRightPanel();
+    rightPanelBody.scrollTop = 0;
+    showQuickStudyCardIfCollapsed(activePinCard.title, activePinCard.fn, activePinCard.category);
+  },
+  onHover: (hit, x, y) => {
+    if (currentMode === 'quiz' || !hit) {
+      hoverTooltip.style.display = 'none';
+      return;
+    }
+    if (hit.anatomyLabel) {
+      const info = lookupStructureInfo(hit.anatomyLabel, hit.anatomyFunction || null);
+      showTextbookHoverTooltip(info, x, y);
+      return;
+    }
+    if (hit.organId) {
+      const meta = NIH_ORGANS[hit.organId];
+      if (!meta) {
+        hoverTooltip.style.display = 'none';
+        return;
+      }
+      const displayLabel = hit.submeshName && hit.submeshName !== meta.name ? `${meta.name} — ${hit.submeshName}` : meta.name;
+      const info = lookupStructureInfo(displayLabel, meta.summary || meta.function || null);
+      showTextbookHoverTooltip({
+        title: displayLabel,
+        category: info.category || meta.system || 'Organ',
+        shortFn: info.shortFn,
+      }, x, y);
+      return;
+    }
+    hoverTooltip.style.display = 'none';
+  },
+  onQuizClick: (organId) => handleOsceAnswer(organId),
+  onTelemetry: (mode, data) => updateTelemetry(mode, data),
+});
+
+function pinFocusHtml() {
+  if (!activePinCard) return '';
+  return `
+    <div class="pin-focus-card">
+      ${activePinCard.category ? `<span class="qsc-cat" style="margin-bottom:5px">${activePinCard.category}</span>` : ''}
+      <h4>📍 ${activePinCard.title}</h4>
+      <p>${activePinCard.fn}</p>
+    </div>
+  `;
+}
+
+function moduleQuickNoteHtml(key) {
+  const qn = MODULE_QUICK_NOTES[key];
+  if (!qn) return '';
+  return `
+    <details class="quick-note" open>
+      <summary><span>🧪 Critical Bio, Enzymes &amp; NHS Note</span><span>▾</span></summary>
+      <div class="quick-note-body">
+        <div><strong>⚙️ Role:</strong> ${qn.job}</div>
+        <div><strong>🧬 Enzymes / Bio:</strong> ${qn.enzymes}</div>
+        <div><strong>🏥 NHS Critical:</strong> ${qn.nhs}</div>
+      </div>
+    </details>
+    <div class="action-row" style="margin-bottom:9px;">
+      <button class="btn" data-quiz-unit="${qn.unit}">🎯 Quiz This Topic (Study Path)</button>
+    </div>
+  `;
+}
+
+function insertModuleQuickNote(key) {
+  const html = moduleQuickNoteHtml(key);
+  if (!html) return;
+  const sum = rightPanelBody.querySelector('.inspect-summary');
+  if (sum) sum.insertAdjacentHTML('afterend', html);
+  else rightPanelBody.insertAdjacentHTML('beforeend', html);
+}
+
+// Delegated handler for any contextual "🎯 Quiz This Topic" button inside rightPanelBody!
+rightPanelBody.addEventListener('click', (e) => {
+  const btn = e.target.closest('[data-quiz-unit]');
+  if (!btn) return;
+  const u = STUDY_UNITS.find((x) => x.id === btn.dataset.quizUnit) || STUDY_UNITS[0];
+  switchMode('quiz');
+  startUnitQuiz(u);
+});
+
+function refreshCurrentRightPanel() {
+  if (currentMode === 'atlas') renderAtlasInspector(engine.selectedOrganId, engine.selectedSubmeshName);
+  else if (currentMode === 'skeleton') renderBoneSkeletonGuide();
+  else if (currentMode === 'nervous') renderNervousGuide();
+  else if (currentMode === 'surgical') renderSurgicalCircumcisionGuide();
+  else if (currentMode === 'skin_hand') renderSkinHandGuide();
+  else if (currentMode === 'blood') renderBloodGuide();
+  else if (currentMode === 'physio') renderPhysioGuide();
+}
+
+// === TOP BAR TOGGLES: 3-STATE LABELS (Clean -> Dots -> Off), 360° SPIN, THEME ===
+labelsToggleBtn.addEventListener('click', () => {
+  labelMode = labelMode === 'clean' ? 'dots' : labelMode === 'dots' ? 'off' : 'clean';
+  document.body.classList.toggle('labels-dots', labelMode === 'dots');
+  engine.setShowLabels(labelMode !== 'off');
+  labelsToggleBtn.classList.toggle('active', labelMode !== 'off');
+  labelsToggleBtn.textContent = labelMode === 'clean' ? '🏷️ Labels' : labelMode === 'dots' ? '📍 Dots' : '🚫 Labels';
+});
+
+spinToggleBtn.addEventListener('click', () => {
+  autoSpin = !autoSpin;
+  spinToggleBtn.classList.toggle('active', autoSpin);
+  engine.setAutoRotate(autoSpin);
+});
+
+themeToggleBtn.addEventListener('click', () => {
+  isDark = !isDark;
+  document.body.classList.toggle('dark-mode', isDark);
+  themeToggleBtn.textContent = isDark ? '☀️ Light' : '🌙 Dark';
+  engine.setTheme(isDark ? 'dark' : 'light');
+});
+
+// === 360° TURNTABLE SLIDER ===
+const rotSlider = document.getElementById('rotate360Slider');
+const rotVal = document.getElementById('rotate360Val');
+rotSlider.addEventListener('input', () => {
+  const deg = parseInt(rotSlider.value, 10);
+  rotVal.textContent = `${deg}°`;
+  engine.setTurntableAngle(deg);
+});
+
+// === SYSTEM 3-STATE TOGGLES (Solid · ◐ Ghost 20% · Off) ===
+function renderSystemList() {
+  systemList.innerHTML = '';
+  NIH_SYSTEMS.forEach((sys) => {
+    const mode = engine.atlasMod.state.systemMode[sys.id] || (engine.atlasMod.state.systemVisible[sys.id] ? 'solid' : 'hidden');
+    const label = lang === 'bm' && BM_SYSTEMS[sys.id] ? BM_SYSTEMS[sys.id] : sys.name;
+    const row = document.createElement('div');
+    row.className = 'layer-row';
+    row.innerHTML = `
+      <div class="layer-top">
+        <span class="layer-name-wrap">
+          <span class="layer-dot" style="background:${sys.color}"></span>
+          <span>${label}</span>
+        </span>
+        <div class="sys-tri" data-sys="${sys.id}">
+          <button class="sys-tri-btn ${mode === 'solid' ? 'active' : ''}" data-smode="solid" title="Solid (100%)">On</button>
+          <button class="sys-tri-btn ${mode === 'ghost' ? 'ghost-active' : ''}" data-smode="ghost" title="Ghost (20% Translucent)">◐</button>
+          <button class="sys-tri-btn ${mode === 'hidden' ? 'active' : ''}" data-smode="hidden" title="Hide System">Off</button>
+        </div>
+      </div>
+    `;
+    systemList.appendChild(row);
+  });
+
+  systemList.querySelectorAll('.sys-tri').forEach((grp) => {
+    grp.addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-smode]');
+      if (!btn) return;
+      engine.atlasMod.setSystemMode(grp.dataset.sys, btn.dataset.smode);
+      renderSystemList();
+    });
+  });
+}
+
+// === BILINGUAL EN / BM (BAHASA MELAYU ASASI PERUBATAN) TOGGLE ===
+function applyLanguageUI() {
+  const L = UI_LABELS[lang];
+  langToggleBtn.textContent = lang === 'bm' ? '🌐 BM' : '🌐 EN';
+  langToggleBtn.classList.toggle('active', lang === 'bm');
+  modeTabs.querySelectorAll('[data-mode]').forEach((b) => {
+    if (L[b.dataset.mode]) b.textContent = L[b.dataset.mode];
+  });
+  view3dBtn.textContent = L.view3d;
+  viewSliceBtn.textContent = L.viewSlice;
+  compareToggleBtn.textContent = L.compare;
+  quizViewBtn.textContent = L.quizThis;
+  leftPanelTitle.textContent = L.atlasControls;
+  globalSearchInput.placeholder = L.searchPlaceholder;
+  renderSystemList();
+  refreshCurrentRightPanel();
+  if (currentMode === 'quiz') renderStudyPathHub();
+}
+
+langToggleBtn.addEventListener('click', () => {
+  lang = lang === 'en' ? 'bm' : 'en';
+  applyLanguageUI();
+});
+
+// === COLLAPSIBLE DESKTOP PANELS (Give 95% Space to 3D Canvas!) ===
+document.getElementById('collapseLeftBtn').addEventListener('click', () => {
+  leftPanel.classList.add('collapsed');
+  reopenLeftBtn.classList.remove('hidden');
+});
+reopenLeftBtn.addEventListener('click', () => {
+  leftPanel.classList.remove('collapsed');
+  reopenLeftBtn.classList.add('hidden');
+});
+document.getElementById('collapseRightBtn').addEventListener('click', () => {
+  rightPanel.classList.add('collapsed');
+  reopenRightBtn.classList.remove('hidden');
+});
+reopenRightBtn.addEventListener('click', () => {
+  rightPanel.classList.remove('collapsed');
+  reopenRightBtn.classList.add('hidden');
+});
+
+// === INSTANT GLOBAL SEARCH ('/' SHORTCUT!) ===
+function getGlobalSearchItems() {
+  const items = [];
+  NIH_ORGAN_LIST.filter((o) => o.system !== 'integumentary').forEach((o) => {
+    const bm = BM_ORGANS[o.id] ? ` · ${BM_ORGANS[o.id]}` : '';
+    items.push({
+      title: o.name,
+      sub: `${o.latin}${bm} (${o.system})`,
+      tag: '3D Atlas',
+      go: () => {
+        if (currentMode !== 'atlas') switchMode('atlas');
+        if (compareState.active) exitCompareMode();
+        if (o.sex === 'female' && engine.atlasMod.state.sex !== 'female') {
+          engine.atlasMod.setSex('female');
+          document.querySelectorAll('#sexSwitch .chip-btn').forEach((b) => b.classList.toggle('active', b.dataset.sex === 'female'));
+        }
+        engine.selectOrgan(o.id, null, true);
+      },
+    });
+  });
+  [
+    ['full_skeleton', 'Full Human Skeleton (206 Bones)', 'Axial 80 + Appendicular 126'],
+    ['skull_bones', 'Skull Bones (22 Bones)', 'Frontal, Parietal, Occipital, Temporal, Sphenoid, Mandible'],
+    ['spine_pelvis', 'Spine (33 Vertebrae) & Pelvis', 'Cervical, Thoracic, Lumbar, Sacrum, Ilium, Ischium, Pubis'],
+    ['ribcage_shoulder', 'Ribcage & Shoulder Girdle', 'Sternum, 12 Ribs, Costal Cartilage, Clavicle, Scapula'],
+    ['hand_bones', 'Hand & Wrist Bones (27 Bones)', '8 Carpals (Scaphoid–Hamate), Metacarpals, Phalanges'],
+    ['foot_bones', 'Foot & Ankle Bones (26 Bones)', 'Calcaneus, Talus, Navicular, Cuboid, 3 Cuneiforms, Lisfranc'],
+    ['long_bone', 'Long Bone Cutaway (Femur)', 'Articular Cartilage, Red/Yellow Marrow, Epiphyseal Line, Periosteum'],
+    ['osteon', 'Microscopic Osteon (Haversian)', 'Lamellae, Osteocytes, Canaliculi, Haversian & Volkmann Canals'],
+  ].forEach(([sub, title, subText]) => {
+    items.push({
+      title,
+      sub: subText,
+      tag: 'Skeleton',
+      go: () => {
+        boneState.subMode = sub;
+        switchMode('skeleton');
+        const cam = engine.boneMod.getCameraForSubMode(sub, 'anterior');
+        if (cam) engine.flyTo(cam.pos, cam.target, 0.45);
+      },
+    });
+  });
+  [
+    ['female_repro', 'Female Reproductive System (Uterus & Ovaries)', 'Endometrium, Cervix, Fallopian Tubes, Fimbriae'],
+    ['embryology', 'Pregnancy & Fertilization (Day 0–9 Implantation → 40w Birth)', 'Ovary Ovulation, Fallopian Ampulla, Zygote, Morula, Blastocyst, Placenta & Birth'],
+    ['spermatogenesis', 'Spermatogenesis & Meiosis (Testis · Tubule · 4 Sperm)', 'Seminiferous Tubules, Sertoli & Leydig Cells, Meiosis I & II, Acrosome & Flagellum'],
+    ['male_repro', 'Male Reproductive System (Before / After)', 'Bladder, Prostate, Paired Testes, Epididymis, Vas Deferens'],
+    ['eye_3d', 'Human Eye Cross-Section & Light Rays', 'Cornea, Iris, Ciliary Body, Lens, Choroid, Retina, Fovea, CN II'],
+    ['ear_3d', 'Human Ear Cross-Section & Sound Waves', 'Pinna, Eardrum, Malleus/Incus/Stapes, Semicircular Canals, Cochlea'],
+    ['nose_mouth_3d', 'Nose, Sinuses, Mouth & Throat (ENT)', 'Turbinates, Palate, Tongue, Epiglottis, Trachea vs Esophagus'],
+    ['skin_histology', 'Skin Histology & Sweating / Goosebumps', 'Epidermis, Dermis, Coiled Eccrine & Apocrine Sweat Glands'],
+    ['nail_3d', 'Fingernail & Toenail Anatomy (Hand & 5 Toes)', 'Nail Plate, Lunula, Matrix, Nail Bed, Cuticle, Digital Vessels & Distal Phalanx'],
+    ['hair_3d', 'Human Hair Follicle & Keratin Structure', 'Hair Papilla, Sebaceous Gland, Arrector Pili, Cuticle Scales, Cortex & α-Helix'],
+    ['hand_wrist', 'Carpal Tunnel Release (Palmar Hand)', 'Median Nerve, Transverse Carpal Ligament, Thenar Muscles'],
+    ['leg_knee', 'Surgical Leg, Knee & Dorsalis Pedis', 'ACL/MCL, Common Fibular Nerve, Achilles Tendon'],
+  ].forEach(([sub, title, subText]) => {
+    items.push({
+      title,
+      sub: subText,
+      tag: 'Organs & ENT',
+      go: () => {
+        skinHandState.subMode = sub;
+        switchMode('skin_hand');
+        if (sub === 'embryology') {
+          engine.setSkinHandView('embryology');
+          engine.embryoMod.setParams({ week: skinHandState.embryoWeek, playing: skinHandState.embryoPlaying });
+        } else if (sub === 'spermatogenesis') {
+          engine.setSkinHandView('spermatogenesis');
+          engine.spermMod.setParams({ focus: skinHandState.spermFocus, playing: skinHandState.spermPlaying });
+        } else if (sub === 'nail_3d' || sub === 'hair_3d') {
+          engine.setSkinHandView('nail_hair');
+          engine.nailHairMod.setParams({ subMode: sub, nailDigit: skinHandState.nailDigit, nailExploded: skinHandState.nailExploded, hairDamaged: skinHandState.hairDamaged, hairGoosebumps: skinHandState.hairGoosebumps });
+        } else {
+          engine.setSkinHandView('default');
+          const cam = engine.skinHandMod.getCameraForSubMode(sub);
+          if (cam) engine.flyTo(cam.pos, cam.target, 0.45);
+        }
+        renderSkinHandGuide();
+        renderBottomDock();
+      },
+    });
+  });
+  [
+    ['forceps_guided', 'Circumcision · 01 Forceps-Guided (WHO)', 'Traction forceps, Kocher clamp, distal scalpel'],
+    ['sleeve_resection', 'Circumcision · 02 Sleeve Resection', 'Dual circumferential incision, Buck\'s fascia'],
+    ['dorsal_slit', 'Circumcision · 03 Dorsal Slit (Phimosis)', '10 & 2 o\'clock hemostats, 12 o\'clock scissors'],
+    ['plastibell', 'Circumcision · 04 Plastibell Open-Ring', 'Sutureless ring clamp, silk tie, break-off handle'],
+    ['stapler_zsr', 'Circumcision · 05 ZSR Circular Stapler', 'Inner bell shield, host shell, titanium micro-staples'],
+  ].forEach(([m, title, subText]) => {
+    items.push({
+      title,
+      sub: subText,
+      tag: 'Circumcision',
+      go: () => {
+        surgicalState.method = m;
+        surgicalState.stage = 2;
+        switchMode('surgical');
+      },
+    });
+  });
+  [
+    ['brain_3d', 'Allen 3D Human Brain (141 Regions + Deep Limbic)', 'Frontal, Parietal, Temporal, Occipital, Cerebellum, Brainstem, Thalamus, Hippocampus'],
+    ['cns_pns', 'Full-Body Nervous System (CNS & PNS Plexuses)', 'Brain, Spinal Cord, Vagus CN X, Brachial Plexus, Sciatic & Femoral Nerves'],
+    ['neuron_synapse', 'Myelinated Motor Neuron & Synaptic Cleft', 'Saltatory Conduction, Nodes of Ranvier, Multiple Sclerosis Demyelination, ACh'],
+  ].forEach(([sub, title, subText]) => {
+    items.push({
+      title,
+      sub: subText,
+      tag: 'Nervous',
+      go: () => {
+        nervousState.subMode = sub;
+        switchMode('nervous');
+        const cam = engine.nervousMod.getCameraForSubMode(sub);
+        if (cam) engine.flyTo(cam.pos, cam.target, 0.45);
+      },
+    });
+  });
+  [
+    ['gi_tract', 'Eating & 5-Stage Digestive Process (Real CT GI)', 'Mouth/Esophagus Peristalsis, Stomach HCl/Pepsin, Bile/Pancreas, Portal Vein & Colon'],
+    ['villus_micro', 'Microscopic Gut Villus & Celiac Disease', 'Brush-Border Microvilli, Enterocytes, Glucose Blood Capillary vs. Fat Lacteal'],
+    ['liver_bile', 'Liver Function, Hepatic Lobule & Green Bile', 'Counter-Current Portal Triad, Central Vein, CYP450 Detox & Gallbladder CCK Squeeze'],
+    ['renal_urinary', 'Kidney Filtration, 3D Nephron & Bladder Function', 'Real CT Kidneys & Bladder, Loop of Henle, High-ADH Aquaporin-2 & Micturition'],
+  ].forEach(([sub, title, subText]) => {
+    items.push({
+      title,
+      sub: subText,
+      tag: 'Physio & GI',
+      go: () => {
+        physioState.sub = 'digestive';
+        physioState.digestSub = sub;
+        switchMode('physio');
+        engine.setPhysioSub('digestive');
+        engine.digestMod.setParams({
+          subMode: sub,
+          playing: physioState.digestPlaying,
+          celiacAtrophy: physioState.celiacAtrophy,
+          cckMeal: physioState.cckMeal,
+          renalMode: physioState.renalMode,
+        });
+        const cam = engine.digestMod.getCameraForSubMode(sub);
+        if (cam) engine.flyTo(cam.pos, cam.target, 0.45);
+        renderPhysioGuide();
+        renderBottomDock();
+      },
+    });
+  });
+  items.push(
+    { title: 'Endocrine System & Hormone Feedback (Diabetes · Thyroid)', sub: 'Hypothalamus, Pituitary, Thyroid T3/T4, Adrenals, Pancreatic Islet & GLUT4', tag: 'Physio & GI', go: () => { physioState.sub = 'endo_immune'; physioState.endoImmSub = 'endocrine'; switchMode('physio'); engine.setPhysioSub('endo_immune'); engine.endoImmMod.setParams({ subMode: 'endocrine', endocrineMode: physioState.endocrineMode }); renderPhysioGuide(); renderBottomDock(); } },
+    { title: 'Immune & Lymphatic System (Macrophage · IgG Antibodies)', sub: 'Lymph Nodes, Thymus, Spleen, Bone Marrow, CD4+ T-Cell, B-Cell & Vaccine Memory', tag: 'Physio & GI', go: () => { physioState.sub = 'endo_immune'; physioState.endoImmSub = 'immune'; switchMode('physio'); engine.setPhysioSub('endo_immune'); engine.endoImmMod.setParams({ subMode: 'immune', immuneMode: physioState.immuneMode }); renderPhysioGuide(); renderBottomDock(); } },
+    { title: 'Heart Electrical Conduction, 4 Valves & Live ECG (P-QRS-T)', sub: 'SA Node, AV Node, Bundle of His, Purkinje, Mitral/Aortic S1/S2, AFib & AV Block', tag: 'Blood', go: () => { bloodState.viewMode = 'ecg_valves'; switchMode('blood'); engine.bloodMod.setParams({ viewMode: 'ecg_valves', rhythm: bloodState.rhythm }); engine.setCameraPreset('ecg'); renderBloodGuide(); renderBottomDock(); } },
+    { title: 'Full-Body Blood Circulation & Heart', sub: 'BPM, Cardiac Output, Carotid/Brachial/Radial/Femoral pulses', tag: 'Blood', go: () => { bloodState.viewMode = 'circulation'; switchMode('blood'); engine.bloodMod.setParams({ viewMode: 'circulation' }); engine.setCameraPreset('front'); renderBloodGuide(); renderBottomDock(); } },
+    { title: 'Arm & Elbow Biomechanics (Biceps · Triceps)', sub: 'Real Z-Anatomy Humerus, Radius, Ulna, 27-Bone Hand · Class 3 Lever', tag: 'Muscle/Chem', go: () => { physioState.sub = 'muscle'; physioState.region = 'arm'; switchMode('physio'); engine.setPhysioSub('muscle'); engine.muscleMod.setParams({ region: 'arm', autoAnimate: true }); engine.flyTo(engine.muscleMod.getCameraForRegion('arm').pos, engine.muscleMod.getCameraForRegion('arm').target, 0.45); renderBottomDock(); } },
+    { title: 'Leg & Knee Biomechanics (Quads · Hamstrings)', sub: 'Real Z-Anatomy Femur, Patella, Tibia, Fibula & 26-Bone Foot', tag: 'Muscle/Chem', go: () => { physioState.sub = 'muscle'; physioState.region = 'knee'; switchMode('physio'); engine.setPhysioSub('muscle'); engine.muscleMod.setParams({ region: 'knee', autoAnimate: true }); engine.flyTo(engine.muscleMod.getCameraForRegion('knee').pos, engine.muscleMod.getCameraForRegion('knee').target, 0.45); renderBottomDock(); } },
+    { title: 'Ankle & Foot Biomechanics (Achilles · Class 2 Lever)', sub: 'Real Z-Anatomy Tibia, Fibula, 26-Bone Foot, Gastrocnemius & Soleus', tag: 'Muscle/Chem', go: () => { physioState.sub = 'muscle'; physioState.region = 'ankle'; switchMode('physio'); engine.setPhysioSub('muscle'); engine.muscleMod.setParams({ region: 'ankle', autoAnimate: true }); engine.flyTo(engine.muscleMod.getCameraForRegion('ankle').pos, engine.muscleMod.getCameraForRegion('ankle').target, 0.45); renderBottomDock(); } },
+    { title: 'Chest & Breathing (Real CT Lungs & Diaphragm)', sub: 'Real Z-Anatomy Ribcage, NIH CT Lungs/Trachea, Boyle\'s Law & Phrenic C3–C5', tag: 'Muscle/Chem', go: () => { physioState.sub = 'muscle'; physioState.region = 'breathing'; switchMode('physio'); engine.setPhysioSub('muscle'); engine.muscleMod.setParams({ region: 'breathing', autoAnimate: true }); engine.flyTo(engine.muscleMod.getCameraForRegion('breathing').pos, engine.muscleMod.getCameraForRegion('breathing').target, 0.45); renderBottomDock(); } },
+    { title: 'Alveolar Gas Exchange (O₂ / CO₂)', sub: 'Hemoglobin binding Hb(O₂)₄ & Bicarbonate buffer', tag: 'Chemistry', go: () => { physioState.sub = 'chemical'; physioState.chemSub = 'gas_exchange'; switchMode('physio'); engine.setPhysioSub('chemical'); engine.chemMod.setParams({ subMode: 'gas_exchange' }); renderPhysioGuide(); renderBottomDock(); } },
+    { title: 'Muscle Contraction Chemistry (Ca²⁺ + ATP)', sub: 'Neuromuscular junction, Troponin, Actin-Myosin power stroke', tag: 'Chemistry', go: () => { physioState.sub = 'chemical'; physioState.chemSub = 'muscle_atp'; switchMode('physio'); engine.setPhysioSub('chemical'); engine.chemMod.setParams({ subMode: 'muscle_atp' }); renderPhysioGuide(); renderBottomDock(); } }
+  );
+  return items;
+}
+
+let activeSearchItems = [];
+function openSearchModal() {
+  searchModal.classList.remove('hidden');
+  globalSearchInput.value = '';
+  renderSearchResults('');
+  setTimeout(() => globalSearchInput.focus(), 30);
+}
+function closeSearchModal() {
+  searchModal.classList.add('hidden');
+}
+function renderSearchResults(q) {
+  const term = q.trim().toLowerCase();
+  const all = getGlobalSearchItems();
+  activeSearchItems = term
+    ? all.filter((it) => `${it.title} ${it.sub} ${it.tag}`.toLowerCase().includes(term)).slice(0, 14)
+    : all.slice(0, 12);
+  searchResultsEl.innerHTML = activeSearchItems.length
+    ? activeSearchItems
+        .map(
+          (it, idx) => `
+        <div class="search-item" data-sidx="${idx}">
+          <div>
+            <div class="search-item-title">${it.title}</div>
+            <div class="search-item-sub">${it.sub}</div>
+          </div>
+          <span class="search-item-tag">${it.tag}</span>
+        </div>`
+        )
+        .join('')
+    : `<div style="padding:16px;text-align:center;font-size:12.5px;color:var(--text-muted);">No matching organ, bone, or lab found.</div>`;
+  searchResultsEl.querySelectorAll('[data-sidx]').forEach((el) => {
+    el.addEventListener('click', () => {
+      const chosen = activeSearchItems[parseInt(el.dataset.sidx, 10)];
+      closeSearchModal();
+      if (chosen) chosen.go();
+    });
+  });
+}
+
+document.getElementById('openSearchBtn').addEventListener('click', openSearchModal);
+document.getElementById('closeSearchBtn').addEventListener('click', closeSearchModal);
+searchModal.addEventListener('click', (e) => {
+  if (e.target === searchModal) closeSearchModal();
+});
+globalSearchInput.addEventListener('input', () => renderSearchResults(globalSearchInput.value));
+globalSearchInput.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter' && activeSearchItems.length > 0) {
+    closeSearchModal();
+    activeSearchItems[0].go();
+  }
+});
+
+// Keyboard shortcuts: '/' opens Search, 'Escape' closes Search, 'ArrowUp/Down' steps Pro Slice View!
+window.addEventListener('keydown', (e) => {
+  const tag = (e.target && e.target.tagName) || '';
+  if (e.key === 'Escape' && !searchModal.classList.contains('hidden')) {
+    closeSearchModal();
+    return;
+  }
+  if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+  if (e.key === '/') {
+    e.preventDefault();
+    openSearchModal();
+    return;
+  }
+  if (currentMode === 'atlas' && sliceViewActive && (e.key === 'ArrowUp' || e.key === 'ArrowDown' || e.key === 'ArrowLeft' || e.key === 'ArrowRight')) {
+    e.preventDefault();
+    const delta = e.key === 'ArrowUp' || e.key === 'ArrowRight' ? 0.015 : -0.015;
+    stepActiveSlice(delta);
+  }
+});
+
+// === SYNCHRONIZED FULL-BODY 3D SLICE ↔ 2D CT & T2-MRI VIEWER + ORGAN DEEP-DIVE LAUNCHER ===
+function launchOrganDeepDive(organId, dd) {
+  if (!dd) return;
+  if (sliceViewActive) setSliceViewMode(false);
+  if (dd.mode === 'blood') {
+    bloodState.viewMode = dd.viewMode || 'ecg_valves';
+    switchMode('blood');
+    engine.bloodMod.setParams({ viewMode: bloodState.viewMode, rhythm: bloodState.rhythm });
+    if (bloodState.viewMode === 'ecg_valves') engine.setCameraPreset('ecg');
+    renderBloodGuide();
+    renderBottomDock();
+  } else if (dd.mode === 'physio') {
+    physioState.sub = dd.sub || 'digestive';
+    if (dd.digestSub) physioState.digestSub = dd.digestSub;
+    if (dd.chemSub) physioState.chemSub = dd.chemSub;
+    if (dd.eiSub) physioState.eiSub = dd.eiSub;
+    switchMode('physio');
+    engine.setPhysioSub(physioState.sub);
+    if (physioState.sub === 'digestive') engine.digestMod.setParams({ subMode: physioState.digestSub });
+    if (physioState.sub === 'chemical') engine.chemMod.setParams({ subMode: physioState.chemSub });
+    if (physioState.sub === 'endo_immune') engine.endoImmMod.setParams({ subMode: physioState.eiSub });
+    renderPhysioGuide();
+    renderBottomDock();
+  } else if (dd.mode === 'skin_hand') {
+    skinHandState.subMode = dd.sub || 'eye';
+    switchMode('skin_hand');
+    if (skinHandState.subMode === 'embryology') {
+      engine.setSkinHandView('embryology');
+    } else if (skinHandState.subMode === 'spermatogenesis') {
+      engine.setSkinHandView('spermatogenesis');
+    } else if (skinHandState.subMode === 'nail_3d' || skinHandState.subMode === 'hair_3d') {
+      engine.setSkinHandView('nail_hair');
+      engine.nailHairMod.setParams({ subMode: skinHandState.subMode });
+    } else {
+      engine.setSkinHandView('default');
+      engine.skinHandMod.setParams({ subMode: skinHandState.subMode });
+    }
+    renderSkinHandGuide();
+    renderBottomDock();
+  } else {
+    switchMode(dd.mode);
+  }
+}
+
+const radiologyViewer = new RadiologySliceViewer(radiologyTray, engine.atlasMod, {
+  onJumpAxial: (y) => {
+    sliceActiveAxis = 'axial';
+    ['axial', 'sagittal', 'coronal'].forEach((k) => {
+      engine.atlasMod.setSlice(k, k === 'axial', k === 'axial' ? y : engine.atlasMod.state.slicePos[k]);
+    });
+    syncSliceCheckboxes();
+    renderBottomDock();
+    radiologyViewer.render('axial', y, engine.selectedOrganId);
+  },
+  onHoverOrgan: (organId, x, y) => {
+    if (!organId || !NIH_ORGANS[organId]) {
+      hoverTooltip.style.display = 'none';
+      return;
+    }
+    const meta = NIH_ORGANS[organId];
+    const prof = RADIOLOGY_PROFILES[organId];
+    const info = lookupStructureInfo(meta.name, meta.summary);
+    showTextbookHoverTooltip({
+      title: `${meta.name} (${prof?.hu || '+45 HU'})`,
+      category: 'CT / MRI Slice',
+      shortFn: `${info.shortFn} · MRI: ${prof?.mri || 'Soft tissue'}`,
+    }, x, y);
+  },
+  onSelectOrgan: (organId) => {
+    // Click any organ in CT/MRI -> Zoom 3D camera directly to that organ & show Deep-Dive button!
+    engine.selectOrgan(organId, null, true);
+  },
+  onDeepDive: (organId, dd) => launchOrganDeepDive(organId, dd),
+});
+
+// === FLOATING PRO ATLAS BAR: 3D VIEW | SLICE VIEW | 3D COMPARE | QUIZ THIS VIEW ===
+function setSliceViewMode(enabled) {
+  sliceViewActive = enabled;
+  view3dBtn.classList.toggle('active', !enabled);
+  viewSliceBtn.classList.toggle('active', enabled);
+  if (enabled) {
+    if (compareState.active) exitCompareMode();
+    // Default to T8 Heart (0.475m) on first open so Heart, Lungs & Sternum slice immediately!
+    if (sliceActiveAxis === 'axial' && Math.abs(engine.atlasMod.state.slicePos.axial - 0.42) < 0.03) {
+      engine.atlasMod.state.slicePos.axial = 0.475;
+    }
+    engine.atlasMod.setSlice('axial', sliceActiveAxis === 'axial', engine.atlasMod.state.slicePos.axial);
+    engine.atlasMod.setSlice('sagittal', sliceActiveAxis === 'sagittal', engine.atlasMod.state.slicePos.sagittal);
+    engine.atlasMod.setSlice('coronal', sliceActiveAxis === 'coronal', engine.atlasMod.state.slicePos.coronal);
+    syncSliceCheckboxes();
+    // Frame 3D full body cleanly in the upper half of the viewport above the live CT & MRI Split Tray!
+    engine.flyTo([0.14, 0.50, 2.15], [-0.02, -0.08, -0.02], 0.5);
+    bottomDock.classList.add('atlas-slice-dock');
+    radiologyViewer.setVisible(true);
+    radiologyViewer.render(sliceActiveAxis, engine.atlasMod.state.slicePos[sliceActiveAxis], engine.selectedOrganId);
+  } else {
+    ['axial', 'sagittal', 'coronal'].forEach((ax) => engine.atlasMod.setSlice(ax, false, engine.atlasMod.state.slicePos[ax]));
+    engine.atlasMod.setCtContrast(false);
+    syncSliceCheckboxes();
+    bottomDock.classList.remove('atlas-slice-dock');
+    radiologyViewer.setVisible(false);
+    engine.flyTo([0.12, 0.3, 1.85], [-0.02, 0.16, -0.02], 0.45);
+  }
+  renderBottomDock();
+}
+
+function syncSliceCheckboxes() {
+  const s = engine.atlasMod.state.sliceEnabled;
+  const p = engine.atlasMod.state.slicePos;
+  document.getElementById('sliceAxialToggle').checked = s.axial;
+  document.getElementById('sliceSagToggle').checked = s.sagittal;
+  document.getElementById('sliceCorToggle').checked = s.coronal;
+  document.getElementById('sliceAxialRange').value = p.axial;
+  document.getElementById('sliceSagRange').value = p.sagittal;
+  document.getElementById('sliceCorRange').value = p.coronal;
+}
+
+function stepActiveSlice(delta) {
+  const bounds = { axial: [-0.85, 0.92], sagittal: [-0.3, 0.3], coronal: [-0.22, 0.22] };
+  const [min, max] = bounds[sliceActiveAxis];
+  const next = Math.max(min, Math.min(max, +(engine.atlasMod.state.slicePos[sliceActiveAxis] + delta).toFixed(3)));
+  engine.atlasMod.setSlice(sliceActiveAxis, true, next);
+  syncSliceCheckboxes();
+  renderBottomDock();
+  if (sliceViewActive) radiologyViewer.render(sliceActiveAxis, next, engine.selectedOrganId);
+}
+
+view3dBtn.addEventListener('click', () => setSliceViewMode(false));
+viewSliceBtn.addEventListener('click', () => setSliceViewMode(true));
+
+async function enterCompareMode() {
+  if (sliceViewActive) setSliceViewMode(false);
+  compareState.active = true;
+  compareToggleBtn.classList.add('active');
+  rightPanel.classList.remove('collapsed');
+  reopenRightBtn.classList.add('hidden');
+  await engine.atlasMod.setCompare(compareState.organA, compareState.organB);
+  renderComparePanel();
+}
+
+function exitCompareMode() {
+  compareState.active = false;
+  compareToggleBtn.classList.remove('active');
+  engine.atlasMod.setCompare(null, null);
+  if (currentMode === 'atlas') renderAtlasInspector(engine.selectedOrganId, engine.selectedSubmeshName);
+}
+
+compareToggleBtn.addEventListener('click', () => {
+  if (compareState.active) exitCompareMode();
+  else enterCompareMode();
+});
+
+quizViewBtn.addEventListener('click', () => {
+  switchMode('quiz');
+  startUnitQuiz(STUDY_UNITS[0]);
+});
+
+// Onboarding Card (First-Visit only)
+try {
+  if (localStorage.getItem('anatolab_onboard_v4') !== 'done') {
+    onboardCard.classList.remove('hidden');
+  }
+} catch {}
+document.getElementById('dismissOnboardBtn').addEventListener('click', () => {
+  onboardCard.classList.add('hidden');
+  try {
+    localStorage.setItem('anatolab_onboard_v4', 'done');
+  } catch {}
+});
+
+// === MALE / FEMALE SWITCH ===
+document.getElementById('sexSwitch').addEventListener('click', (e) => {
+  const btn = e.target.closest('[data-sex]');
+  if (!btn) return;
+  document.querySelectorAll('#sexSwitch .chip-btn').forEach((b) => b.classList.remove('active'));
+  btn.classList.add('active');
+  activePinCard = null;
+  if (quickStudyCard) quickStudyCard.classList.add('hidden');
+  engine.atlasMod.setSex(btn.dataset.sex);
+  renderAtlasInspector(null);
+});
+
+// === 3D SURGICAL SLICING PLANES ===
+const bindSlice = (axis, toggleId, rangeId) => {
+  const t = document.getElementById(toggleId);
+  const r = document.getElementById(rangeId);
+  t.addEventListener('change', () => engine.atlasMod.setSlice(axis, t.checked, parseFloat(r.value)));
+  r.addEventListener('input', () => {
+    if (!t.checked) t.checked = true;
+    engine.atlasMod.setSlice(axis, true, parseFloat(r.value));
+  });
+};
+bindSlice('axial', 'sliceAxialToggle', 'sliceAxialRange');
+bindSlice('sagittal', 'sliceSagToggle', 'sliceSagRange');
+bindSlice('coronal', 'sliceCorToggle', 'sliceCorRange');
+
+// === EXPLODE, X-RAY, HD LAYERS, CAMERA ===
+const explodeSlider = document.getElementById('explodeSlider');
+const explodeVal = document.getElementById('explodeVal');
+explodeSlider.addEventListener('input', () => {
+  const v = parseFloat(explodeSlider.value);
+  engine.atlasMod.setExplode(v);
+  explodeVal.textContent = `${Math.round(v * 100)}%`;
+});
+
+const xrayBtn = document.getElementById('xrayBtn');
+xrayBtn.addEventListener('click', () => {
+  const next = !engine.atlasMod.state.xray;
+  xrayBtn.classList.toggle('active', next);
+  engine.atlasMod.setXray(next);
+});
+
+document.getElementById('loadVascBtn').addEventListener('click', (e) => {
+  e.target.classList.add('active');
+  engine.atlasMod.loadOrgan('blood_vasculature', true);
+  renderSystemList();
+});
+
+document.getElementById('loadSkinBtn').addEventListener('click', (e) => {
+  const next = !engine.atlasMod.state.systemVisible.integumentary;
+  e.target.classList.toggle('active', next);
+  engine.atlasMod.setSystemVisible('integumentary', next);
+  renderSystemList();
+});
+
+document.getElementById('cameraPresets').addEventListener('click', (e) => {
+  const btn = e.target.closest('[data-cam]');
+  if (!btn) return;
+  if (btn.dataset.cam === 'pelvis') {
+    // Auto-switch to Female, peel blocking digestive layer, X-ray pelvis, and zoom straight onto Uterus & Ovaries!
+    document.querySelectorAll('#sexSwitch .chip-btn').forEach((b) => b.classList.toggle('active', b.dataset.sex === 'female'));
+    engine.atlasMod.setSex('female');
+    engine.atlasMod.setSystemVisible('digestive', false);
+    engine.atlasMod.setSystemVisible('skeletal', false);
+    engine.atlasMod.setSystemVisible('reproductive', true);
+    renderSystemList();
+    setTimeout(() => engine.selectOrgan('uterus', null, true), 450);
+    return;
+  }
+  engine.setCameraPreset(btn.dataset.cam);
+});
+
+document.getElementById('resetAtlasBtn').addEventListener('click', () => {
+  activePinCard = null;
+  if (quickStudyCard) quickStudyCard.classList.add('hidden');
+  compareState.active = false;
+  compareToggleBtn.classList.remove('active');
+  sliceViewActive = false;
+  view3dBtn.classList.add('active');
+  viewSliceBtn.classList.remove('active');
+  engine.atlasMod.resetAll();
+  explodeSlider.value = 0;
+  explodeVal.textContent = '0%';
+  rotSlider.value = 0;
+  rotVal.textContent = '0°';
+  xrayBtn.classList.remove('active');
+  syncSliceCheckboxes();
+  renderSystemList();
+  engine.selectOrgan(null);
+  engine.setCameraPreset('front');
+  renderBottomDock();
+});
+
+// =========================================================================
+// 3D SPATIAL COMPARE PANEL (GOLD vs CYAN + EXACT CM AXES — EASYANAT STYLE!)
+// =========================================================================
+function renderComparePanel() {
+  rightPanelTitle.textContent = lang === 'bm' ? '⚖️ Perbandingan Ruang 3D' : '⚖️ 3D Spatial Compare';
+  const sex = engine.atlasMod.state.sex;
+  const orgs = NIH_ORGAN_LIST.filter((o) => o.system !== 'integumentary' && (o.sex === 'both' || o.sex === sex));
+  const m = engine.atlasMod.getCompareMetrics();
+
+  const makeAxisCard = (title, label, valCm, negName, posName) => {
+    const pct = Math.min(48, Math.abs(valCm) * 1.4);
+    const leftPct = valCm >= 0 ? 50 : 50 - pct;
+    return `
+      <div class="axis-card">
+        <div class="axis-head">
+          <span>${title}</span>
+          <span style="color:var(--accent);">${label}</span>
+        </div>
+        <div class="axis-bar-track">
+          <div class="axis-bar-fill" style="left:${leftPct}%;width:${Math.max(4, pct)}%;"></div>
+        </div>
+        <div style="display:flex;justify-content:space-between;font-size:10px;color:var(--text-muted);margin-top:3px;">
+          <span>${negName}</span><span>${posName}</span>
+        </div>
+      </div>
+    `;
+  };
+
+  rightPanelBody.innerHTML = `
+    <span class="badge">GOLD 🟡 VS. CYAN 🔵 · LIVE CM ANATOMY AXES</span>
+    <p class="inspect-summary">Compare any two real NIH 3D organs over a ghosted body to master <strong>anterior/posterior, superior/inferior &amp; medial/lateral</strong> exam relationships!</p>
+
+    <div class="compare-select-row">
+      <select id="cmpSelA" class="compare-select gold">
+        ${orgs.map((o) => `<option value="${o.id}" ${o.id === compareState.organA ? 'selected' : ''}>🟡 ${o.name}</option>`).join('')}
+      </select>
+      <button class="chip-btn" id="cmpSwapBtn" title="Swap A and B">⇄</button>
+      <select id="cmpSelB" class="compare-select cyan">
+        ${orgs.map((o) => `<option value="${o.id}" ${o.id === compareState.organB ? 'selected' : ''}>🔵 ${o.name}</option>`).join('')}
+      </select>
+    </div>
+
+    ${
+      m
+        ? `
+      <div class="info-box clinical-box" style="margin-bottom:9px;">
+        <h4>📐 3D Spatial Relationship (${m.a.name} relative to ${m.b.name})</h4>
+        <p style="font-size:12.6px;font-weight:700;margin-bottom:4px;">Center-to-Center Distance: <span style="color:var(--accent);">${m.distCm} cm</span></p>
+        <p style="font-size:11.6px;"><strong>${m.a.name}</strong> lies <strong>${m.supLabel}</strong>, <strong>${m.antLabel}</strong>, and <strong>${m.latLabel}</strong> relative to <strong>${m.b.name}</strong>.</p>
+      </div>
+      ${makeAxisCard('Vertical Axis (Superior / Inferior)', m.supLabel, m.dyCm, 'Inferior', 'Superior')}
+      ${makeAxisCard('Depth Axis (Anterior / Posterior)', m.antLabel, m.dzCm, 'Posterior', 'Anterior')}
+      ${makeAxisCard('Transverse Axis (Right / Left)', m.latLabel, m.dxCm, 'Anat. Right', 'Anat. Left')}
+    `
+        : ''
+    }
+
+    <div class="section-label">Compare Camera Angles</div>
+    <div class="chip-grid" style="margin-bottom:10px;">
+      <button class="chip-btn" data-ccam="front">Front</button>
+      <button class="chip-btn" data-ccam="left">Side</button>
+      <button class="chip-btn" data-ccam="top">Axial Top</button>
+      <button class="chip-btn" data-ccam="back">Back</button>
+    </div>
+    <div class="action-row">
+      <button class="btn" id="cmpExitBtn">✕ Exit Compare Mode</button>
+    </div>
+  `;
+
+  document.getElementById('cmpSelA').addEventListener('change', async (e) => {
+    compareState.organA = e.target.value;
+    await engine.atlasMod.setCompare(compareState.organA, compareState.organB);
+    renderComparePanel();
+  });
+  document.getElementById('cmpSelB').addEventListener('change', async (e) => {
+    compareState.organB = e.target.value;
+    await engine.atlasMod.setCompare(compareState.organA, compareState.organB);
+    renderComparePanel();
+  });
+  document.getElementById('cmpSwapBtn').addEventListener('click', async () => {
+    [compareState.organA, compareState.organB] = [compareState.organB, compareState.organA];
+    await engine.atlasMod.setCompare(compareState.organA, compareState.organB);
+    renderComparePanel();
+  });
+  rightPanelBody.querySelectorAll('[data-ccam]').forEach((b) => {
+    b.addEventListener('click', () => engine.setCameraPreset(b.dataset.ccam));
+  });
+  document.getElementById('cmpExitBtn').addEventListener('click', exitCompareMode);
+}
+
+// =========================================================================
+// RIGHT PANEL RENDERERS
+// =========================================================================
+function renderAtlasInspector(organId, submeshName = null) {
+  if (compareState.active) {
+    renderComparePanel();
+    return;
+  }
+  rightPanelTitle.textContent = UI_LABELS[lang].inspectorTitle;
+
+  if (!organId || !NIH_ORGANS[organId]) {
+    const sex = engine.atlasMod.state.sex;
+    const quickList = NIH_ORGAN_LIST.filter((o) => o.sex === 'both' || o.sex === sex);
+    rightPanelBody.innerHTML = `
+      ${pinFocusHtml()}
+      <div class="info-box clinical-box">
+        <h4>🏥 NIH Visible Human 3D Atlas (${sex === 'male' ? 'Male' : 'Female'})</h4>
+        <p>Press <strong>/</strong> to search any structure, use <strong>◐ Ghost</strong> on systems in the left bar, or launch <strong>⚖️ Compare</strong> &amp; <strong>🩻 Slice View</strong> above! Click any organ for its <strong>Enzyme &amp; NHS Quick-Note</strong>.</p>
+      </div>
+      <div class="section-label">Quick Explore Organs (Click to Zoom &amp; Inspect)</div>
+      <div class="organ-card-list">
+        ${quickList
+          .map((o) => {
+            const bm = lang === 'bm' && BM_ORGANS[o.id] ? ` · ${BM_ORGANS[o.id]}` : '';
+            return `
+          <div class="organ-card" data-jump="${o.id}">
+            <div>
+              <div class="organ-card-title">${o.name}${bm}</div>
+              <div class="organ-card-sub">${o.latin} · ${lang === 'bm' && BM_SYSTEMS[o.system] ? BM_SYSTEMS[o.system] : o.system}</div>
+            </div>
+            <span style="color:var(--accent);font-weight:700;">→</span>
+          </div>`;
+          })
+          .join('')}
+      </div>
+    `;
+    rightPanelBody.querySelectorAll('[data-jump]').forEach((card) => {
+      card.addEventListener('click', () => {
+        activePinCard = null;
+  if (quickStudyCard) quickStudyCard.classList.add('hidden');
+        engine.selectOrgan(card.dataset.jump, null, true);
+      });
+    });
+    return;
+  }
+
+  const o = NIH_ORGANS[organId];
+  const isIso = engine.atlasMod.state.isolatedOrgan === organId;
+  const qn = CLINICAL_QUICK_NOTES[organId];
+  const bmTitle = lang === 'bm' && BM_ORGANS[organId] ? ` (${BM_ORGANS[organId]})` : '';
+
+  rightPanelBody.innerHTML = `
+    ${pinFocusHtml()}
+    <span class="badge">${o.system.toUpperCase()} · NIH VISIBLE HUMAN 3D</span>
+    <div class="inspect-title">${o.name}${bmTitle}</div>
+    <div class="inspect-latin">${o.latin}</div>
+    ${submeshName ? `<div class="submesh-badge">Selected Part: ${submeshName}</div>` : ''}
+    <p class="inspect-summary">${o.summary}</p>
+
+    <div class="action-row">
+      <button class="btn" id="btnPeelOrgan">🙈 Peel</button>
+      <button class="btn ${isIso ? 'btn-primary' : ''}" id="btnIsoOrgan">${isIso ? '↩ All' : '🔍 Isolate'}</button>
+      <button class="btn" id="btnCmpWith">⚖️ Compare</button>
+      <button class="btn" id="btnZoomOrgan">🎯 Zoom</button>
+    </div>
+
+    ${
+      RADIOLOGY_PROFILES[organId]?.deepDive
+        ? `<div class="action-row" style="margin-top:-2px;margin-bottom:9px;">
+            <button class="btn btn-primary" id="btnDeepDiveOrgan" style="width:100%;">🔬 Open Close-Up Organ Lab: ${RADIOLOGY_PROFILES[organId].deepDive.label} →</button>
+          </div>`
+        : ''
+    }
+
+    ${
+      qn
+        ? `<details class="quick-note" open>
+            <summary><span>🧪 Critical Bio, Enzymes &amp; NHS Note</span><span>▾</span></summary>
+            <div class="quick-note-body">
+              <div><strong>⚙️ Role:</strong> ${qn.job}</div>
+              <div><strong>🧬 Enzymes / Markers:</strong> ${qn.enzymes}</div>
+              <div><strong>🏥 NHS Critical:</strong> ${qn.nhs}</div>
+            </div>
+          </details>`
+        : ''
+    }
+
+    ${
+      o.subLabels
+        ? `<div class="info-box"><h4>📍 Labeled Sub-Parts (Click Yellow Pins in 3D!)</h4><ul>${o.subLabels
+            .map((sl) => `<li><strong>${sl.name}:</strong> ${sl.fn}</li>`)
+            .join('')}</ul></div>`
+        : ''
+    }
+
+    <div class="info-box">
+      <h4>🔪 Surgical Landmarks &amp; Operative Anatomy</h4>
+      <ul>${o.surgicalLandmarks.map((l) => `<li>${l}</li>`).join('')}</ul>
+    </div>
+
+    <div class="info-box clinical-box">
+      <h4>🩺 Hospital Clinical Pearl</h4>
+      <p>${o.clinicalPearl}</p>
+    </div>
+
+    <div class="info-box mnemonic-box">
+      <h4>💡 Medical Exam Mnemonic</h4>
+      <p>${o.mnemonic}</p>
+    </div>
+  `;
+
+  document.getElementById('btnPeelOrgan').addEventListener('click', () => {
+    engine.atlasMod.hideOrgan(organId);
+    engine.selectOrgan(null);
+  });
+  document.getElementById('btnIsoOrgan').addEventListener('click', () => {
+    engine.atlasMod.isolateOrgan(organId);
+    renderAtlasInspector(organId, submeshName);
+  });
+  document.getElementById('btnCmpWith').addEventListener('click', () => {
+    compareState.organA = organId;
+    if (compareState.organB === organId) compareState.organB = organId === 'heart' ? 'liver' : 'heart';
+    enterCompareMode();
+  });
+  document.getElementById('btnZoomOrgan').addEventListener('click', () => engine.focusOrgan(organId));
+  const ddBtn = document.getElementById('btnDeepDiveOrgan');
+  if (ddBtn && RADIOLOGY_PROFILES[organId]?.deepDive) {
+    ddBtn.addEventListener('click', () => launchOrganDeepDive(organId, RADIOLOGY_PROFILES[organId].deepDive));
+  }
+}
+
+function renderBoneSkeletonGuide() {
+  if (boneState.subMode === 'full_skeleton') {
+    rightPanelTitle.textContent = '🦴 Human Skeletal System (206 Bones)';
+    rightPanelBody.innerHTML = `
+      ${pinFocusHtml()}
+      <span class="badge">AXIAL (80) + APPENDICULAR (126) = 206 BONES</span>
+      <p class="inspect-summary">Complete 3D articulated human skeleton! Switch between <strong>Anterior</strong> &amp; <strong>Posterior</strong> views below, toggle the body outline, or switch to <strong>Long Bone Cutaway</strong> &amp; <strong>Microscopic Osteon</strong>.</p>
+      <div class="info-box clinical-box">
+        <h4>📐 206-Bone Exam Breakdown</h4>
+        <ul>
+          <li><strong>Axial Skeleton (80):</strong> Skull (22) + Ear Ossicles (6) + Hyoid (1) + Vertebral Column (26: C7·T12·L5·Sacrum·Coccyx) + Sternum (1) + 12 Pairs of Ribs (24).</li>
+          <li><strong>Appendicular Skeleton (126):</strong> Shoulder Girdle (4: Clavicles + Scapulae) + Upper Limbs (60) + Pelvic Girdle (2) + Lower Limbs (60).</li>
+        </ul>
+      </div>
+      <div class="info-box mnemonic-box">
+        <h4>💡 High-Yield Osteology Mnemonics</h4>
+        <ul>
+          <li><strong>Spine Counts:</strong> <em>"Breakfast at 7 (C), Lunch at 12 (T), Dinner at 5 (L)"</em>.</li>
+          <li><strong>#1 Fractured Bone:</strong> Clavicle (collarbone — middle third).</li>
+          <li><strong>Longest &amp; Strongest Bone:</strong> Femur · <strong>Largest Sesamoid:</strong> Patella.</li>
+        </ul>
+      </div>
+    `;
+  } else if (boneState.subMode === 'skull_bones') {
+    rightPanelTitle.textContent = '💀 Skull Bones (22 Bones)';
+    rightPanelBody.innerHTML = `
+      ${pinFocusHtml()}
+      <span class="badge">8 CRANIAL BONES + 14 FACIAL BONES</span>
+      <p class="inspect-summary">Color-coded 3D human skull showing every individual cranial &amp; facial bone: <strong>Frontal, Parietal, Occipital, Temporal, Sphenoid, Nasal, Zygomatic, Maxilla &amp; Mandible</strong>!</p>
+      <div class="info-box mnemonic-box">
+        <h4>💡 Cranial Bones Mnemonic ("PEST OF 6")</h4>
+        <ul>
+          <li><strong>P</strong>arietal (×2) · <strong>E</strong>thmoid · <strong>S</strong>phenoid · <strong>T</strong>emporal (×2) · <strong>O</strong>ccipital · <strong>F</strong>rontal = 8 Cranial Bones!</li>
+          <li><strong>Pterion Warning:</strong> Thin temple H-junction overlies the <strong>Middle Meningeal Artery</strong> → blunt trauma causes lens-shaped Epidural Hematoma!</li>
+        </ul>
+      </div>
+    `;
+  } else if (boneState.subMode === 'spine_pelvis') {
+    rightPanelTitle.textContent = '🦴 Vertebral Column & Pelvis';
+    rightPanelBody.innerHTML = `
+      ${pinFocusHtml()}
+      <span class="badge">33 VERTEBRAE + PELVIC GIRDLE</span>
+      <p class="inspect-summary">Color-coded spine &amp; hipbones: <strong>Cervical (Blue · 7)</strong>, <strong>Thoracic (Gold · 12)</strong>, <strong>Lumbar (Coral · 5)</strong>, <strong>Sacrum/Coccyx</strong>, and <strong>Ilium · Ischium · Pubis</strong>!</p>
+      <div class="info-box clinical-box">
+        <h4>🏥 Essential Spine &amp; Pelvis Landmarks</h4>
+        <ul>
+          <li><strong>Lumbar Puncture:</strong> Performed safely at <strong>L3–L4 or L4–L5</strong> (level with the top of the Iliac Crests — below the L1–L2 spinal cord end!).</li>
+          <li><strong>Male vs. Female Pelvis:</strong> Female pelvis has a wider subpubic angle (&gt;90°), broader pelvic inlet &amp; lighter iliac wings for childbirth.</li>
+        </ul>
+      </div>
+    `;
+  } else if (boneState.subMode === 'ribcage_shoulder') {
+    rightPanelTitle.textContent = '🦴 Ribcage & Shoulder Girdle';
+    rightPanelBody.innerHTML = `
+      ${pinFocusHtml()}
+      <span class="badge">STERNUM · 12 PAIRS OF RIBS · CLAVICLE · SCAPULA</span>
+      <p class="inspect-summary">Color-coded thoracic cage showing <strong>True Ribs (1–7)</strong>, <strong>False Ribs (8–10 · Gold)</strong>, <strong>Floating Ribs (11–12 · Coral)</strong>, <strong>Costal Cartilage</strong>, <strong>Sternum</strong>, <strong>Clavicle</strong> &amp; <strong>Scapula</strong>!</p>
+      <div class="info-box clinical-box">
+        <h4>🩺 Chest Wall Exam Pearls</h4>
+        <ul>
+          <li><strong>Sternal Angle (Angle of Louis):</strong> Marks Rib 2 &amp; T4–T5 (tracheal bifurcation + aortic arch!).</li>
+          <li><strong>Chest Tube Safety:</strong> Always insert <em>above</em> the upper edge of a rib to avoid the neurovascular bundle (VAN: Vein–Artery–Nerve) tucked under the lower rib groove!</li>
+        </ul>
+      </div>
+    `;
+  } else if (boneState.subMode === 'hand_bones') {
+    rightPanelTitle.textContent = '✋ Hand & Wrist Bones (27 Bones)';
+    rightPanelBody.innerHTML = `
+      ${pinFocusHtml()}
+      <span class="badge">8 CARPALS · 5 METACARPALS · 14 PHALANGES</span>
+      <p class="inspect-summary">Color-coded 27-bone hand skeleton with all <strong>8 individual Carpal wrist bones</strong>, <strong>5 Coral Metacarpals</strong>, and <strong>14 Phalanges</strong> (Proximal Amber, Middle Lavender, Distal Teal)!</p>
+      <div class="info-box mnemonic-box">
+        <h4>💡 All 8 Carpal Bones Mnemonic</h4>
+        <p><strong>"Some Lovers Try Positions That They Can't Handle":</strong><br/>
+        <em>Proximal:</em> <strong>S</strong>caphoid · <strong>L</strong>unate · <strong>T</strong>riquetrum · <strong>P</strong>isiform<br/>
+        <em>Distal:</em> <strong>T</strong>rapezium · <strong>T</strong>rapezoid · <strong>C</strong>apitate · <strong>H</strong>amate!</p>
+      </div>
+    `;
+  } else if (boneState.subMode === 'foot_bones') {
+    rightPanelTitle.textContent = '🦶 Foot Skeleton (26 Bones)';
+    rightPanelBody.innerHTML = `
+      ${pinFocusHtml()}
+      <span class="badge">7 TARSALS · 5 METATARSALS · 14 PHALANGES</span>
+      <p class="inspect-summary">Color-coded anatomical breakdown of all <strong>26 human foot bones</strong>: Tarsals (Ivory), Metatarsals (Coral-Pink), Proximal Phalanges (Amber), Middle Phalanges (Lavender), and Distal Phalanges (Teal)!</p>
+      <div class="info-box mnemonic-box">
+        <h4>💡 Classic Tarsal Mnemonic ("Tiger Cubs Need MILC")</h4>
+        <ul>
+          <li><strong>T</strong>alus · <strong>C</strong>alcaneus · <strong>N</strong>avicular · <strong>M</strong>edial / <strong>I</strong>ntermediate / <strong>L</strong>ateral Cuneiforms · <strong>C</strong>uboid!</li>
+        </ul>
+      </div>
+      <div class="info-box clinical-box">
+        <h4>🏥 High-Yield Foot Fracture &amp; Joint Pearls</h4>
+        <ul>
+          <li><strong>Lisfranc Joint (Red Tarsometatarsal Line):</strong> Midfoot ligament injury causes arch collapse — easily missed on X-ray!</li>
+          <li><strong>Jones Fracture:</strong> Base of the 5th Metatarsal (poor blood supply → slow healing).</li>
+          <li><strong>Hallux (Big Toe):</strong> Has ONLY 2 phalanges (Proximal + Distal — no middle phalanx!).</li>
+        </ul>
+      </div>
+    `;
+  } else if (boneState.subMode === 'long_bone') {
+    rightPanelTitle.textContent = '🦴 Long Bone Cutaway (Femur)';
+    rightPanelBody.innerHTML = `
+      ${pinFocusHtml()}
+      <span class="badge">EPIPHYSIS · METAPHYSIS · DIAPHYSIS</span>
+      <p class="inspect-summary">Longitudinal cutaway of a human <strong>Femur</strong> showing hyaline Articular Cartilage, Spongy Bone, Red &amp; Yellow Bone Marrow, Epiphyseal Growth Line, Endosteum, Periosteum &amp; Nutrient Artery!</p>
+      <div class="info-box clinical-box">
+        <h4>🩸 Red vs. Yellow Bone Marrow (Exam Favorite!)</h4>
+        <ul>
+          <li><strong>Red Bone Marrow (Spongy Bone):</strong> Active blood factory (hematopoiesis — produces RBCs, WBCs &amp; platelets in epiphyses, sternum, pelvis &amp; vertebrae).</li>
+          <li><strong>Yellow Bone Marrow (Medullary Cavity):</strong> Adipose fat reserve inside adult long-bone shafts (can convert back to red marrow in severe anemia!).</li>
+          <li><strong>Epiphyseal Plate → Line:</strong> Cartilage growth plate allows kids to grow taller; fractures here (Salter-Harris) can stunt growth!</li>
+        </ul>
+      </div>
+    `;
+  } else {
+    rightPanelTitle.textContent = '🔬 Microscopic Bone (Osteon / Haversian)';
+    rightPanelBody.innerHTML = `
+      ${pinFocusHtml()}
+      <span class="badge">COMPACT (CORTICAL) VS. SPONGY BONE</span>
+      <p class="inspect-summary">Magnified cortical bone wedge showing a telescoping <strong>Osteon (Haversian System)</strong> with concentric <strong>Lamellae</strong>, <strong>Osteocytes &amp; Canaliculi</strong>, central <strong>Haversian Canal</strong>, horizontal <strong>Volkmann's Canals</strong>, and inner <strong>Spongy Bone</strong>!</p>
+      <div class="info-box clinical-box">
+        <h4>🧫 3 Key Bone Cells (OSCE Classic!)</h4>
+        <ul>
+          <li><strong>OsteoBLASTS ("Build"):</strong> Lay down fresh collagen &amp; calcium hydroxyapatite matrix.</li>
+          <li><strong>OsteoCLASTS ("Chew / Crush"):</strong> Large multinucleated cells resorbing bone under PTH control to release Ca²⁺.</li>
+          <li><strong>OsteoCYTES ("Maintain"):</strong> Mature bone cells living in lacunae, talking via tiny <strong>Canaliculi</strong> tunnels!</li>
+        </ul>
+      </div>
+      <div class="info-box">
+        <h4>🏥 Clinical Links</h4>
+        <ul>
+          <li><strong>Osteoporosis:</strong> Osteoclast resorption &gt; Osteoblast building → porous fragile trabeculae (hip/spine fractures).</li>
+          <li><strong>Rickets / Osteomalacia:</strong> Vitamin D deficiency → soft poorly mineralized bone.</li>
+        </ul>
+      </div>
+    `;
+  }
+  insertModuleQuickNote(boneState.subMode);
+}
+
+function renderNervousGuide() {
+  if (nervousState.subMode === 'brain_3d') {
+    rightPanelTitle.textContent = '🧠 Allen 3D Human Brain (141 Regions)';
+    rightPanelBody.innerHTML = `
+      ${pinFocusHtml()}
+      <span class="badge">ALLEN INSTITUTE 3D BRAIN · MRI / CT MESH</span>
+      <p class="inspect-summary">Hover or click any cortical gyrus directly on the real <strong>Allen Institute 3D Human Brain</strong>! Toggle <strong>🔮 Glass Cortex</strong> below to reveal the glowing deep <strong>Thalamus, Hippocampus, Amygdala &amp; Brainstem</strong>.</p>
+      <div class="info-box clinical-box">
+        <h4>🩺 High-Yield Neuroanatomy Localization</h4>
+        <ul>
+          <li><strong>Frontal Lobe:</strong> Primary Motor Cortex (precentral gyrus) &amp; <strong>Broca's Area</strong> (expressive non-fluent aphasia!).</li>
+          <li><strong>Temporal Lobe:</strong> <strong>Wernicke's Area</strong> (receptive fluent aphasia) + medial <strong>Hippocampus</strong> (memory).</li>
+          <li><strong>Cerebellum ("DANISH"):</strong> Dysdiadochokinesia, Ataxia, Nystagmus, Intention tremor, Slurred speech, Hypotonia.</li>
+          <li><strong>Circle of Willis:</strong> Anterior/Middle/Posterior Cerebral Arteries — MCA stroke causes contralateral face/arm weakness + aphasia!</li>
+        </ul>
+      </div>
+    `;
+  } else if (nervousState.subMode === 'cns_pns') {
+    rightPanelTitle.textContent = '⚡ Full-Body CNS & PNS Pathways';
+    rightPanelBody.innerHTML = `
+      ${pinFocusHtml()}
+      <span class="badge">GOLD = MOTOR (EFFERENT) · CYAN = SENSORY (AFFERENT)</span>
+      <p class="inspect-summary">Real <strong>Allen Brain + NIH CT Spinal Cord</strong> inside a translucent body shell showing live <strong>Motor (Gold)</strong> &amp; <strong>Sensory (Cyan)</strong> action potentials flowing through the Brachial, Vagus &amp; Lumbosacral plexuses!</p>
+      <div class="info-box mnemonic-box">
+        <h4>💡 Classic Neuro Exam Mnemonics</h4>
+        <ul>
+          <li><strong>"SAME DAVE":</strong> <strong>S</strong>ensory <strong>A</strong>fferent (Dorsal root) · <strong>M</strong>otor <strong>E</strong>fferent (Ventral root)!</li>
+          <li><strong>Brachial Plexus (C5–T1):</strong> <em>"Randy Travis Drinks Cold Beer"</em> (Roots → Trunks → Divisions → Cords → Branches).</li>
+          <li><strong>Lumbar Puncture Safety:</strong> Adult spinal cord ends at <strong>L1–L2</strong> (Conus Medullaris) → insert needle safely at <strong>L3/L4 or L4/L5</strong>!</li>
+        </ul>
+      </div>
+    `;
+  } else {
+    rightPanelTitle.textContent = '🔬 Motor Neuron & Synaptic Cleft';
+    rightPanelBody.innerHTML = `
+      ${pinFocusHtml()}
+      <span class="badge">${nervousState.demyelinated ? '⚠️ MULTIPLE SCLEROSIS DEMYELINATION (12 m/s)' : '⚡ SALTATORY CONDUCTION (120 m/s)'}</span>
+      <p class="inspect-summary">Watch the electrical <strong>Action Potential</strong> leap between <strong>Nodes of Ranvier</strong> and trigger neurotransmitter vesicle release across the <strong>Synaptic Cleft</strong>. Toggle <strong>Demyelination (MS)</strong> below to compare conduction speed!</p>
+      <div class="info-box clinical-box">
+        <h4>⚡ Action Potential Ion Phases (OSCE Classic!)</h4>
+        <ul>
+          <li><strong>Resting Potential (-70 mV):</strong> Maintained by <strong>Na⁺/K⁺-ATPase</strong> (3 Na⁺ out, 2 K⁺ in).</li>
+          <li><strong>Depolarization (-55 mV → +30 mV):</strong> Voltage-gated <strong>Na⁺ channels</strong> open rapidly at the Axon Hillock.</li>
+          <li><strong>Repolarization:</strong> Na⁺ channels inactivate &amp; voltage-gated <strong>K⁺ channels</strong> open.</li>
+          <li><strong>Myelin &amp; Disease:</strong> CNS = <strong>Oligodendrocytes</strong> (damaged in Multiple Sclerosis); PNS = <strong>Schwann Cells</strong> (damaged in Guillain-Barré Syndrome!).</li>
+        </ul>
+      </div>
+    `;
+  }
+  insertModuleQuickNote(nervousState.subMode);
+}
+
+function renderSurgicalCircumcisionGuide() {
+  rightPanelTitle.textContent = '🔪 NHS Surgical Guide: Circumcision';
+  const methodGuides = {
+    forceps_guided: {
+      title: '01 · Forceps-Guided Method (WHO Standard)',
+      steps: [
+        'Clean with Chlorhexidine / Povidone-iodine; gently separate adhesions and mark coronal line.',
+        'Palpate glans safely proximal before clamping angled Kocher forceps obliquely (protects ventral frenulum).',
+        'Excise foreskin cleanly along distal clamp edge with #15 scalpel, secure hemostasis (6 o\'clock frenular artery), and close with 4-0 Vicryl Rapide.',
+      ],
+    },
+    sleeve_resection: {
+      title: '02 · Sleeve Resection Method (Precision)',
+      steps: [
+        'Mark two circumferential rings: outer skin at corona & inner mucosal cuff ~5–10 mm proximal to corona.',
+        'Incise outer & inner rings down to Buck\'s fascia with #15 scalpel under direct vision.',
+        'Excise sleeve cleanly, achieve meticulous hemostasis, and approximate skin to mucosal cuff with dissolvable stitches.',
+      ],
+    },
+    dorsal_slit: {
+      title: '03 · Dorsal Slit Method (Preferred in Phimosis)',
+      steps: [
+        'Clamp two mosquito hemostats at 10 & 2 o\'clock on preputial opening.',
+        'Advance blunt blade of straight scissors at 12 o\'clock (confirm NOT in urethral meatus!) stopping 5 mm from corona.',
+        'Retract split flaps, trim circumferentially leaving 5 mm mucosal cuff, secure bleeders, and place interrupted absorbable sutures.',
+      ],
+    },
+    plastibell: {
+      title: '04 · Plastibell Open-Ring Clamp (Pediatric / Sutureless)',
+      steps: [
+        'Make a small dorsal slit so the correctly sized open-ended clear Plastibell ring slides over the glans (keeping the urethral meatus open for urination!).',
+        'Pull foreskin neatly over the Plastibell groove and tie a braided silk ligature tightly inside the groove.',
+        'Trim excess skin beyond the suture & snap off the flat paddle handle — zero stitches needed; the ring drops off naturally in 3–10 days. (Similar modern clamp devices for adults include the 2-piece ShangRing & SmartKlamp!)',
+      ],
+    },
+    stapler_zsr: {
+      title: '05 · Disposable Circular Stapler (ZSR — Malaysian Standard)',
+      steps: [
+        'Measure glans with sizing ring & insert metallic Inner Bell over glans as a rigid protective shield.',
+        'Seat white Host Shell over center rod and twist bottom Adjusting Knob clockwise until flush.',
+        'Remove Red Safety Cap & squeeze Twin Handles firmly for 30s — Circular Blade cuts & titanium micro-staples seal simultaneously!',
+      ],
+    },
+  };
+
+  const m = methodGuides[surgicalState.method];
+
+  rightPanelBody.innerHTML = `
+    ${pinFocusHtml()}
+    <span class="badge">NHS UK / BAUS / WHO PROTOCOL · EDUCATIONAL ONLY</span>
+    <div class="inspect-title" style="font-size:15.5px;margin-bottom:6px;">${m.title}</div>
+
+    <div class="action-row" style="margin-bottom:10px;">
+      <button class="btn btn-primary" id="panelToggleVidBtn">${surgicalState.videoOpen ? '✕ Close Animated Video' : '🎬 Watch Animated Video'}</button>
+    </div>
+
+    <div class="info-box clinical-box">
+      <h4>🩺 Why &amp; When Do You Need Circumcision?</h4>
+      <ul>
+        <li><strong>✅ Medical Reasons (When Needed):</strong>
+          (1) <strong>Pathological Phimosis</strong> (tight scarred foreskin that won't retract, causing pain, ballooning on urination, or UTIs);
+          (2) <strong>Paraphimosis (Emergency!)</strong> (foreskin trapped behind glans cutting off blood flow);
+          (3) <strong>Recurrent Balanitis / Balanoposthitis</strong> (repeated painful infections);
+          (4) <strong>Lichen Sclerosus / BXO</strong> (chronic white scarring).</li>
+        <li><strong>❌ When You Do NOT Need It:</strong> A healthy, easily retractable foreskin with normal washing does <strong>NOT</strong> medically need circumcision. <em>(Note: tight foreskin in babies/young boys is normal physiological development!)</em></li>
+        <li><strong>🌍 Preventive &amp; Cultural:</strong> Performed culturally/religiously (e.g., <em>Sunat / Khatan</em> in Malaysia) or preventively (WHO notes lower HIV transmission risk in high-prevalence regions, lower HPV/HSV-2/infant UTI, and very low penile cancer risk).</li>
+      </ul>
+    </div>
+
+    <div class="info-box mnemonic-box">
+      <h4>⚡ Does Circumcision Affect Sensitivity? (Evidence-Based!)</h4>
+      <ul>
+        <li><strong>Short Answer — NO Significant Loss of Overall Pleasure:</strong> Large systematic reviews (&gt;40,000 men) and quantitative sensory testing (<em>Journal of Urology</em>, Bossio et al.) find <strong>no statistically significant drop in glans sensitivity, sexual satisfaction, orgasm, or erectile function</strong> once healed.</li>
+        <li><strong>Weeks 1–4 Temporary Hypersensitivity:</strong> Right after surgery, the uncovered glans feels <em>extra</em> sensitive against clothing — this naturally settles in 2–4 weeks as the outer surface gently adapts.</li>
+        <li><strong>Anatomical Nuance:</strong> The removed foreskin flap contains fine-touch Meissner's receptors &amp; gliding skin mobility, so that flap is gone, while glans sensation stays intact. Proper technique (preserving the <strong>5 mm mucosal cuff</strong> &amp; protecting the frenulum) prevents tightness or discomfort!</li>
+      </ul>
+    </div>
+
+    <div class="info-box warn-box">
+      <h4>⚠️ Anesthesia Safety Rule (DPNB — Exam Classic!)</h4>
+      <p>Inject <strong>PLAIN 1% Lidocaine (WITHOUT Adrenaline/Epinephrine!)</strong> at <strong>10 &amp; 2 o'clock</strong> at penile base. Adrenaline causes end-artery vasoconstriction &amp; necrosis!</p>
+    </div>
+
+    <div class="info-box">
+      <h4>📋 Step-by-Step Operative Technique (Click 3D Pins!)</h4>
+      <ul>${m.steps.map((s) => `<li>${s}</li>`).join('')}</ul>
+    </div>
+
+    <div class="info-box">
+      <h4>📅 NHS Recovery Timeline &amp; Aftercare</h4>
+      <ul>
+        <li><strong>Days 1–3:</strong> Peak swelling &amp; bruising (normal); paracetamol/ibuprofen; rest 48 hours.</li>
+        <li><strong>After 24–48 h:</strong> Gentle shower OK (pat dry); <strong>avoid baths ≥ 2 weeks</strong>; apply Vaseline to sensitive glans.</li>
+        <li><strong>Weeks 2–6:</strong> Dissolvable stitches fall out; full tissue healing takes 4–6 weeks (abstain from sexual activity ≥ 4 weeks).</li>
+        <li><strong>🚨 Red Flags (Urgent Care):</strong> Persistent bleeding, inability to pass urine, worsening severe pain, spreading redness, pus, or fever.</li>
+      </ul>
+    </div>
+  `;
+
+  const vBtn = document.getElementById('panelToggleVidBtn');
+  if (vBtn) {
+    vBtn.addEventListener('click', () => toggleSurgicalVideo());
+  }
+  insertModuleQuickNote('surgical');
+}
+
+function toggleSurgicalVideo(forceVal = null) {
+  surgicalState.videoOpen = forceVal === null ? !surgicalState.videoOpen : forceVal;
+  if (surgicalState.videoOpen) {
+    surgicalVideo.setMethod(surgicalState.method);
+  }
+  surgicalVideo.setVisible(surgicalState.videoOpen);
+  if (currentMode === 'surgical') {
+    renderSurgicalCircumcisionGuide();
+    renderBottomDock();
+  }
+}
+
+function renderSkinHandGuide() {
+  if (skinHandState.subMode === 'nail_3d') {
+    rightPanelTitle.textContent = '💅 Fingernail & Toenail Anatomy';
+    rightPanelBody.innerHTML = `
+      ${pinFocusHtml()}
+      <span class="badge">${skinHandState.nailDigit === 'foot' ? '🦶 FOOT / 5 TOES · ~1 MM/MO GROWTH' : '✋ HAND FINGERNAIL · ~3 MM/MO GROWTH'}</span>
+      <p class="inspect-summary"><strong>Left:</strong> 7-Layer Exploded Cutaway (<strong>Nail Plate → Nail Bed → Nail Matrix → Epidermis/Dermis → Vessels &amp; Nerves → Distal Phalanx Bone</strong>). <strong>Right:</strong> Surface landmarks (switch between <strong>✋ Fingernail</strong> &amp; <strong>🦶 5-Toe Foot</strong> below!).</p>
+      <div class="info-box mnemonic-box">
+        <h4>🩺 High-Yield Bedside Nail Signs (OSCE!)</h4>
+        <ul>
+          <li><strong>Lunula &amp; Nail Matrix:</strong> Pale half-moon is the visible growth root (hard α-keratin); matrix injury leaves permanent ridges!</li>
+          <li><strong>Cuticle (Eponychium) &amp; Folds:</strong> Waterproof seal — tearing it causes bacterial <strong>Paronychia</strong>; tight shoes drive the Great Toe plate into the lateral fold (<strong>Ingrown Toenail</strong>!).</li>
+          <li><strong>Systemic Clues:</strong> <strong>Clubbing</strong> (lung cancer/hypoxia), <strong>Koilonychia</strong> spoon nails (Iron-deficiency anemia), <strong>Capillary Refill &lt;2s</strong> (perfusion check!).</li>
+        </ul>
+      </div>
+    `;
+  } else if (skinHandState.subMode === 'hair_3d') {
+    rightPanelTitle.textContent = '💇 Human Hair Follicle & Keratin';
+    rightPanelBody.innerHTML = `
+      ${pinFocusHtml()}
+      <span class="badge">${skinHandState.hairDamaged ? '⚡ HEAT / BLEACH DAMAGE · CUTICLE SCALES LIFTED!' : '💇 HEALTHY HAIR · FLAT CUTICLE · α-HELIX KERATIN'}</span>
+      <p class="inspect-summary"><strong>Left:</strong> Longitudinal 3D <strong>Hair Follicle, Hair Bulb, Vascular Papilla, Sebaceous Gland &amp; Arrector Pili</strong>. <strong>Right:</strong> Telescoping <strong>Cuticle Scales → Cortex → Macrofibril → Microfibril → Protofibril → α-Helix Keratin</strong> + Concentric Root Cross-Section!</p>
+      <div class="info-box mnemonic-box">
+        <h4>🔬 Hair Layers &amp; Clinical Pearls</h4>
+        <ul>
+          <li><strong>Cuticle (Outer Shingles):</strong> Flat overlapping tiles lock in shine &amp; moisture — click <strong>⚡ Heat Damage</strong> below to see lifted scales!</li>
+          <li><strong>Cortex (80–90% Mass):</strong> Holds <strong>Melanin</strong> pigment &amp; strong <strong>Disulfide (S–S)</strong> + Hydrogen bonds inside spiraling <strong>α-Helix</strong> keratin.</li>
+          <li><strong>Growth Cycle:</strong> <strong>Anagen</strong> (active growth 2–6 yr) → <strong>Catagen</strong> (transition) → <strong>Telogen</strong> (shedding); <strong>DHT</strong> miniaturizes follicles in pattern hair loss!</li>
+        </ul>
+      </div>
+    `;
+  } else if (skinHandState.subMode === 'skin_histology') {
+    rightPanelTitle.textContent = '🔬 Skin Histology & Sweating';
+    const tempBadge =
+      skinHandState.skinTemp === 'hot'
+        ? '🥵 HOT (39°C) · SWEATING & VASODILATION ACTIVE'
+        : skinHandState.skinTemp === 'cold'
+        ? '🥶 COLD (10°C) · GOOSEBUMPS & VASOCONSTRICTION'
+        : '😌 NORMAL (37°C) · HOMEOSTASIS BASELINE';
+    rightPanelBody.innerHTML = `
+      ${pinFocusHtml()}
+      <span class="badge">${tempBadge}</span>
+      <p class="inspect-summary">Watch live <strong>sweat droplets</strong> rise up the Eccrine Sweat Gland duct, emerge at the skin pore, and evaporate for evaporative cooling! Switch between <strong>Hot, Normal &amp; Cold</strong> below.</p>
+      <div class="info-box clinical-box">
+        <h4>🌡️ Thermoregulation (Hypothalamus Control)</h4>
+        <ul>
+          <li><strong>When Hot (Sweating):</strong> Sympathetic cholinergic nerves trigger <strong>Eccrine Sweat Glands</strong> (water + NaCl evaporation cools skin) &amp; dermal arterioles <strong>vasodilate</strong>!</li>
+          <li><strong>When Cold (Goosebumps):</strong> <strong>Arrector Pili muscles</strong> contract to lift hairs upright &amp; dermal vessels <strong>vasoconstrict</strong> to conserve core heat!</li>
+        </ul>
+      </div>
+      <div class="info-box">
+        <h4>🔥 Burn Depth (OSCE Essential!)</h4>
+        <ul>
+          <li><strong>1st Degree:</strong> Epidermis only (red, painful, no blisters).</li>
+          <li><strong>2nd Degree:</strong> Epidermis + Dermis (blisters, very painful).</li>
+          <li><strong>3rd Degree:</strong> Down into Hypodermis (leathery, painless — nerves destroyed!).</li>
+        </ul>
+      </div>
+    `;
+  } else if (skinHandState.subMode === 'hand_wrist') {
+    rightPanelTitle.textContent = '✋ Hand Surgery & Carpal Tunnel';
+    rightPanelBody.innerHTML = `
+      ${pinFocusHtml()}
+      <span class="badge">PALMAR SURGICAL ANATOMY</span>
+      <p class="inspect-summary">Click any 3D label to read its function, or click <strong>🔪 Release Carpal Ligament</strong> below to simulate Carpal Tunnel decompression surgery!</p>
+      <div class="info-box clinical-box">
+        <h4>🩺 Carpal Tunnel Syndrome Tests</h4>
+        <p><strong>Tinel's Sign</strong> (tingling tapping over ligament) &amp; <strong>Phalen's Test</strong> (60s wrist flexion). Severe median nerve compression causes <strong>Thenar Eminence</strong> wasting.</p>
+      </div>
+    `;
+  } else if (skinHandState.subMode === 'leg_knee') {
+    rightPanelTitle.textContent = '🦵 Surgical Leg, Knee & Foot';
+    rightPanelBody.innerHTML = `
+      ${pinFocusHtml()}
+      <span class="badge">LOWER LIMB SURGICAL ANATOMY</span>
+      <p class="inspect-summary">Rotate 360° and click any 3D label on the Leg, Knee &amp; 5-Toe Foot to inspect bones, ligaments, arteries, and surgical nerve danger zones!</p>
+      <div class="info-box warn-box">
+        <h4>⚠️ Classic Surgical Danger Zone</h4>
+        <p>The <strong>Common Fibular (Peroneal) Nerve</strong> wraps right around the lateral Fibular Neck — compression from tight plaster casts or trauma causes <strong>Foot Drop</strong> (loss of ankle dorsiflexion)!</p>
+      </div>
+      <div class="info-box clinical-box">
+        <h4>🩺 Knee Exam &amp; Unhappy Triad</h4>
+        <ul>
+          <li><strong>Unhappy Triad:</strong> ACL + MCL + Medial Meniscus tear.</li>
+          <li><strong>Dorsalis Pedis Pulse:</strong> Always palpate top of foot after leg/knee trauma!</li>
+        </ul>
+      </div>
+    `;
+  } else if (skinHandState.subMode === 'embryology') {
+    rightPanelTitle.textContent = '🤰 Fertilization & Pregnancy (Day 0 → 40w)';
+    rightPanelBody.innerHTML = `
+      ${pinFocusHtml()}
+      <span class="badge">DAY 0–9 IMPLANTATION CUTAWAY · 40-WEEK GESTATION</span>
+      <p class="inspect-summary"><strong>Week 1 View:</strong> Realistic cutaway of the <strong>Ovary → Fallopian Tube → Uterine Endometrium</strong> showing every Day 0–9 stage in 3D! Slide past Week 4 (or press <strong>▶ Play</strong>) to watch full 40-week fetal growth &amp; Cephalic birth!</p>
+      <div class="info-box mnemonic-box">
+        <h4>🔬 Day 0 → Day 9 Step-by-Step (Week 1 Cutaway!)</h4>
+        <ul>
+          <li><strong>Ovulation &amp; Day 0 (Ampulla):</strong> LH surge ruptures the Graafian Follicle → Fimbriae sweep Oocyte into the Fallopian Ampulla; animated <strong>Spermatozoa</strong> swim upstream to fertilize it (Cortical Reaction blocks polyspermy!).</li>
+          <li><strong>Days 1–4 (Zygote → Cleavage → Morula):</strong> 2 Pronuclei fuse (46 chr.) → <strong>2-Cell → 4-Cell → 8-Cell → 16-Cell Compacted Morula</strong> swept down ciliated mucosa into the Uterus.</li>
+          <li><strong>Days 5–7 (Blastocyst &amp; Hatching):</strong> Outer <strong>Trophectoderm</strong> (future Placenta), hollow <strong>Blastocoel</strong> &amp; cyan <strong>Inner Cell Mass</strong> (future Baby) hatch out of the split <strong>Zona Pellucida</strong>!</li>
+          <li><strong>Days 8–9 (Implantation &amp; β-hCG):</strong> Syncytiotrophoblasts burrow into the crimson <strong>Endometrium</strong> secreting gold <strong>β-hCG</strong> (positive pregnancy test!) while the <strong>Epiblast + Hypoblast</strong> Bilaminar Disc forms!</li>
+        </ul>
+      </div>
+      <div class="info-box clinical-box">
+        <h4>🗓️ Weeks 6–40 Fetal Milestones</h4>
+        <ul>
+          <li><strong>Weeks 6–12:</strong> Heart beats (~150 BPM), Neural Tube closes (<strong>Folic Acid!</strong>), Placenta &amp; 3-vessel <strong>Umbilical Cord ("AVA")</strong> take over.</li>
+          <li><strong>Week 20–30:</strong> NHS Anomaly Scan (20w); Type II pneumocytes synthesize <strong>DPPC Lung Surfactant</strong> (~30w).</li>
+          <li><strong>Week 40 Birth:</strong> Head-down (<strong>Cephalic Vertex</strong>) in real CT Female Pelvis; <strong>Oxytocin</strong> dilates Cervix to 10 cm!</li>
+        </ul>
+      </div>
+    `;
+  } else if (skinHandState.subMode === 'spermatogenesis') {
+    rightPanelTitle.textContent = '🧬 Spermatogenesis & Meiosis (3D)';
+    rightPanelBody.innerHTML = `
+      ${pinFocusHtml()}
+      <span class="badge">TESTIS · SEMINIFEROUS TUBULE · MEIOSIS I &amp; II (64–74 DAYS)</span>
+      <p class="inspect-summary"><strong>What you are seeing in 3D:</strong> <strong>LEFT</strong> = Cutaway Testis, coiled Seminiferous Tubules &amp; Epididymis; <strong>CENTER</strong> = Magnified Seminiferous Tubule Cross-Section; <strong>RIGHT</strong> = Meiosis I &amp; II Cascade (1×2n → 4 Mature Sperm!).</p>
+      <div class="info-box mnemonic-box">
+        <h4>🎨 Step-by-Step Guide (Left → Center → Right)</h4>
+        <ul>
+          <li><strong>1. Testis &amp; Epididymis (Left):</strong> ~250 lobules hold coiled <strong>Seminiferous Tubules</strong> draining via <strong>Rete Testis → Epididymis</strong> (where sperm gain motility!) → <strong>Vas Deferens</strong> (Pathway: <em>"SEVEN UP"</em>). Blue <strong>Pampiniform Plexus</strong> cools testes to ~35°C!</li>
+          <li><strong>2. Tubule Cross-Section (Center):</strong> Gold interstitial <strong>Leydig Cells</strong> (LH → Testosterone) sit outside the purple <strong>Basement Membrane</strong>; peach <strong>Sertoli Nurse Cells</strong> (FSH → ABP &amp; Blood-Testis Barrier) cradle germ cells maturing inward into the central <strong>Lumen</strong>!</li>
+          <li><strong>3. Meiosis I &amp; II Tree (Right):</strong> Blue <strong>Spermatogonium (2n=46)</strong> → Mitosis → pink <strong>Primary Spermatocyte (2n)</strong> → <em>Meiosis I</em> → 2 purple <strong>Secondary Spermatocytes (n=23)</strong> → <em>Meiosis II</em> → 4 <strong>Spermatids (n)</strong> → <em>Spermiogenesis</em> → <strong>4 Mature Spermatozoa</strong>!</li>
+          <li><strong>4. Mature Sperm Anatomy:</strong> Gold <strong>Acrosome Cap</strong> (enzymes to penetrate egg) · Violet <strong>Nucleus Head</strong> (23 chromosomes) · Orange <strong>Mitochondrial Midpiece</strong> (ATP energy) · Blue <strong>Motile Flagellum</strong>!</li>
+        </ul>
+      </div>
+    `;
+  } else if (skinHandState.subMode === 'female_repro') {
+    rightPanelTitle.textContent = '♀ Female Reproductive System';
+    rightPanelBody.innerHTML = `
+      ${pinFocusHtml()}
+      <span class="badge">GYNECOLOGY &amp; OBSTETRICS ANATOMY</span>
+      <p class="inspect-summary">Magnified 3D cutaway of the <strong>Female Reproductive Organs</strong> — click any 3D label to read its function &amp; clinical significance!</p>
+      <div class="info-box clinical-box">
+        <h4>🏥 Key Surgical &amp; Exam Pearls</h4>
+        <ul>
+          <li><strong>Ureter Danger ("Water under the bridge"):</strong> Uterine artery crosses superior to the ureter ~2 cm lateral to the Cervix — #1 injury risk in hysterectomy!</li>
+          <li><strong>Ectopic Pregnancy:</strong> Most commonly implants in the <strong>Ampulla</strong> of the Fallopian Tube (surgical emergency if ruptured).</li>
+          <li><strong>Menstrual Cycle:</strong> Endometrium thickens under Estrogen/Progesterone and sheds when progesterone drops.</li>
+        </ul>
+      </div>
+    `;
+  } else if (skinHandState.subMode === 'male_repro') {
+    rightPanelTitle.textContent = '♂ Male Reproductive (Before / After)';
+    rightPanelBody.innerHTML = `
+      ${pinFocusHtml()}
+      <span class="badge">${skinHandState.maleCircumcised ? 'AFTER CIRCUMCISION (GLANS UNCOVERED)' : 'BEFORE CIRCUMCISION (INTACT PREPUCE)'}</span>
+      <p class="inspect-summary">Use the <strong>Before / After Circumcision</strong> toggle below to compare the exact 3D anatomy directly on the male model!</p>
+
+      <div class="info-box clinical-box">
+        <h4>🔬 State-of-the-Art Clinical Research Summary (Evidence-Based Medicine!)</h4>
+        <ul>
+          <li><strong>🦠 Microbiome &amp; Hygiene (mBio / Microbiology):</strong> Removing the moist sub-preputial pocket significantly reduces anaerobic bacterial colonization &amp; eliminates smegma buildup.</li>
+          <li><strong>🛡️ Infection &amp; UTI Risk (WHO / Cochrane RCTs):</strong> Large randomized trials found ~50–60% lower female-to-male HIV risk in high-prevalence regions, ~30–40% lower high-risk HPV/HSV-2, ~90% lower infant UTI risk, and zero future risk of phimosis/paraphimosis.</li>
+          <li><strong>⚡ Sensation &amp; Function (<em>Journal of Urology</em> / Bossio et al.):</strong> Modern quantitative sensory testing shows that while the intact foreskin has fine-touch Meissner's receptors &amp; gliding skin mobility, healed circumcised men show <strong>no significant drop in overall sexual function, satisfaction, or glans sensitivity</strong>.</li>
+          <li><strong>🌍 Medical Guidelines Debate (NHS vs. WHO/AAP):</strong> NHS (UK) &amp; European guidelines recommend it mainly for medical indications (phimosis, BXO, recurrent balanitis), whereas WHO &amp; CDC highlight preventive health benefits — a classic university Medical Ethics debate!</li>
+        </ul>
+      </div>
+
+      <div class="info-box">
+        <h4>🏥 Core Urological Exam Pearls</h4>
+        <ul>
+          <li><strong>Sperm Pathway ("SEVEN UP"):</strong> Seminiferous tubules → Epididymis → Vas deferens → Ejaculatory duct → Urethra → Penis!</li>
+          <li><strong>Prostate Zones:</strong> Transition zone = BPH; Peripheral zone = Prostate cancer (DRE).</li>
+          <li><strong>Testicular Torsion:</strong> Acute twisting of spermatic cord — 6-hour surgical emergency!</li>
+        </ul>
+      </div>
+    `;
+  } else if (skinHandState.subMode === 'eye_3d') {
+    rightPanelTitle.textContent = '👁️ Human Eye (Ophthalmology)';
+    rightPanelBody.innerHTML = `
+      ${pinFocusHtml()}
+      <span class="badge">SPECIAL SENSES · 3D CUTAWAY</span>
+      <p class="inspect-summary">Click any 3D label to learn how light refracts through the <strong>Cornea &amp; Lens</strong> onto the <strong>Retina</strong> and travels via the <strong>Optic Nerve (CN II)</strong>!</p>
+      <div class="info-box clinical-box">
+        <h4>🏥 High-Yield Eye Exam Conditions</h4>
+        <ul>
+          <li><strong>Cataract:</strong> Opacification of the crystalline lens → painless progressive blurred vision.</li>
+          <li><strong>Glaucoma:</strong> Raised intraocular pressure damaging the Optic Nerve head (cupping).</li>
+          <li><strong>Extraocular Nerve Formula:</strong> <strong>LR6 SO4 (all others CN III)</strong> — Lateral Rectus (CN VI), Superior Oblique (CN IV)!</li>
+        </ul>
+      </div>
+    `;
+  } else if (skinHandState.subMode === 'ear_3d') {
+    rightPanelTitle.textContent = '👂 Human Ear (ENT Anatomy)';
+    rightPanelBody.innerHTML = `
+      ${pinFocusHtml()}
+      <span class="badge">OUTER · MIDDLE · INNER EAR</span>
+      <p class="inspect-summary">Trace sound waves from the <strong>Pinna → Ear Canal → Eardrum → 3 Ossicles → Cochlea → CN VIII</strong>, and inspect the <strong>Semicircular Canals</strong> for balance!</p>
+      <div class="info-box clinical-box">
+        <h4>🏥 Bedside Hearing Tests (OSCE!)</h4>
+        <ul>
+          <li><strong>Rinne Test (512 Hz):</strong> Normal = Air Conduction &gt; Bone Conduction (AC &gt; BC).</li>
+          <li><strong>Conductive Hearing Loss:</strong> Wax, perforated eardrum, otitis media, or otosclerosis (stapes fixation).</li>
+          <li><strong>Sensorineural Loss:</strong> Cochlear hair cell or CN VIII damage.</li>
+        </ul>
+      </div>
+    `;
+  } else {
+    rightPanelTitle.textContent = '👃 Nose, Sinuses & 👄 Mouth (ENT)';
+    rightPanelBody.innerHTML = `
+      ${pinFocusHtml()}
+      <span class="badge">UPPER AIRWAY &amp; ORAL CAVITY</span>
+      <p class="inspect-summary">Sagittal ENT cross-section showing <strong>Sinuses, Olfactory Bulb, Nasal Turbinates, Palate, Teeth, Tongue, Epiglottis, Trachea &amp; Esophagus</strong>!</p>
+      <div class="info-box clinical-box">
+        <h4>🏥 Hospital ENT &amp; Airway Pearls</h4>
+        <ul>
+          <li><strong>Epistaxis (Nosebleed):</strong> ~90% arise anteriorly from <strong>Kiesselbach's Plexus (Little's area)</strong> — pinch the soft nose forward!</li>
+          <li><strong>Swallowing Safety:</strong> Soft palate seals nasopharynx; <strong>Epiglottis</strong> seals larynx so food passes posteriorly into Esophagus.</li>
+          <li><strong>Tongue Motor Nerve:</strong> Hypoglossal Nerve (<strong>CN XII</strong>) — lesion causes tongue to deviate <em>toward</em> the injured side!</li>
+        </ul>
+      </div>
+    `;
+  }
+  insertModuleQuickNote(skinHandState.subMode);
+}
+
+function renderBloodGuide() {
+  if (bloodState.viewMode === 'ecg_valves') {
+    rightPanelTitle.textContent = '⚡ Heart Conduction, 4 Valves & ECG';
+    const rBadge =
+      bloodState.rhythm === 'afib'
+        ? '⚡ ATRIAL FIBRILLATION · NO P WAVES · IRREGULAR QRS!'
+        : bloodState.rhythm === 'avblock'
+        ? '🚫 3RD-DEGREE AV BLOCK · COMPLETE DISSOCIATION (38 BPM)'
+        : '💓 NORMAL SINUS RHYTHM · SA → AV → HIS → PURKINJE';
+    rightPanelBody.innerHTML = `
+      ${pinFocusHtml()}
+      <span class="badge">${rBadge}</span>
+      <div style="background:#06120e;border:1px solid #065f46;border-radius:10px;padding:6px;margin:7px 0 9px;">
+        <div style="display:flex;justify-content:space-between;font-size:10px;color:#34d399;font-family:var(--font-mono);margin-bottom:3px;">
+          <span>LEAD II · LIVE ECG MONITOR</span>
+          <span id="ecgBpmReadout">${bloodState.rhythm === 'avblock' ? 38 : bloodState.rhythm === 'afib' ? 118 : bloodState.bpm} BPM</span>
+        </div>
+        <canvas id="liveEcgCanvas" width="300" height="72" style="width:100%;height:72px;display:block;border-radius:6px;"></canvas>
+      </div>
+      <p class="inspect-summary">Watch live white electrical sparks race down the <strong>SA Node → AV Node → Bundle of His → Purkinje Fibers</strong> in sync with the <strong>4 animated Heart Valves</strong> &amp; live ECG above!</p>
+      <div class="info-box mnemonic-box">
+        <h4>🩺 Step-by-Step ECG &amp; Heart Sounds (OSCE #1!)</h4>
+        <ul>
+          <li><strong>P Wave (SA Node):</strong> Right Atrium pacemaker fires → both Atria contract. Lost in <strong>Atrial Fibrillation</strong>!</li>
+          <li><strong>PR Interval (AV Node):</strong> 0.12–0.20s delay lets Ventricles fill. Broken in <strong>3rd-Degree AV Block</strong>!</li>
+          <li><strong>QRS Complex · S1 ("Lub"):</strong> Bundle of His &amp; Purkinje fibers fire both Ventricles → <strong>Mitral &amp; Tricuspid Valves</strong> snap shut!</li>
+          <li><strong>T Wave · S2 ("Dub"):</strong> Ventricles repolarize → <strong>Aortic &amp; Pulmonary Valves</strong> snap shut!</li>
+        </ul>
+      </div>
+    `;
+    insertModuleQuickNote('blood');
+    return;
+  }
+  rightPanelTitle.textContent = '❤️ Full-Body Circulation';
+  rightPanelBody.innerHTML = `
+    ${pinFocusHtml()}
+    <span class="badge">HEAD · ARMS/HANDS · HEART/LUNGS · LEGS/FEET</span>
+    <p class="inspect-summary">Now shows glowing <strong>RED (oxygenated arteries)</strong> and <strong>BLUE (deoxygenated veins)</strong> flowing across the <strong>entire human body</strong> — or click <strong>⚡ ECG &amp; 4 Valves</strong> below to inspect the heart's electrical wiring &amp; live ECG monitor!</p>
+    <div class="info-box clinical-box">
+      <h4>🩺 Clinical Pulse Points Shown</h4>
+      <ul>
+        <li><strong>Carotid Artery (Neck)</strong> — emergency central pulse</li>
+        <li><strong>Brachial Artery (Arm)</strong> — blood pressure cuff site</li>
+        <li><strong>Radial Artery (Wrist/Hand)</strong> — routine pulse rate</li>
+        <li><strong>Femoral &amp; Dorsalis Pedis (Leg/Foot)</strong> — peripheral vascular assessment</li>
+      </ul>
+    </div>
+    <div class="info-box">
+      <h4>📐 Hemodynamics Formula</h4>
+      <p><strong>CO = Heart Rate (HR) × Stroke Volume (SV)</strong>. Slide BPM from Sleep (55) to Exercise (140) to watch full-body blood velocity surge!</p>
+    </div>
+  `;
+  insertModuleQuickNote('blood');
+}
+
+function renderPhysioGuide() {
+  if (physioState.sub === 'endo_immune') {
+    if (physioState.endoImmSub === 'endocrine') {
+      rightPanelTitle.textContent = '🦋 Endocrine System & Hormone Feedback';
+      const eBadge =
+        physioState.endocrineMode === 't1dm'
+          ? '⚠️ TYPE 1 DIABETES · 0 INSULIN → GLUT4 LOCKED (HYPERGLYCEMIA!)'
+          : physioState.endocrineMode === 'graves'
+          ? '🔥 GRAVES\' HYPERTHYROID · ↑↑T3/T4 → NEGATIVE FEEDBACK ↓↓TSH'
+          : physioState.endocrineMode === 'high_sugar'
+          ? '🍬 POST-MEAL SPIKE · INSULIN UNLOCKING GLUT4 CHANNELS!'
+          : '⚖️ NORMAL HOMEOSTASIS · MASTER HORMONE AXES';
+      rightPanelBody.innerHTML = `
+        ${pinFocusHtml()}
+        <span class="badge">${eBadge}</span>
+        <p class="inspect-summary"><strong>What you are seeing in 3D:</strong> <strong>LEFT</strong> = Full-body Endocrine Glands &amp; Negative Feedback loop; <strong>RIGHT</strong> = Magnified <strong>Pancreatic Islet</strong> sending cyan <strong>Insulin</strong> keys to open green <strong>GLUT4</strong> doors for gold <strong>Glucose</strong>!</p>
+        <div class="info-box mnemonic-box">
+          <h4>🎨 Step-by-Step Endocrine Guide</h4>
+          <ul>
+            <li><strong>Step 1 — Master Axis (Left, Blue Dots Down):</strong> <strong>Hypothalamus → Pituitary</strong> releases <strong>TSH</strong> (to butterfly Thyroid) &amp; <strong>ACTH</strong> (to Adrenal Glands).</li>
+            <li><strong>Step 2 — Negative Feedback (Left, Red Loop Up):</strong> When Thyroid T3/T4 rises (try <strong>🔥 Graves'</strong>!), red feedback shuts down Pituitary TSH!</li>
+            <li><strong>Step 3 — Blood Sugar &amp; Diabetes (Right):</strong> Blue <strong>β-Cells</strong> fire cyan <strong>Insulin</strong> diamonds onto the target cell receptor, sliding green <strong>GLUT4</strong> doors open so gold <strong>Glucose</strong> leaves the blood! Click <strong>⚠️ Type 1 Diabetes</strong> to watch GLUT4 lock shut!</li>
+          </ul>
+        </div>
+      `;
+      insertModuleQuickNote('endocrine');
+    } else {
+      rightPanelTitle.textContent = '🛡️ Immune & Lymphatic System';
+      const iBadge =
+        physioState.immuneMode === 'vaccine'
+          ? '💉 VACCINATED · MEMORY B-CELL 5× ANTIBODY SURGE!'
+          : '🦠 PRIMARY INFECTION · INNATE → ADAPTIVE DEFENSE';
+      rightPanelBody.innerHTML = `
+        ${pinFocusHtml()}
+        <span class="badge">${iBadge}</span>
+        <p class="inspect-summary"><strong>What you are seeing in 3D:</strong> <strong>LEFT</strong> = Full-body <strong>Lymphatic Vessels, Lymph Nodes, Thymus, Spleen &amp; Red Bone Marrow</strong>; <strong>RIGHT</strong> = Live microscopic immune battle!</p>
+        <div class="info-box mnemonic-box">
+          <h4>🎨 Step-by-Step Immune Defense</h4>
+          <ul>
+            <li><strong>Step 1 — Lymphatic Patrol (Left):</strong> Green <strong>Lymphatic Vessels</strong> carry pathogens to pulsing <strong>Lymph Nodes</strong> &amp; <strong>Spleen</strong>; <strong>Bone Marrow</strong> makes stem cells &amp; <strong>Thymus</strong> trains T-cells!</li>
+            <li><strong>Step 2 — Innate Alert (Bottom-Right):</strong> Pink <strong>Macrophage</strong> engulfs green bacteria &amp; presents red <strong>Antigen on MHC-II</strong> to the gold <strong>CD4⁺ Helper T-Cell</strong>!</li>
+            <li><strong>Step 3 — Adaptive Antibody Strike (Top-Right):</strong> Helper T-Cell fires yellow <strong>Cytokines</strong> activating the blue <strong>B-Cell</strong> to launch swarms of cyan <strong>Y-Shaped IgG Antibodies</strong> onto the pathogen!</li>
+            <li><strong>Step 4 — Vaccines (Toggle Below!):</strong> Click <strong>💉 Vaccinated Response</strong> to see golden <strong>Memory B-Cells</strong> unleash an instant 5× antibody swarm!</li>
+          </ul>
+        </div>
+      `;
+      insertModuleQuickNote('immune');
+    }
+    return;
+  }
+  if (physioState.sub === 'digestive') {
+    if (physioState.digestSub === 'gi_tract') {
+      rightPanelTitle.textContent = '🍽️ Eating & 5-Stage Digestive Process';
+      rightPanelBody.innerHTML = `
+        ${pinFocusHtml()}
+        <span class="badge">REAL NIH CT LIVER · PANCREAS · SMALL &amp; LARGE INTESTINE</span>
+        <p class="inspect-summary">Watch a meal travel live from <strong>Mouth &amp; Esophagus (Peristalsis)</strong> → <strong>Stomach Acid Churning</strong> → <strong>Duodenum (Green Bile &amp; Cyan Pancreatic Enzymes!)</strong> → <strong>Small Intestine → Hepatic Portal Vein</strong> → <strong>Colon</strong>!</p>
+        <div class="info-box clinical-box">
+          <h4>🧪 5-Stage Digestive Physiology (OSCE Essential!)</h4>
+          <ul>
+            <li><strong>1. Mouth &amp; Esophagus (pH 6.8):</strong> Chewing + <strong>Salivary α-Amylase</strong> (starch → maltose); peristalsis passes the Lower Esophageal Sphincter.</li>
+            <li><strong>2. Stomach (pH 1.5–2.0):</strong> Parietal cells make <strong>HCl &amp; Intrinsic Factor</strong> (required for B12!); Chief cells make <strong>Pepsinogen → Pepsin</strong>.</li>
+            <li><strong>3. Duodenum (pH 7.5–8.0):</strong> <strong>Secretin</strong> releases pancreatic <strong>HCO₃⁻</strong>; <strong>CCK</strong> squeezes green <strong>Bile</strong> (emulsifies fat) + Pancreatic Lipase, Amylase &amp; Trypsin.</li>
+            <li><strong>4. Jejunum &amp; Ileum:</strong> Absorbs &gt;90% nutrients (<strong>Iron</strong> Duodenum · <strong>Folate</strong> Jejunum · <strong>Vit B12 &amp; Bile Salts</strong> Terminal Ileum) → <strong>Hepatic Portal Vein</strong>!</li>
+            <li><strong>5. Colon:</strong> Absorbs ~1.5 L water/electrolytes &amp; microbiome synthesizes <strong>Vitamin K</strong>.</li>
+          </ul>
+        </div>
+      `;
+    } else if (physioState.digestSub === 'villus_micro') {
+      rightPanelTitle.textContent = '🔬 Gut Villus & Brush-Border Absorption';
+      rightPanelBody.innerHTML = `
+        ${pinFocusHtml()}
+        <span class="badge">${physioState.celiacAtrophy ? '⚠️ CELIAC DISEASE — VILLOUS ATROPHY (MALABSORPTION!)' : '✅ HEALTHY VILLI — ~600× ABSORPTIVE SURFACE AREA'}</span>
+        <p class="inspect-summary">See how <strong>Cyan Glucose &amp; Amino Acids</strong> enter Blood Capillaries (→ Hepatic Portal Vein), while <strong>Gold Fat Chylomicrons</strong> enter the central <strong>Green Lacteal</strong> (→ Lymphatic Thoracic Duct!). Toggle <strong>Celiac Disease</strong> below!</p>
+        <div class="info-box clinical-box">
+          <h4>🏥 High-Yield Malabsorption Pearls</h4>
+          <ul>
+            <li><strong>SGLT1 Co-Transporter:</strong> Na⁺ + Glucose co-transport pulls water osmotically — exact mechanism of <strong>WHO Oral Rehydration Salts</strong>!</li>
+            <li><strong>Celiac Disease:</strong> Gluten triggers T-cell attack flattening villi → bloating, steatorrhea, iron &amp; folate deficiency anemia (screen with <strong>Anti-tTG IgA</strong>).</li>
+          </ul>
+        </div>
+      `;
+    } else if (physioState.digestSub === 'liver_bile') {
+      rightPanelTitle.textContent = '🟢 How the Liver & Green Bile Work';
+      rightPanelBody.innerHTML = `
+        ${pinFocusHtml()}
+        <span class="badge">${physioState.cckMeal ? '🍔 FATTY MEAL · CCK SQUEEZING GALLBLADDER BILE!' : 'STEP-BY-STEP LIVER & BILE PHYSIOLOGY'}</span>
+        <p class="inspect-summary"><strong>What you are seeing in 3D:</strong> On the <strong>LEFT</strong> is the real NIH CT Liver &amp; green Gallbladder; on the <strong>RIGHT</strong> is a magnified <strong>Hexagonal Hepatic Lobule</strong> (each liver has ~100,000 of these tiny chemical factories!).</p>
+        <div class="info-box mnemonic-box">
+          <h4>🎨 Color Guide — Follow the Moving Dots in 3D!</h4>
+          <ul>
+            <li><strong>Step 1 — Purple Dots Flowing INWARD (Outside → Center):</strong> Nutrient-rich blood from your gut (<em>Portal Vein, 75%</em>) mixes with oxygen-rich blood (<em>Red Hepatic Artery, 25%</em>) at the 6 corners and flows <strong>INWARD</strong> across liver cells (Hepatocytes).</li>
+            <li><strong>Step 2 — Hepatocyte Processing (Middle):</strong> As blood passes Hepatocytes, they detoxify drugs/alcohol (<strong>CYP450</strong>), convert toxic Ammonia → <strong>Urea</strong>, store sugar as <strong>Glycogen</strong>, and build <strong>Albumin + Clotting Factors</strong>!</li>
+            <li><strong>Step 3 — Blue Central Vein (Center):</strong> Clean, balanced blood exits down the <strong>Blue Central Vein → Hepatic Veins → Heart</strong>!</li>
+            <li><strong>Step 4 — Green Dots Flowing OUTWARD (Center → Outside → Gallbladder!):</strong> At the exact same time, Hepatocytes make <strong>Emerald-Green Bile</strong> (Bile Salts + Bilirubin) and pump it <strong>OUTWARD</strong> into green Bile Ducts → stored in the <strong>Gallbladder</strong>! Click <strong>🍔 Fatty Meal</strong> below to see hormone <strong>CCK</strong> squeeze bile into the Duodenum to break up fats!</li>
+          </ul>
+        </div>
+      `;
+    } else {
+      rightPanelTitle.textContent = '🫘 How the Kidney & Bladder Work';
+      rightPanelBody.innerHTML = `
+        ${pinFocusHtml()}
+        <span class="badge">${physioState.renalMode === 'adh_dehydrated' ? '🏜️ DEHYDRATED · HIGH ADH (SAVING WATER!)' : physioState.renalMode === 'voiding' ? '🚽 VOIDING · BLADDER MUSCLE SQUEEZING' : 'STEP-BY-STEP KIDNEY, NEPHRON & BLADDER'}</span>
+        <p class="inspect-summary"><strong>What you are seeing in 3D:</strong> On the <strong>LEFT</strong> are the real NIH CT Kidneys, Ureters &amp; Urinary Bladder; on the <strong>RIGHT</strong> is ONE magnified <strong>Nephron</strong> (each kidney has ~1 million of these microscopic filters!).</p>
+        <div class="info-box mnemonic-box">
+          <h4>🎨 Step-by-Step — How Blood Becomes Urine!</h4>
+          <ul>
+            <li><strong>Step 1 — Filtration (Red Glomerulus Knot):</strong> High-pressure blood enters the coiled <strong>Red Glomerulus</strong>, pushing water, salts, glucose &amp; urea into <strong>Bowman's Capsule</strong> (~180 L/day filtered, keeping RBCs &amp; proteins safely in blood!).</li>
+            <li><strong>Step 2 — Reabsorption (PCT &amp; Loop of Henle):</strong> Yellow filtrate flows through the <strong>PCT</strong> (rescues <strong>100% of Glucose &amp; Amino Acids</strong>!) and dips down the <strong>U-shaped Loop of Henle</strong> (creates a salty medulla to pull water back — Furosemide blocks the Thick Ascending Limb!).</li>
+            <li><strong>Step 3 — Water Control (Collecting Duct + ADH):</strong> Click <strong>🏜️ Dehydrated (High ADH)</strong> below to watch hormone <strong>ADH</strong> open <strong>Aquaporin-2</strong> doors — <strong>Cyan H₂O drops</strong> jump back into blood so urine becomes dark &amp; concentrated!</li>
+            <li><strong>Step 4 — Storage &amp; Voiding (Ureters → Bladder):</strong> Finished yellow urine drops travel down both <strong>Ureters</strong> into the stretchy <strong>Urinary Bladder</strong> (holds 400–600 mL). Click <strong>🚽 Void Bladder</strong> to trigger Parasympathetic <strong>S2–S4 Detrusor contraction</strong>!</li>
+          </ul>
+        </div>
+      `;
+    }
+    insertModuleQuickNote(physioState.digestSub);
+    return;
+  }
+  if (physioState.sub === 'muscle') {
+    rightPanelTitle.textContent = '💪 Multi-Region Muscle & Bone';
+    rightPanelBody.innerHTML = `
+      ${pinFocusHtml()}
+      <span class="badge">4 BODY REGIONS · CLICK 3D LABELS</span>
+      <p class="inspect-summary">Switch between <strong>Arm/Elbow</strong>, <strong>Leg/Knee</strong>, <strong>Ankle/Foot</strong>, and <strong>Chest Breathing</strong> below! Every bone, muscle, and tendon is labeled directly in 3D.</p>
+      <div class="info-box">
+        <h4>Key Biomechanics Across the Body</h4>
+        <ul>
+          <li><strong>Arm/Elbow (Class 3 Lever):</strong> Biceps flexes &amp; supinates; Triceps extends.</li>
+          <li><strong>Leg/Knee:</strong> Quadriceps extends knee via Patella; Hamstrings flex knee.</li>
+          <li><strong>Ankle/Foot (Class 2 Lever):</strong> Calf + Achilles Tendon lift full body weight onto toes!</li>
+          <li><strong>Chest Breathing:</strong> Diaphragm flattens downward + External Intercostals lift ribs (Boyle's Law).</li>
+        </ul>
+      </div>
+    `;
+  } else if (physioState.chemSub === 'gas_exchange') {
+    rightPanelTitle.textContent = '🧪 Alveolar Gas Exchange';
+    rightPanelBody.innerHTML = `
+      <span class="badge">RESPIRATORY BIOCHEMISTRY</span>
+      <p class="inspect-summary">Cyan <strong>O₂</strong> diffuses into RBCs (turning venous purple-blue into bright arterial crimson) while amber <strong>CO₂</strong> diffuses into the alveolus to be exhaled.</p>
+      <div class="info-box clinical-box">
+        <h4>⚗️ Core Equations</h4>
+        <p style="font-family:var(--font-mono);font-size:11.5px;">Hb + 4 O₂ ⇌ Hb(O₂)₄<br/>CO₂ + H₂O ⇌ H₂CO₃ ⇌ H⁺ + HCO₃⁻</p>
+      </div>
+    `;
+  } else {
+    rightPanelTitle.textContent = '⚡ Muscle Contraction Chemistry';
+    rightPanelBody.innerHTML = `
+      <span class="badge">SLIDING FILAMENT (Ca²⁺ + ATP)</span>
+      <p class="inspect-summary">Press <strong>⚡ Fire Nerve Impulse</strong> to watch Action Potential → ACh → green <strong>Ca²⁺</strong> flood → gold <strong>ATP</strong> power stroke pulling Z-discs inward!</p>
+      <div class="info-box mnemonic-box">
+        <h4>💡 Clinical Link: Myasthenia Gravis</h4>
+        <p>Autoantibodies block nicotinic ACh receptors at this neuromuscular junction, causing fatigable weakness.</p>
+      </div>
+    `;
+  }
+  insertModuleQuickNote(physioState.sub === 'muscle' ? 'muscle' : physioState.chemSub);
+}
+
+// =========================================================================
+// BOTTOM INTERACTIVE DOCK
+// =========================================================================
+function renderBottomDock() {
+  if (currentMode === 'atlas') {
+    if (!sliceViewActive) {
+      bottomDock.classList.add('hidden');
+      return;
+    }
+    bottomDock.classList.remove('hidden');
+    const ax = sliceActiveAxis;
+    const pos = engine.atlasMod.state.slicePos[ax];
+    const bounds = { axial: [-0.85, 0.92], sagittal: [-0.3, 0.3], coronal: [-0.22, 0.22] };
+    const [min, max] = bounds[ax];
+    const levelInfo =
+      ax === 'axial'
+        ? engine.atlasMod.getAxialAnatomicalLevel(pos)
+        : ax === 'sagittal'
+        ? { heightCm: Math.round(pos * 100), level: pos > 0.02 ? 'Left Paramedian Plane' : pos < -0.02 ? 'Right Paramedian Plane' : 'Mid-Sagittal Plane (Midline)' }
+        : { heightCm: Math.round(pos * 100), level: pos > 0.02 ? 'Anterior Coronal Plane' : pos < -0.02 ? 'Posterior Coronal Plane' : 'Mid-Coronal Plane' };
+    const unitLabel = ax === 'axial' ? `${levelInfo.heightCm} cm from floor` : `${levelInfo.heightCm >= 0 ? '+' : ''}${levelInfo.heightCm} cm`;
+
+    bottomDock.innerHTML = `
+      <div class="chip-grid">
+        <button class="chip-btn ${ax === 'axial' ? 'active' : ''}" data-sax="axial">Axial</button>
+        <button class="chip-btn ${ax === 'sagittal' ? 'active' : ''}" data-sax="sagittal">Sagittal</button>
+        <button class="chip-btn ${ax === 'coronal' ? 'active' : ''}" data-sax="coronal">Coronal</button>
+        <button class="chip-btn ${engine.atlasMod.state.ctContrast ? 'active' : ''}" id="sliceCtBtn">🩻 CT Contrast</button>
+      </div>
+      <div class="slider-row" style="min-width:170px;margin-top:0;">
+        <button class="chip-btn" id="sliceMinusBtn">−</button>
+        <input type="range" id="proSliceSlider" min="${min}" max="${max}" step="0.01" value="${pos}" />
+        <button class="chip-btn" id="slicePlusBtn">+</button>
+      </div>
+      <span class="telemetry-pill" title="Use keyboard ↑ / ↓ arrow keys to step">${unitLabel} · ${levelInfo.level}</span>
+    `;
+
+    bottomDock.querySelectorAll('[data-sax]').forEach((b) => {
+      b.addEventListener('click', () => {
+        sliceActiveAxis = b.dataset.sax;
+        ['axial', 'sagittal', 'coronal'].forEach((k) => {
+          engine.atlasMod.setSlice(k, k === sliceActiveAxis, engine.atlasMod.state.slicePos[k]);
+        });
+        syncSliceCheckboxes();
+        renderBottomDock();
+        radiologyViewer.render(sliceActiveAxis, engine.atlasMod.state.slicePos[sliceActiveAxis], engine.selectedOrganId);
+      });
+    });
+    document.getElementById('sliceCtBtn').addEventListener('click', () => {
+      engine.atlasMod.setCtContrast(!engine.atlasMod.state.ctContrast);
+      renderBottomDock();
+    });
+    document.getElementById('proSliceSlider').addEventListener('input', (e) => {
+      const val = parseFloat(e.target.value);
+      engine.atlasMod.setSlice(sliceActiveAxis, true, val);
+      syncSliceCheckboxes();
+      radiologyViewer.render(sliceActiveAxis, val, engine.selectedOrganId);
+      const pill = bottomDock.querySelector('.telemetry-pill');
+      if (pill) {
+        const li = sliceActiveAxis === 'axial'
+          ? engine.atlasMod.getAxialAnatomicalLevel(val)
+          : sliceActiveAxis === 'sagittal'
+          ? { heightCm: Math.round(val * 100), level: val > 0.02 ? 'Left Paramedian Plane' : val < -0.02 ? 'Right Paramedian Plane' : 'Mid-Sagittal Plane (Midline)' }
+          : { heightCm: Math.round(val * 100), level: val > 0.02 ? 'Anterior Coronal Plane' : val < -0.02 ? 'Posterior Coronal Plane' : 'Mid-Coronal Plane' };
+        const ul = sliceActiveAxis === 'axial' ? `${li.heightCm} cm from floor` : `${li.heightCm >= 0 ? '+' : ''}${li.heightCm} cm`;
+        pill.textContent = `${ul} · ${li.level}`;
+      }
+    });
+    document.getElementById('sliceMinusBtn').addEventListener('click', () => stepActiveSlice(-0.02));
+    document.getElementById('slicePlusBtn').addEventListener('click', () => stepActiveSlice(0.02));
+    return;
+  }
+
+  if (currentMode === 'quiz') {
+    bottomDock.classList.add('hidden');
+    return;
+  }
+  bottomDock.classList.remove('hidden');
+
+  if (currentMode === 'skeleton') {
+    bottomDock.innerHTML = `
+      <div class="chip-grid">
+        <button class="chip-btn ${boneState.subMode === 'full_skeleton' ? 'active' : ''}" data-bs="full_skeleton">🦴 Full (206)</button>
+        <button class="chip-btn ${boneState.subMode === 'skull_bones' ? 'active' : ''}" data-bs="skull_bones">💀 Skull (22)</button>
+        <button class="chip-btn ${boneState.subMode === 'spine_pelvis' ? 'active' : ''}" data-bs="spine_pelvis">🦴 Spine &amp; Pelvis</button>
+        <button class="chip-btn ${boneState.subMode === 'ribcage_shoulder' ? 'active' : ''}" data-bs="ribcage_shoulder">🦴 Ribcage</button>
+        <button class="chip-btn ${boneState.subMode === 'hand_bones' ? 'active' : ''}" data-bs="hand_bones">✋ Hand (27)</button>
+        <button class="chip-btn ${boneState.subMode === 'foot_bones' ? 'active' : ''}" data-bs="foot_bones">🦶 Foot (26)</button>
+        <button class="chip-btn ${boneState.subMode === 'long_bone' ? 'active' : ''}" data-bs="long_bone">🦴 Femur Cut</button>
+        <button class="chip-btn ${boneState.subMode === 'osteon' ? 'active' : ''}" data-bs="osteon">🔬 Osteon</button>
+      </div>
+      ${
+        boneState.subMode === 'full_skeleton'
+          ? `<div class="chip-grid">
+              <button class="chip-btn ${boneState.view === 'anterior' ? 'active' : ''}" data-bv="anterior">Anterior</button>
+              <button class="chip-btn ${boneState.view === 'lateral' ? 'active' : ''}" data-bv="lateral">Lateral</button>
+              <button class="chip-btn ${boneState.view === 'posterior' ? 'active' : ''}" data-bv="posterior">Posterior</button>
+              <button class="chip-btn ${boneState.showOutline ? 'active' : ''}" id="boneOutlineBtn">👻 Outline</button>
+            </div>`
+          : boneState.subMode === 'long_bone'
+          ? `<button class="btn btn-primary" style="flex:0 0 auto;padding:5px 11px;" id="femurCutBtn">${boneState.cutaway ? '🦴 Show Intact Femur' : '🔪 Coronal Marrow Cutaway'}</button>`
+          : ''
+      }
+    `;
+    bottomDock.querySelectorAll('[data-bs]').forEach((b) => {
+      b.addEventListener('click', () => {
+        boneState.subMode = b.dataset.bs;
+        boneState.view = 'anterior';
+        activePinCard = null;
+  if (quickStudyCard) quickStudyCard.classList.add('hidden');
+        engine.boneMod.setParams({ subMode: boneState.subMode, cutaway: boneState.cutaway });
+        const cam = engine.boneMod.getCameraForSubMode(boneState.subMode, 'anterior');
+        if (cam) engine.flyTo(cam.pos, cam.target, 0.45);
+        renderBoneSkeletonGuide();
+        renderBottomDock();
+      });
+    });
+    bottomDock.querySelectorAll('[data-bv]').forEach((b) => {
+      b.addEventListener('click', () => {
+        boneState.view = b.dataset.bv;
+        const cam = engine.boneMod.getCameraForSubMode('full_skeleton', boneState.view);
+        if (cam) engine.flyTo(cam.pos, cam.target, 0.5);
+        renderBottomDock();
+      });
+    });
+    const outBtn = document.getElementById('boneOutlineBtn');
+    if (outBtn) {
+      outBtn.addEventListener('click', () => {
+        boneState.showOutline = !boneState.showOutline;
+        engine.boneMod.setParams({ showOutline: boneState.showOutline });
+        renderBottomDock();
+      });
+    }
+    const femCutBtn = document.getElementById('femurCutBtn');
+    if (femCutBtn) {
+      femCutBtn.addEventListener('click', () => {
+        boneState.cutaway = !boneState.cutaway;
+        engine.boneMod.setParams({ cutaway: boneState.cutaway });
+        renderBottomDock();
+      });
+    }
+  } else if (currentMode === 'nervous') {
+    bottomDock.innerHTML = `
+      <div class="chip-grid">
+        <button class="chip-btn ${nervousState.subMode === 'brain_3d' ? 'active' : ''}" data-ns="brain_3d">🧠 3D Brain (141)</button>
+        <button class="chip-btn ${nervousState.subMode === 'cns_pns' ? 'active' : ''}" data-ns="cns_pns">⚡ Full CNS &amp; PNS</button>
+        <button class="chip-btn ${nervousState.subMode === 'neuron_synapse' ? 'active' : ''}" data-ns="neuron_synapse">🔬 Neuron &amp; Synapse</button>
+      </div>
+      ${
+        nervousState.subMode === 'brain_3d'
+          ? `<button class="btn btn-primary" style="flex:0 0 auto;padding:5px 11px;" id="glassCortexBtn">${nervousState.glassCortex ? '🧠 Solid Cortex' : '🔮 Glass Cortex (Deep Limbic)'}</button>`
+          : nervousState.subMode === 'neuron_synapse'
+          ? `<button class="btn btn-primary" style="flex:0 0 auto;padding:5px 11px;" id="demyelinBtn">${nervousState.demyelinated ? '⚡ Restore Healthy Myelin' : '⚠️ Simulate MS Demyelination'}</button><span class="telemetry-pill" id="teleNervous">${nervousState.demyelinated ? '12 m/s (MS)' : '120 m/s (Saltatory)'}</span>`
+          : `<button class="chip-btn ${nervousState.playing ? 'active' : ''}" id="cnsPlayBtn">${nervousState.playing ? '⏸ Pause Impulses' : '▶ Play Impulses'}</button><span class="telemetry-pill">Gold: Motor · Cyan: Sensory</span>`
+      }
+    `;
+    bottomDock.querySelectorAll('[data-ns]').forEach((b) => {
+      b.addEventListener('click', () => {
+        nervousState.subMode = b.dataset.ns;
+        activePinCard = null;
+  if (quickStudyCard) quickStudyCard.classList.add('hidden');
+        engine.nervousMod.setParams({
+          subMode: nervousState.subMode,
+          glassCortex: nervousState.glassCortex,
+          demyelinated: nervousState.demyelinated,
+          playing: nervousState.playing,
+        });
+        const cam = engine.nervousMod.getCameraForSubMode(nervousState.subMode);
+        if (cam) engine.flyTo(cam.pos, cam.target, 0.45);
+        renderNervousGuide();
+        renderBottomDock();
+      });
+    });
+    const gcBtn = document.getElementById('glassCortexBtn');
+    if (gcBtn) {
+      gcBtn.addEventListener('click', () => {
+        nervousState.glassCortex = !nervousState.glassCortex;
+        engine.nervousMod.setParams({ glassCortex: nervousState.glassCortex });
+        renderNervousGuide();
+        renderBottomDock();
+      });
+    }
+    const dmBtn = document.getElementById('demyelinBtn');
+    if (dmBtn) {
+      dmBtn.addEventListener('click', () => {
+        nervousState.demyelinated = !nervousState.demyelinated;
+        engine.nervousMod.setParams({ demyelinated: nervousState.demyelinated });
+        renderNervousGuide();
+        renderBottomDock();
+      });
+    }
+    const cpBtn = document.getElementById('cnsPlayBtn');
+    if (cpBtn) {
+      cpBtn.addEventListener('click', () => {
+        nervousState.playing = !nervousState.playing;
+        engine.nervousMod.setParams({ playing: nervousState.playing });
+        renderBottomDock();
+      });
+    }
+  } else if (currentMode === 'surgical') {
+    const methods = [
+      ['forceps_guided', '01 Forceps-Guided'],
+      ['sleeve_resection', '02 Sleeve'],
+      ['dorsal_slit', '03 Dorsal Slit'],
+      ['plastibell', '04 Plastibell'],
+      ['stapler_zsr', '05 ZSR Stapler'],
+    ];
+    const stages = [
+      [0, '1. Pre-Op'],
+      [1, '2. DPNB/Bell'],
+      [2, '3. Procedure'],
+      [3, '4. Suture/Fire'],
+      [4, '5. Healed'],
+    ];
+    bottomDock.innerHTML = `
+      <div class="chip-grid">
+        ${methods.map(([id, lbl]) => `<button class="chip-btn ${surgicalState.method === id ? 'active' : ''}" data-sm="${id}">${lbl}</button>`).join('')}
+        <button class="chip-btn ${surgicalState.videoOpen ? 'active' : ''}" id="dockVidBtn">${surgicalState.videoOpen ? '✕ Hide Video' : '🎬 Watch Video'}</button>
+      </div>
+      <div class="chip-grid">
+        <button class="btn btn-primary" style="flex:0 0 auto;padding:5px 11px;" id="playWalkBtn">${surgicalState.walkthroughPlaying ? '⏸ Stop Walkthrough' : '▶ Play 3D Steps'}</button>
+        ${stages.map(([st, lbl]) => `<button class="chip-btn ${surgicalState.stage === st ? 'active' : ''}" data-st="${st}">${lbl}</button>`).join('')}
+      </div>
+    `;
+    bottomDock.querySelectorAll('[data-sm]').forEach((b) => {
+      b.addEventListener('click', () => {
+        surgicalState.method = b.dataset.sm;
+        surgicalState.walkthroughPlaying = false;
+        surgicalState.stage = surgicalState.method === 'stapler_zsr' ? 2 : 0;
+        activePinCard = null;
+  if (quickStudyCard) quickStudyCard.classList.add('hidden');
+        if (surgicalState.videoOpen) surgicalVideo.setMethod(surgicalState.method);
+        engine.surgicalMod.setParams({ method: surgicalState.method, stage: surgicalState.stage, walkthroughPlaying: false });
+        renderSurgicalCircumcisionGuide();
+        renderBottomDock();
+      });
+    });
+    bottomDock.querySelectorAll('[data-st]').forEach((b) => {
+      b.addEventListener('click', () => {
+        surgicalState.stage = parseInt(b.dataset.st, 10);
+        surgicalState.walkthroughPlaying = false;
+        engine.surgicalMod.setParams({ stage: surgicalState.stage, walkthroughPlaying: false });
+        renderBottomDock();
+      });
+    });
+    document.getElementById('dockVidBtn').addEventListener('click', () => toggleSurgicalVideo());
+    document.getElementById('playWalkBtn').addEventListener('click', () => {
+      surgicalState.walkthroughPlaying = !surgicalState.walkthroughPlaying;
+      if (surgicalState.walkthroughPlaying) surgicalState.stage = 0;
+      engine.surgicalMod.setParams({ walkthroughPlaying: surgicalState.walkthroughPlaying, stage: surgicalState.stage });
+      renderBottomDock();
+    });
+  } else if (currentMode === 'skin_hand') {
+    bottomDock.innerHTML = `
+      <div class="chip-grid">
+        <button class="chip-btn ${skinHandState.subMode === 'female_repro' ? 'active' : ''}" data-sh="female_repro">♀ Female Repro</button>
+        <button class="chip-btn ${skinHandState.subMode === 'embryology' ? 'active' : ''}" data-sh="embryology">🤰 Pregnancy (0–40w)</button>
+        <button class="chip-btn ${skinHandState.subMode === 'spermatogenesis' ? 'active' : ''}" data-sh="spermatogenesis">🧬 Spermatogenesis</button>
+        <button class="chip-btn ${skinHandState.subMode === 'male_repro' ? 'active' : ''}" data-sh="male_repro">♂ Male Repro</button>
+        <button class="chip-btn ${skinHandState.subMode === 'eye_3d' ? 'active' : ''}" data-sh="eye_3d">👁️ Eye</button>
+        <button class="chip-btn ${skinHandState.subMode === 'ear_3d' ? 'active' : ''}" data-sh="ear_3d">👂 Ear</button>
+        <button class="chip-btn ${skinHandState.subMode === 'nose_mouth_3d' ? 'active' : ''}" data-sh="nose_mouth_3d">👃 Nose &amp; Mouth</button>
+        <button class="chip-btn ${skinHandState.subMode === 'skin_histology' ? 'active' : ''}" data-sh="skin_histology">🔬 Skin</button>
+        <button class="chip-btn ${skinHandState.subMode === 'nail_3d' ? 'active' : ''}" data-sh="nail_3d">💅 Nails (Hand/Foot)</button>
+        <button class="chip-btn ${skinHandState.subMode === 'hair_3d' ? 'active' : ''}" data-sh="hair_3d">💇 Human Hair</button>
+        <button class="chip-btn ${skinHandState.subMode === 'hand_wrist' ? 'active' : ''}" data-sh="hand_wrist">✋ Hand</button>
+        <button class="chip-btn ${skinHandState.subMode === 'leg_knee' ? 'active' : ''}" data-sh="leg_knee">🦵 Leg &amp; Foot</button>
+      </div>
+      ${
+        skinHandState.subMode === 'embryology'
+          ? `<div class="chip-grid">
+              <button class="btn btn-primary" style="flex:0 0 auto;padding:5px 10px;" id="embPlayBtn">${skinHandState.embryoPlaying ? '⏸ Pause' : '▶ Play 0–40w'}</button>
+              <button class="chip-btn" data-ewk="1">Wk 1 Fertilize</button>
+              <button class="chip-btn" data-ewk="8">Wk 8 Embryo</button>
+              <button class="chip-btn" data-ewk="20">Wk 20 Scan</button>
+              <button class="chip-btn" data-ewk="30">Wk 30 Lungs</button>
+              <button class="chip-btn" data-ewk="40">Wk 40 Birth</button>
+            </div>
+            <div class="slider-row" style="min-width:155px;margin-top:0;">
+              <span>Wk</span>
+              <input type="range" id="embWeekSlider" min="1" max="40" step="1" value="${Math.round(skinHandState.embryoWeek)}" />
+              <span class="telemetry-pill" id="teleEmbryo">Week ${Math.round(skinHandState.embryoWeek)}</span>
+            </div>`
+          : skinHandState.subMode === 'spermatogenesis'
+          ? `<div class="chip-grid">
+              <button class="btn btn-primary" style="flex:0 0 auto;padding:5px 10px;" id="spermPlayBtn">${skinHandState.spermPlaying ? '⏸ Pause' : '▶ Animate'}</button>
+              <button class="chip-btn ${skinHandState.spermFocus === 'overview' ? 'active' : ''}" data-spf="overview">🔬 Full Overview</button>
+              <button class="chip-btn ${skinHandState.spermFocus === 'testis' ? 'active' : ''}" data-spf="testis">1. Testis Cut</button>
+              <button class="chip-btn ${skinHandState.spermFocus === 'tubule' ? 'active' : ''}" data-spf="tubule">2. Tubule Cut</button>
+              <button class="chip-btn ${skinHandState.spermFocus === 'meiosis' ? 'active' : ''}" data-spf="meiosis">3. Meiosis Tree</button>
+            </div>
+            <span class="telemetry-pill" id="teleSperm">64–74d · 1×2n → 4 Sperm</span>`
+          : skinHandState.subMode === 'nail_3d'
+          ? `<div class="chip-grid">
+              <button class="chip-btn ${skinHandState.nailDigit === 'hand' ? 'active' : ''}" data-ndig="hand">✋ Hand Fingernail</button>
+              <button class="chip-btn ${skinHandState.nailDigit === 'foot' ? 'active' : ''}" data-ndig="foot">🦶 Foot (5 Toes)</button>
+              <button class="btn btn-primary" style="flex:0 0 auto;padding:5px 10px;" id="nailExpBtn">${skinHandState.nailExploded ? '🧩 Assemble Layers' : '💥 Explode 7 Layers'}</button>
+            </div>
+            <span class="telemetry-pill" id="teleNailHair">Hard α-Keratin · 7 Layers</span>`
+          : skinHandState.subMode === 'hair_3d'
+          ? `<div class="chip-grid">
+              <button class="chip-btn ${!skinHandState.hairDamaged ? 'active' : ''}" id="hairHealthyBtn">💇 Healthy Cuticle</button>
+              <button class="chip-btn ${skinHandState.hairDamaged ? 'active' : ''}" id="hairDmgBtn">⚡ Heat/Bleach Damage</button>
+              <button class="chip-btn ${skinHandState.hairGoosebumps ? 'active' : ''}" id="hairGooseBtn">🥶 Arrector Pili</button>
+            </div>
+            <span class="telemetry-pill" id="teleNailHair">Cuticle → Cortex → α-Helix</span>`
+          : skinHandState.subMode === 'skin_histology'
+          ? `<div class="chip-grid">
+              <button class="chip-btn ${skinHandState.skinTemp === 'hot' ? 'active' : ''}" data-temp="hot">🥵 Hot (Sweating)</button>
+              <button class="chip-btn ${skinHandState.skinTemp === 'normal' ? 'active' : ''}" data-temp="normal">😌 Normal 37°C</button>
+              <button class="chip-btn ${skinHandState.skinTemp === 'cold' ? 'active' : ''}" data-temp="cold">🥶 Cold (Goosebumps)</button>
+            </div>`
+          : skinHandState.subMode === 'hand_wrist'
+          ? `<div class="chip-grid"><button class="btn btn-primary" style="flex:0 0 auto;padding:5px 11px;" id="carpalRelBtn">${skinHandState.carpalReleased ? '↩ Restore Ligament' : '🔪 Release Carpal Ligament'}</button><button class="chip-btn ${!skinHandState.showMuscles ? 'active' : ''}" id="ghostMusclesBtn">${skinHandState.showMuscles ? '◐ Ghost Muscles' : '💪 Show Muscles'}</button></div>`
+          : skinHandState.subMode === 'leg_knee'
+          ? `<button class="chip-btn ${!skinHandState.showMuscles ? 'active' : ''}" id="ghostMusclesBtn">${skinHandState.showMuscles ? '◐ Ghost Muscles (See Bones & Nerves)' : '💪 Show Leg Muscles'}</button>`
+          : skinHandState.subMode === 'male_repro'
+          ? `<button class="btn btn-primary" style="flex:0 0 auto;padding:5px 11px;" id="maleCircBtn">${skinHandState.maleCircumcised ? '↩ Show Before Circumcision' : '✨ Show After Circumcision'}</button>`
+          : ''
+      }
+    `;
+    bottomDock.querySelectorAll('[data-temp]').forEach((b) => {
+      b.addEventListener('click', () => {
+        skinHandState.skinTemp = b.dataset.temp;
+        engine.skinHandMod.setParams({ skinTemp: skinHandState.skinTemp });
+        renderSkinHandGuide();
+        renderBottomDock();
+      });
+    });
+    bottomDock.querySelectorAll('[data-sh]').forEach((b) => {
+      b.addEventListener('click', () => {
+        skinHandState.subMode = b.dataset.sh;
+        activePinCard = null;
+  if (quickStudyCard) quickStudyCard.classList.add('hidden');
+        if (skinHandState.subMode === 'embryology') {
+          engine.setSkinHandView('embryology');
+          engine.embryoMod.setParams({ week: skinHandState.embryoWeek, playing: skinHandState.embryoPlaying });
+        } else if (skinHandState.subMode === 'spermatogenesis') {
+          engine.setSkinHandView('spermatogenesis');
+          engine.spermMod.setParams({ focus: skinHandState.spermFocus, playing: skinHandState.spermPlaying });
+        } else if (skinHandState.subMode === 'nail_3d' || skinHandState.subMode === 'hair_3d') {
+          engine.setSkinHandView('nail_hair');
+          engine.nailHairMod.setParams({ subMode: skinHandState.subMode, nailDigit: skinHandState.nailDigit, nailExploded: skinHandState.nailExploded, hairDamaged: skinHandState.hairDamaged, hairGoosebumps: skinHandState.hairGoosebumps });
+        } else {
+          engine.setSkinHandView('default');
+          engine.skinHandMod.setParams({ subMode: skinHandState.subMode, maleCircumcised: skinHandState.maleCircumcised, showMuscles: skinHandState.showMuscles });
+          const cam = engine.skinHandMod.getCameraForSubMode && engine.skinHandMod.getCameraForSubMode(skinHandState.subMode);
+          if (cam) engine.flyTo(cam.pos, cam.target, 0.45);
+        }
+        renderSkinHandGuide();
+        renderBottomDock();
+      });
+    });
+    bottomDock.querySelectorAll('[data-ndig]').forEach((b) => {
+      b.addEventListener('click', () => {
+        skinHandState.nailDigit = b.dataset.ndig;
+        engine.nailHairMod.setParams({ nailDigit: skinHandState.nailDigit });
+        renderSkinHandGuide();
+        renderBottomDock();
+      });
+    });
+    const neBtn = document.getElementById('nailExpBtn');
+    if (neBtn) {
+      neBtn.addEventListener('click', () => {
+        skinHandState.nailExploded = !skinHandState.nailExploded;
+        engine.nailHairMod.setParams({ nailExploded: skinHandState.nailExploded });
+        renderBottomDock();
+      });
+    }
+    const hhBtn = document.getElementById('hairHealthyBtn');
+    if (hhBtn) {
+      hhBtn.addEventListener('click', () => {
+        skinHandState.hairDamaged = false;
+        engine.nailHairMod.setParams({ hairDamaged: false });
+        renderSkinHandGuide();
+        renderBottomDock();
+      });
+    }
+    const hdBtn = document.getElementById('hairDmgBtn');
+    if (hdBtn) {
+      hdBtn.addEventListener('click', () => {
+        skinHandState.hairDamaged = true;
+        engine.nailHairMod.setParams({ hairDamaged: true });
+        renderSkinHandGuide();
+        renderBottomDock();
+      });
+    }
+    const hgBtn = document.getElementById('hairGooseBtn');
+    if (hgBtn) {
+      hgBtn.addEventListener('click', () => {
+        skinHandState.hairGoosebumps = !skinHandState.hairGoosebumps;
+        engine.nailHairMod.setParams({ hairGoosebumps: skinHandState.hairGoosebumps });
+        renderBottomDock();
+      });
+    }
+    const spPlay = document.getElementById('spermPlayBtn');
+    if (spPlay) {
+      spPlay.addEventListener('click', () => {
+        skinHandState.spermPlaying = !skinHandState.spermPlaying;
+        engine.spermMod.setParams({ playing: skinHandState.spermPlaying });
+        renderBottomDock();
+      });
+    }
+    bottomDock.querySelectorAll('[data-spf]').forEach((b) => {
+      b.addEventListener('click', () => {
+        skinHandState.spermFocus = b.dataset.spf;
+        engine.spermMod.setParams({ focus: skinHandState.spermFocus });
+        const cam = engine.spermMod.getCameraForFocus(skinHandState.spermFocus);
+        if (cam) engine.flyTo(cam.pos, cam.target, 0.45);
+        renderBottomDock();
+      });
+    });
+    const embPlay = document.getElementById('embPlayBtn');
+    if (embPlay) {
+      embPlay.addEventListener('click', () => {
+        skinHandState.embryoPlaying = !skinHandState.embryoPlaying;
+        engine.embryoMod.setParams({ playing: skinHandState.embryoPlaying });
+        renderBottomDock();
+      });
+    }
+    bottomDock.querySelectorAll('[data-ewk]').forEach((b) => {
+      b.addEventListener('click', () => {
+        skinHandState.embryoPlaying = false;
+        skinHandState.embryoWeek = parseInt(b.dataset.ewk, 10);
+        engine.embryoMod.setParams({ playing: false, week: skinHandState.embryoWeek });
+        renderBottomDock();
+      });
+    });
+    const embSl = document.getElementById('embWeekSlider');
+    if (embSl) {
+      embSl.addEventListener('input', () => {
+        skinHandState.embryoPlaying = false;
+        skinHandState.embryoWeek = parseInt(embSl.value, 10);
+        engine.embryoMod.setParams({ playing: false, week: skinHandState.embryoWeek });
+        const playBtn = document.getElementById('embPlayBtn');
+        if (playBtn) playBtn.textContent = '▶ Play 0–40w';
+      });
+    }
+    const relBtn = document.getElementById('carpalRelBtn');
+    if (relBtn) {
+      relBtn.addEventListener('click', () => {
+        skinHandState.carpalReleased = !skinHandState.carpalReleased;
+        engine.skinHandMod.setParams({ carpalReleased: skinHandState.carpalReleased });
+        renderBottomDock();
+      });
+    }
+    const gmBtn = document.getElementById('ghostMusclesBtn');
+    if (gmBtn) {
+      gmBtn.addEventListener('click', () => {
+        skinHandState.showMuscles = !skinHandState.showMuscles;
+        engine.skinHandMod.setParams({ showMuscles: skinHandState.showMuscles });
+        renderBottomDock();
+      });
+    }
+    const circBtn = document.getElementById('maleCircBtn');
+    if (circBtn) {
+      circBtn.addEventListener('click', () => {
+        skinHandState.maleCircumcised = !skinHandState.maleCircumcised;
+        engine.skinHandMod.setParams({ maleCircumcised: skinHandState.maleCircumcised });
+        renderSkinHandGuide();
+        renderBottomDock();
+      });
+    }
+  } else if (currentMode === 'blood') {
+    bottomDock.innerHTML = `
+      <div class="chip-grid">
+        <button class="chip-btn ${bloodState.viewMode === 'circulation' ? 'active' : ''}" id="bloodCircTab">🧍 Full-Body Flow</button>
+        <button class="chip-btn ${bloodState.viewMode === 'ecg_valves' ? 'active' : ''}" id="bloodEcgTab">⚡ Heart ECG &amp; 4 Valves</button>
+      </div>
+      ${
+        bloodState.viewMode === 'ecg_valves'
+          ? `<div class="chip-grid">
+              <button class="chip-btn ${bloodState.rhythm === 'sinus' ? 'active' : ''}" data-rh="sinus">💓 Normal Sinus</button>
+              <button class="chip-btn ${bloodState.rhythm === 'afib' ? 'active' : ''}" data-rh="afib">⚡ Atrial Fib (AFib)</button>
+              <button class="chip-btn ${bloodState.rhythm === 'avblock' ? 'active' : ''}" data-rh="avblock">🚫 3rd° AV Block</button>
+            </div>
+            <span class="telemetry-pill" id="teleBlood">72 BPM · Normal Sinus</span>`
+          : `<span class="telemetry-pill" id="teleBlood">72 BPM · CO: 5.0 L/min</span>
+            <div class="slider-row" style="min-width:125px;margin-top:0;">
+              <span>BPM</span>
+              <input type="range" id="bpmSlider" min="45" max="180" value="${bloodState.bpm}" />
+            </div>
+            <div class="chip-grid">
+              <button class="chip-btn" data-bpm="55">Sleep 55</button>
+              <button class="chip-btn" data-bpm="72">Rest 72</button>
+              <button class="chip-btn" data-bpm="140">Run 140</button>
+              <button class="chip-btn" id="bloodHeartBtn">🔍 Heart Zoom</button>
+            </div>`
+      }
+    `;
+    document.getElementById('bloodCircTab').addEventListener('click', () => {
+      bloodState.viewMode = 'circulation';
+      engine.bloodMod.setParams({ viewMode: 'circulation' });
+      engine.setCameraPreset('front');
+      renderBloodGuide();
+      renderBottomDock();
+    });
+    document.getElementById('bloodEcgTab').addEventListener('click', () => {
+      bloodState.viewMode = 'ecg_valves';
+      engine.bloodMod.setParams({ viewMode: 'ecg_valves', rhythm: bloodState.rhythm });
+      engine.setCameraPreset('ecg');
+      renderBloodGuide();
+      renderBottomDock();
+    });
+    bottomDock.querySelectorAll('[data-rh]').forEach((b) => {
+      b.addEventListener('click', () => {
+        bloodState.rhythm = b.dataset.rh;
+        engine.bloodMod.setParams({ rhythm: bloodState.rhythm });
+        renderBloodGuide();
+        renderBottomDock();
+      });
+    });
+    const sl = document.getElementById('bpmSlider');
+    if (sl) {
+      sl.addEventListener('input', () => {
+        bloodState.bpm = parseInt(sl.value, 10);
+        engine.bloodMod.setParams({ bpm: bloodState.bpm });
+      });
+    }
+    bottomDock.querySelectorAll('[data-bpm]').forEach((b) => {
+      b.addEventListener('click', () => {
+        bloodState.bpm = parseInt(b.dataset.bpm, 10);
+        if (sl) sl.value = bloodState.bpm;
+        engine.bloodMod.setParams({ bpm: bloodState.bpm });
+      });
+    });
+    const bhBtn = document.getElementById('bloodHeartBtn');
+    if (bhBtn) bhBtn.addEventListener('click', () => engine.setCameraPreset('heart'));
+  } else if (currentMode === 'physio') {
+    bottomDock.innerHTML = `
+      <div class="chip-grid">
+        <button class="chip-btn ${physioState.sub === 'digestive' && physioState.digestSub === 'gi_tract' ? 'active' : ''}" data-ps="gi_tract">🍽️ Eating &amp; GI</button>
+        <button class="chip-btn ${physioState.sub === 'digestive' && physioState.digestSub === 'liver_bile' ? 'active' : ''}" data-ps="liver_bile">🟢 Liver &amp; Bile</button>
+        <button class="chip-btn ${physioState.sub === 'digestive' && physioState.digestSub === 'renal_urinary' ? 'active' : ''}" data-ps="renal_urinary">🫘 Kidney &amp; Bladder</button>
+        <button class="chip-btn ${physioState.sub === 'digestive' && physioState.digestSub === 'villus_micro' ? 'active' : ''}" data-ps="villus_micro">🔬 Gut Villus</button>
+        <button class="chip-btn ${physioState.sub === 'endo_immune' && physioState.endoImmSub === 'endocrine' ? 'active' : ''}" data-ps="endocrine">🦋 Endocrine</button>
+        <button class="chip-btn ${physioState.sub === 'endo_immune' && physioState.endoImmSub === 'immune' ? 'active' : ''}" data-ps="immune">🛡️ Immune &amp; Lymph</button>
+        <button class="chip-btn ${physioState.sub === 'muscle' && physioState.region === 'arm' ? 'active' : ''}" data-ps="arm">💪 Arm/Elbow</button>
+        <button class="chip-btn ${physioState.sub === 'muscle' && physioState.region === 'knee' ? 'active' : ''}" data-ps="knee">🦵 Leg/Knee</button>
+        <button class="chip-btn ${physioState.sub === 'muscle' && physioState.region === 'ankle' ? 'active' : ''}" data-ps="ankle">🦶 Ankle/Foot</button>
+        <button class="chip-btn ${physioState.sub === 'muscle' && physioState.region === 'breathing' ? 'active' : ''}" data-ps="breathing">🫁 Breathing</button>
+        <button class="chip-btn ${physioState.sub === 'chemical' && physioState.chemSub === 'gas_exchange' ? 'active' : ''}" data-ps="gas">🧪 Lung O₂/CO₂</button>
+        <button class="chip-btn ${physioState.sub === 'chemical' && physioState.chemSub === 'muscle_atp' ? 'active' : ''}" data-ps="atp">⚡ Muscle ATP</button>
+      </div>
+      ${
+        physioState.sub === 'endo_immune' && physioState.endoImmSub === 'endocrine'
+          ? `<div class="chip-grid">
+              <button class="chip-btn ${physioState.endocrineMode === 'normal' ? 'active' : ''}" data-emode="normal">⚖️ Normal</button>
+              <button class="chip-btn ${physioState.endocrineMode === 'high_sugar' ? 'active' : ''}" data-emode="high_sugar">🍬 High Sugar (Insulin)</button>
+              <button class="chip-btn ${physioState.endocrineMode === 't1dm' ? 'active' : ''}" data-emode="t1dm">⚠️ Type 1 Diabetes</button>
+              <button class="chip-btn ${physioState.endocrineMode === 'graves' ? 'active' : ''}" data-emode="graves">🔥 Graves' Thyroid</button>
+              <span class="telemetry-pill" id="telePhysio">Homeostasis</span>
+            </div>`
+          : physioState.sub === 'endo_immune' && physioState.endoImmSub === 'immune'
+          ? `<div class="chip-grid">
+              <button class="chip-btn ${physioState.immuneMode === 'primary' ? 'active' : ''}" data-imode="primary">🦠 First Infection</button>
+              <button class="chip-btn ${physioState.immuneMode === 'vaccine' ? 'active' : ''}" data-imode="vaccine">💉 Vaccinated (5× Memory Surge!)</button>
+              <span class="telemetry-pill" id="telePhysio">Innate → Adaptive IgG</span>
+            </div>`
+          : physioState.sub === 'digestive' && physioState.digestSub === 'gi_tract'
+          ? `<div class="chip-grid">
+              <button class="btn btn-primary" style="flex:0 0 auto;padding:5px 10px;" id="giPlayBtn">${physioState.digestPlaying ? '⏸ Pause' : '▶ Eat / Play'}</button>
+              <button class="chip-btn" data-gistage="0">1. Eat/Esoph</button>
+              <button class="chip-btn" data-gistage="1">2. Stomach</button>
+              <button class="chip-btn" data-gistage="2">3. Bile/Panc</button>
+              <button class="chip-btn" data-gistage="3">4. Absorb</button>
+              <button class="chip-btn" data-gistage="4">5. Colon</button>
+              <span class="telemetry-pill" id="telePhysio">1. Mouth &amp; Esophagus · pH 6.8</span>
+            </div>`
+          : physioState.sub === 'digestive' && physioState.digestSub === 'villus_micro'
+          ? `<button class="btn btn-primary" style="flex:0 0 auto;padding:5px 11px;" id="celiacBtn">${physioState.celiacAtrophy ? '✅ Restore Healthy Villi' : '🌾 Simulate Celiac Villous Atrophy'}</button><span class="telemetry-pill" id="telePhysio">${physioState.celiacAtrophy ? 'Flattened Villi — Malabsorption!' : 'Healthy Brush Border (~600× Area)'}</span>`
+          : physioState.sub === 'digestive' && physioState.digestSub === 'liver_bile'
+          ? `<button class="btn btn-primary" style="flex:0 0 auto;padding:5px 11px;" id="cckBtn">${physioState.cckMeal ? '😌 Fasting Baseline' : '🍔 Trigger Fatty Meal (CCK Bile Squeeze!)'}</button><span class="telemetry-pill" id="telePhysio">${physioState.cckMeal ? 'CCK Active — Squirting Bile!' : 'Blood INWARD · Green Bile OUTWARD'}</span>`
+          : physioState.sub === 'digestive' && physioState.digestSub === 'renal_urinary'
+          ? `<div class="chip-grid">
+              <button class="chip-btn ${physioState.renalMode === 'normal' ? 'active' : ''}" data-rmode="normal">💧 Normal Hydration</button>
+              <button class="chip-btn ${physioState.renalMode === 'adh_dehydrated' ? 'active' : ''}" data-rmode="adh_dehydrated">🏜️ Dehydrated (High ADH)</button>
+              <button class="chip-btn ${physioState.renalMode === 'voiding' ? 'active' : ''}" data-rmode="voiding">🚽 Void Bladder</button>
+              <span class="telemetry-pill" id="telePhysio">GFR 125 mL/min</span>
+            </div>`
+          : physioState.sub === 'muscle'
+          ? `<div class="slider-row" style="min-width:130px;margin-top:0;"><span>Move</span><input type="range" id="flexSlider" min="5" max="132" value="${physioState.flexionDeg}" /></div><span class="telemetry-pill" id="telePhysio">Active</span>`
+          : physioState.chemSub === 'muscle_atp'
+          ? `<button class="btn btn-primary" style="flex:0 0 auto;padding:5px 11px;" id="fireImpBtn">⚡ Fire Impulse</button><span class="telemetry-pill" id="telePhysio">Ready</span>`
+          : `<span class="telemetry-pill" id="telePhysio">Hb + 4 O₂ ⇌ Hb(O₂)₄</span>`
+      }
+    `;
+    bottomDock.querySelectorAll('[data-ps]').forEach((b) => {
+      b.addEventListener('click', () => {
+        const v = b.dataset.ps;
+        activePinCard = null;
+  if (quickStudyCard) quickStudyCard.classList.add('hidden');
+        if (['endocrine', 'immune'].includes(v)) {
+          physioState.sub = 'endo_immune';
+          physioState.endoImmSub = v;
+          engine.setPhysioSub('endo_immune');
+          engine.endoImmMod.setParams({
+            subMode: v,
+            endocrineMode: physioState.endocrineMode,
+            immuneMode: physioState.immuneMode,
+          });
+          const cam = engine.endoImmMod.getCameraForSubMode(v);
+          if (cam) engine.flyTo(cam.pos, cam.target, 0.45);
+        } else if (['gi_tract', 'villus_micro', 'liver_bile', 'renal_urinary'].includes(v)) {
+          physioState.sub = 'digestive';
+          physioState.digestSub = v;
+          engine.setPhysioSub('digestive');
+          engine.digestMod.setParams({
+            subMode: v,
+            playing: physioState.digestPlaying,
+            celiacAtrophy: physioState.celiacAtrophy,
+            cckMeal: physioState.cckMeal,
+            renalMode: physioState.renalMode,
+          });
+          const cam = engine.digestMod.getCameraForSubMode(v);
+          if (cam) engine.flyTo(cam.pos, cam.target, 0.45);
+        } else if (['arm', 'knee', 'ankle', 'breathing'].includes(v)) {
+          physioState.sub = 'muscle';
+          physioState.region = v;
+          physioState.autoAnimate = true;
+          engine.setPhysioSub('muscle');
+          engine.muscleMod.setParams({ region: v, autoAnimate: true });
+          const cam = engine.muscleMod.getCameraForRegion && engine.muscleMod.getCameraForRegion(v);
+          if (cam) engine.flyTo(cam.pos, cam.target, 0.45);
+        } else {
+          physioState.sub = 'chemical';
+          physioState.chemSub = v === 'gas' ? 'gas_exchange' : 'muscle_atp';
+          engine.setPhysioSub('chemical');
+          engine.chemMod.setParams({ subMode: physioState.chemSub });
+        }
+        renderPhysioGuide();
+        renderBottomDock();
+      });
+    });
+    bottomDock.querySelectorAll('[data-emode]').forEach((b) => {
+      b.addEventListener('click', () => {
+        physioState.endocrineMode = b.dataset.emode;
+        engine.endoImmMod.setParams({ endocrineMode: physioState.endocrineMode });
+        renderPhysioGuide();
+        renderBottomDock();
+      });
+    });
+    bottomDock.querySelectorAll('[data-imode]').forEach((b) => {
+      b.addEventListener('click', () => {
+        physioState.immuneMode = b.dataset.imode;
+        engine.endoImmMod.setParams({ immuneMode: physioState.immuneMode });
+        renderPhysioGuide();
+        renderBottomDock();
+      });
+    });
+    const giPlay = document.getElementById('giPlayBtn');
+    if (giPlay) {
+      giPlay.addEventListener('click', () => {
+        physioState.digestPlaying = !physioState.digestPlaying;
+        engine.digestMod.setParams({ playing: physioState.digestPlaying });
+        renderBottomDock();
+      });
+    }
+    bottomDock.querySelectorAll('[data-gistage]').forEach((b) => {
+      b.addEventListener('click', () => {
+        engine.digestMod.setParams({ stageIdx: parseInt(b.dataset.gistage, 10) });
+      });
+    });
+    const celBtn = document.getElementById('celiacBtn');
+    if (celBtn) {
+      celBtn.addEventListener('click', () => {
+        physioState.celiacAtrophy = !physioState.celiacAtrophy;
+        engine.digestMod.setParams({ celiacAtrophy: physioState.celiacAtrophy });
+        renderPhysioGuide();
+        renderBottomDock();
+      });
+    }
+    const cckBtn = document.getElementById('cckBtn');
+    if (cckBtn) {
+      cckBtn.addEventListener('click', () => {
+        physioState.cckMeal = !physioState.cckMeal;
+        engine.digestMod.setParams({ cckMeal: physioState.cckMeal });
+        renderPhysioGuide();
+        renderBottomDock();
+      });
+    }
+    bottomDock.querySelectorAll('[data-rmode]').forEach((b) => {
+      b.addEventListener('click', () => {
+        physioState.renalMode = b.dataset.rmode;
+        engine.digestMod.setParams({ renalMode: physioState.renalMode });
+        renderPhysioGuide();
+        renderBottomDock();
+      });
+    });
+    const fSl = document.getElementById('flexSlider');
+    if (fSl) {
+      fSl.addEventListener('input', () => {
+        physioState.autoAnimate = false;
+        physioState.flexionDeg = parseInt(fSl.value, 10);
+        engine.muscleMod.setParams({ autoAnimate: false, flexionDeg: physioState.flexionDeg });
+      });
+    }
+    const fBtn = document.getElementById('fireImpBtn');
+    if (fBtn) fBtn.addEventListener('click', () => engine.chemMod.setParams({ triggerImpulse: true }));
+  }
+}
+
+function updateTelemetry(mode, data) {
+  if (mode === 'surgical') {
+    stepBanner.textContent = data.bannerText || '';
+    if (data.stage !== surgicalState.stage || data.walkthroughPlaying !== surgicalState.walkthroughPlaying) {
+      surgicalState.stage = data.stage;
+      surgicalState.walkthroughPlaying = data.walkthroughPlaying;
+      renderBottomDock();
+    }
+  } else if (mode === 'skin_hand' && skinHandState.subMode === 'embryology' && data.week) {
+    skinHandState.embryoWeek = data.week;
+    const el = document.getElementById('teleEmbryo');
+    if (el) el.textContent = `Wk ${data.week} · ${data.stageTitle.replace(/^Week[^·]*·\s*/, '')}`;
+    const sl = document.getElementById('embWeekSlider');
+    if (sl && skinHandState.embryoPlaying) sl.value = data.week;
+  } else if (mode === 'skin_hand' && skinHandState.subMode === 'spermatogenesis' && data.statusLabel) {
+    const el = document.getElementById('teleSperm');
+    if (el) el.textContent = data.statusLabel;
+  } else if (mode === 'skin_hand' && (skinHandState.subMode === 'nail_3d' || skinHandState.subMode === 'hair_3d') && data.statusLabel) {
+    const el = document.getElementById('teleNailHair');
+    if (el) el.textContent = data.statusLabel;
+  } else if (mode === 'nervous') {
+    const el = document.getElementById('teleNervous');
+    if (el && data.conductionVelocity) el.textContent = data.conductionVelocity;
+  } else if (mode === 'blood') {
+    const el = document.getElementById('teleBlood');
+    if (el) el.textContent = data.viewMode === 'ecg_valves' ? `${data.bpm} BPM · ${data.cyclePhase}` : `${data.bpm} BPM · CO: ${data.cardiacOutput} · ${data.cyclePhase}`;
+    if (data.viewMode === 'ecg_valves' && typeof data.ecgVal === 'number') {
+      ecgHistory.push(data.ecgVal);
+      if (ecgHistory.length > 80) ecgHistory.shift();
+      const cv = document.getElementById('liveEcgCanvas');
+      if (cv) {
+        const ctx = cv.getContext('2d');
+        const W = cv.width, H = cv.height;
+        ctx.fillStyle = '#06120e';
+        ctx.fillRect(0, 0, W, H);
+        ctx.strokeStyle = 'rgba(16,185,129,0.16)';
+        ctx.lineWidth = 1;
+        for (let gx = 0; gx < W; gx += 20) { ctx.beginPath(); ctx.moveTo(gx, 0); ctx.lineTo(gx, H); ctx.stroke(); }
+        for (let gy = 0; gy < H; gy += 18) { ctx.beginPath(); ctx.moveTo(0, gy); ctx.lineTo(W, gy); ctx.stroke(); }
+        ctx.strokeStyle = '#34d399';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        for (let i = 0; i < ecgHistory.length; i++) {
+          const x = (i / (ecgHistory.length - 1)) * W;
+          const y = H * 0.72 - ecgHistory[i] * (H * 0.52);
+          if (i === 0) ctx.moveTo(x, y);
+          else ctx.lineTo(x, y);
+        }
+        ctx.stroke();
+      }
+    }
+  } else if (mode === 'physio') {
+    stepBanner.classList.remove('active');
+    const el = document.getElementById('telePhysio');
+    if (physioState.sub === 'digestive' || physioState.sub === 'endo_immune') {
+      if (el && data.stageLabel) el.textContent = data.stageLabel;
+    } else {
+      if (!el) return;
+      if (physioState.sub === 'muscle' && data.flexionDeg !== undefined) {
+        el.textContent = `${data.bicepsState}`;
+        const sl = document.getElementById('flexSlider');
+        if (sl && physioState.autoAnimate) sl.value = data.flexionDeg;
+      } else if (data.stepLabel) {
+        el.textContent = data.stepLabel;
+      }
+    }
+  }
+}
+
+// =========================================================================
+// DUOLINGO-STYLE STUDY PATH + 60-QUESTION OXBRIDGE / USMLE EXAM ENGINE
+// =========================================================================
+function getMedicalRank(xp) {
+  let r = MEDICAL_RANKS[0];
+  for (const cand of MEDICAL_RANKS) {
+    if (xp >= cand.minXp) r = cand;
+  }
+  const idx = MEDICAL_RANKS.indexOf(r);
+  const next = MEDICAL_RANKS[idx + 1] || null;
+  return { current: r, next };
+}
+
+function getTodayStr() {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
+function awardMastery(questionId, pts = 10) {
+  let gained = pts;
+  if (!studyProg.masteredIds.includes(questionId)) {
+    studyProg.masteredIds.push(questionId);
+    gained += 5; // first-time mastery bonus XP!
+  }
+  studyProg.xp += gained;
+  if (quizRunType === 'daily' && quizAttempted >= quizDeck.length) {
+    studyProg.dailyDoneDate = getTodayStr();
+  }
+  if (quizRunType === 'speed' && quizScore > (studyProg.bestSpeed || 0)) {
+    studyProg.bestSpeed = quizScore;
+  }
+  saveProgress();
+}
+
+function showQuizSubView(viewName) {
+  // viewName: 'path' | 'runner'
+  quizPathHub.style.display = viewName === 'path' ? 'block' : 'none';
+  quizRunnerView.style.display = viewName === 'runner' ? 'block' : 'none';
+  document.getElementById('quizTabPathBtn').classList.toggle('active', viewName === 'path');
+  document.getElementById('quizTabDailyBtn').classList.toggle('active', viewName === 'runner' && quizRunType === 'daily');
+  document.getElementById('quizTabSpeedBtn').classList.toggle('active', viewName === 'runner' && quizRunType === 'speed');
+  document.getElementById('quizTabAllBtn').classList.toggle('active', viewName === 'runner' && (quizRunType === 'all' || quizRunType === 'unit'));
+  if (viewName === 'path') {
+    stopQuizTimer();
+    renderStudyPathHub();
+  }
+}
+
+function renderStudyPathHub() {
+  const { current, next } = getMedicalRank(studyProg.xp);
+  const pctNext = next ? Math.min(100, Math.round(((studyProg.xp - current.minXp) / (next.minXp - current.minXp)) * 100)) : 100;
+  const masteredSet = new Set(studyProg.masteredIds || []);
+  const dailyDone = studyProg.dailyDoneDate === getTodayStr();
+
+  quizModeBadge.textContent = 'STUDY PATH · ZERO LOGIN (AUTO-SAVED)';
+  quizTimerEl.textContent = `${masteredSet.size}/60 Mastered`;
+
+  quizPathHub.innerHTML = `
+    <div class="xp-rank-card">
+      <div class="xp-rank-top">
+        <span>${current.badge} ${current.title}</span>
+        <span style="color:var(--accent);">${studyProg.xp} XP</span>
+      </div>
+      <div class="xp-bar-track"><div class="xp-bar-fill" style="width:${pctNext}%;"></div></div>
+      <div style="display:flex;justify-content:space-between;font-size:10.5px;color:var(--text-muted);margin-top:5px;">
+        <span>${next ? `Next: ${next.badge} ${next.title} (${next.minXp} XP)` : '🏆 Max Rank Achieved!'}</span>
+        <span>⚡ Best 60s: ${studyProg.bestSpeed || 0} pts</span>
+      </div>
+    </div>
+
+    <div class="action-row" style="margin-bottom:10px;">
+      <button class="btn btn-primary" id="hubStartDailyBtn">${dailyDone ? '✅ Daily 5 Done (Replay)' : '📅 Start Daily 5 Challenge'}</button>
+      <button class="btn" id="hubStartSpeedBtn">⚡ 60s Time Trial</button>
+    </div>
+
+    <div class="section-label" style="margin-top:4px;">6 Medical Study Units (Click Any Unit to Start)</div>
+    ${STUDY_UNITS.map((u) => {
+      const doneCnt = u.ids.filter((id) => masteredSet.has(id)).length;
+      const pct = Math.round((doneCnt / u.ids.length) * 100);
+      const uTitle = lang === 'bm' ? u.titleBm : u.title;
+      return `
+        <div class="unit-card" data-unit="${u.id}">
+          <div class="unit-icon" style="background:${u.color};">${u.icon}</div>
+          <div class="unit-body">
+            <div class="unit-title">${uTitle}</div>
+            <div class="unit-sub">${u.subtitle}</div>
+            <div class="unit-prog-row">
+              <div class="xp-bar-track" style="flex:1;height:5px;"><div class="xp-bar-fill" style="width:${pct}%;background:${u.color};"></div></div>
+              <span>${doneCnt}/${u.ids.length} ${doneCnt === u.ids.length ? '✅' : ''}</span>
+            </div>
+          </div>
+        </div>
+      `;
+    }).join('')}
+  `;
+
+  document.getElementById('hubStartDailyBtn').addEventListener('click', startDailyChallenge);
+  document.getElementById('hubStartSpeedBtn').addEventListener('click', startSpeedTrial);
+  quizPathHub.querySelectorAll('[data-unit]').forEach((card) => {
+    card.addEventListener('click', () => {
+      const u = STUDY_UNITS.find((x) => x.id === card.dataset.unit);
+      if (u) startUnitQuiz(u);
+    });
+  });
+}
+
+function startUnitQuiz(unit) {
+  quizRunType = 'unit';
+  quizDeck = MEDICAL_EXAM_60.filter((q) => unit.ids.includes(q.id));
+  quizIndex = 0;
+  quizScore = 0;
+  quizAttempted = 0;
+  quizStreak = 0;
+  quizSeconds = 0;
+  quizModeBadge.textContent = `UNIT ${unit.unitNum} · ${unit.icon} (${quizDeck.length} Qs)`;
+  showQuizSubView('runner');
+  startQuizTimer(false);
+  loadOsceStation();
+}
+
+function startDailyChallenge() {
+  quizRunType = 'daily';
+  // Deterministic daily 5-question pick based on today's date (same 5 questions all day!)
+  const today = getTodayStr();
+  let seed = 0;
+  for (let i = 0; i < today.length; i++) seed = (seed * 31 + today.charCodeAt(i)) % 997;
+  const picked = [];
+  const pool = [...MEDICAL_EXAM_60];
+  for (let k = 0; k < 5 && pool.length > 0; k++) {
+    const idx = (seed + k * 13) % pool.length;
+    picked.push(pool.splice(idx, 1)[0]);
+  }
+  quizDeck = picked;
+  quizIndex = 0;
+  quizScore = 0;
+  quizAttempted = 0;
+  quizStreak = 0;
+  quizSeconds = 0;
+  quizModeBadge.textContent = `📅 DAILY CHALLENGE · ${today}`;
+  showQuizSubView('runner');
+  startQuizTimer(false);
+  loadOsceStation();
+}
+
+function startSpeedTrial() {
+  quizRunType = 'speed';
+  quizDeck = MEDICAL_EXAM_60.filter((q) => q.type === 'sba');
+  for (let i = quizDeck.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [quizDeck[i], quizDeck[j]] = [quizDeck[j], quizDeck[i]];
+  }
+  quizIndex = 0;
+  quizScore = 0;
+  quizAttempted = 0;
+  quizStreak = 0;
+  quizCountdown = 60;
+  quizModeBadge.textContent = '⚡ 60-SECOND SPEED TIME TRIAL';
+  showQuizSubView('runner');
+  startQuizTimer(true);
+  loadOsceStation();
+}
+
+function updateQuizScoreLine() {
+  const pct = quizAttempted > 0 ? Math.round((quizScore / (quizAttempted * 10)) * 100) : 0;
+  quizScoreEl.textContent = `Score: ${quizScore} (${pct}%) · Streak: ${quizStreak} 🔥`;
+}
+
+function startQuizTimer(isCountdown = false) {
+  stopQuizTimer();
+  if (isCountdown) {
+    quizTimerEl.textContent = `⚡ ${quizCountdown}s left`;
+    quizTimerHandle = setInterval(() => {
+      quizCountdown -= 1;
+      quizTimerEl.textContent = `⚡ ${Math.max(0, quizCountdown)}s left`;
+      if (quizCountdown <= 0) {
+        stopQuizTimer();
+        quizAnswered = true;
+        if (quizScore > (studyProg.bestSpeed || 0)) {
+          studyProg.bestSpeed = quizScore;
+          saveProgress();
+        }
+        quizOptionsEl.querySelectorAll('[data-qopt]').forEach((b) => (b.disabled = true));
+        quizFeedback.className = 'quiz-feedback ok';
+        quizFeedback.innerHTML = `⏱️ <strong>Time's Up!</strong> Final 60s Score: <strong>${quizScore} pts</strong> (Best: ${studyProg.bestSpeed} pts). Click <strong>⚡ 60s Trial</strong> to beat your record!`;
+      }
+    }, 1000);
+  } else {
+    quizTimerEl.textContent = '⏱ 00:00';
+    quizTimerHandle = setInterval(() => {
+      quizSeconds += 1;
+      const mm = String(Math.floor(quizSeconds / 60)).padStart(2, '0');
+      const ss = String(quizSeconds % 60).padStart(2, '0');
+      quizTimerEl.textContent = `⏱ ${mm}:${ss}`;
+    }, 1000);
+  }
+}
+
+function stopQuizTimer() {
+  if (quizTimerHandle) {
+    clearInterval(quizTimerHandle);
+    quizTimerHandle = null;
+  }
+}
+
+function rebuildQuizDeck(filter = quizFilter, doShuffle = false) {
+  quizRunType = 'all';
+  quizFilter = filter;
+  quizDeck =
+    filter === 'spotter'
+      ? MEDICAL_EXAM_60.filter((q) => q.type === 'spotter')
+      : filter === 'sba'
+      ? MEDICAL_EXAM_60.filter((q) => q.type === 'sba')
+      : [...MEDICAL_EXAM_60];
+  if (doShuffle) {
+    for (let i = quizDeck.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [quizDeck[i], quizDeck[j]] = [quizDeck[j], quizDeck[i]];
+    }
+  }
+  quizIndex = 0;
+  quizModeBadge.textContent = `OXBRIDGE · USMLE EXAM (${quizDeck.length} Qs)`;
+  loadOsceStation();
+}
+
+function loadOsceStation() {
+  const q = quizDeck[quizIndex];
+  if (!q) return;
+  quizAnswered = false;
+  quizProgress.textContent = `Question ${quizIndex + 1} / ${quizDeck.length}`;
+  updateQuizScoreLine();
+  quizCategoryEl.textContent =
+    q.type === 'spotter'
+      ? `${q.category.toUpperCase()} · 🎯 3D SPOTTER (CLICK ORGAN ON ATLAS!)`
+      : `${q.category.toUpperCase()} · 📝 OXBRIDGE CLINICAL SBA`;
+  quizPrompt.textContent = `Q${q.id}. ${q.prompt}`;
+  quizFeedback.className = 'quiz-feedback';
+  quizFeedback.textContent = '';
+
+  if (q.type === 'sba') {
+    const letters = ['A', 'B', 'C', 'D'];
+    quizOptionsEl.innerHTML = q.options
+      .map(
+        (opt, idx) =>
+          `<button class="quiz-opt-btn" data-qopt="${idx}"><strong>${letters[idx]}.</strong> ${opt}</button>`
+      )
+      .join('');
+    quizOptionsEl.querySelectorAll('[data-qopt]').forEach((btn) => {
+      btn.addEventListener('click', () => handleSbaAnswer(parseInt(btn.dataset.qopt, 10)));
+    });
+  } else {
+    quizOptionsEl.innerHTML = `<div class="info-box" style="margin-bottom:0;font-size:11.8px;">👆 Rotate the <strong>3D Human Body</strong> on the left and <strong>click the target organ directly</strong>!</div>`;
+    engine.selectOrgan(null);
+    engine.atlasMod.resetAll();
+    const isBack = q.targetId === 'spinal_cord' || q.targetId.includes('kidney');
+    engine.flyTo(isBack ? [-0.28, 0.25, -1.95] : [0.35, 0.25, 1.95], [0.22, 0.14, -0.02], 0.45);
+  }
+}
+
+function handleSbaAnswer(choiceIdx) {
+  if (quizAnswered) return;
+  const q = quizDeck[quizIndex];
+  if (!q || q.type !== 'sba') return;
+  quizAnswered = true;
+  quizAttempted += 1;
+  const btns = quizOptionsEl.querySelectorAll('[data-qopt]');
+  btns.forEach((b, i) => {
+    b.disabled = true;
+    if (i === q.answer) b.classList.add('correct');
+    else if (i === choiceIdx && choiceIdx !== q.answer) b.classList.add('wrong');
+  });
+
+  if (choiceIdx === q.answer) {
+    quizScore += 10;
+    quizStreak += 1;
+    awardMastery(q.id, 10);
+    quizFeedback.className = 'quiz-feedback ok';
+    quizFeedback.innerHTML = `✅ <strong>Correct (+XP)!</strong> ${q.explanation}`;
+  } else {
+    quizStreak = 0;
+    quizFeedback.className = 'quiz-feedback err';
+    quizFeedback.innerHTML = `❌ <strong>Incorrect.</strong> ${q.explanation}`;
+  }
+  updateQuizScoreLine();
+}
+
+function handleOsceAnswer(organId) {
+  if (quizAnswered) return;
+  const q = quizDeck[quizIndex];
+  if (!q || q.type !== 'spotter') return;
+  const target = NIH_ORGANS[q.targetId];
+  const clicked = NIH_ORGANS[organId];
+
+  if (organId === q.targetId) {
+    quizAnswered = true;
+    quizAttempted += 1;
+    quizScore += 10;
+    quizStreak += 1;
+    awardMastery(q.id, 15);
+    updateQuizScoreLine();
+    quizFeedback.className = 'quiz-feedback ok';
+    quizFeedback.innerHTML = `✅ <strong>Correct (+XP)! ${target.name}</strong> (<em>${target.latin}</em>). ${q.explanation}`;
+    engine.selectOrgan(q.targetId, null, true);
+  } else {
+    quizStreak = 0;
+    updateQuizScoreLine();
+    quizFeedback.className = 'quiz-feedback err';
+    quizFeedback.innerHTML = `❌ You clicked <strong>${clicked ? clicked.name : 'another organ'}</strong>. Rotate 360° or tap 💡 Hint!`;
+  }
+}
+
+document.getElementById('quizTabPathBtn').addEventListener('click', () => showQuizSubView('path'));
+document.getElementById('quizBackPathBtn').addEventListener('click', () => showQuizSubView('path'));
+document.getElementById('quizTabDailyBtn').addEventListener('click', startDailyChallenge);
+document.getElementById('quizTabSpeedBtn').addEventListener('click', startSpeedTrial);
+document.getElementById('quizTabAllBtn').addEventListener('click', () => {
+  quizRunType = 'all';
+  quizScore = 0;
+  quizAttempted = 0;
+  quizStreak = 0;
+  quizSeconds = 0;
+  showQuizSubView('runner');
+  startQuizTimer(false);
+  rebuildQuizDeck('all', false);
+});
+
+document.getElementById('quizFilterRow').addEventListener('click', (e) => {
+  const fBtn = e.target.closest('[data-qf]');
+  if (fBtn) {
+    document.querySelectorAll('#quizFilterRow [data-qf]').forEach((b) => b.classList.remove('active'));
+    fBtn.classList.add('active');
+    rebuildQuizDeck(fBtn.dataset.qf, false);
+  }
+});
+document.getElementById('quizShuffleBtn').addEventListener('click', () => rebuildQuizDeck(quizFilter, true));
+document.getElementById('quizPrevBtn').addEventListener('click', () => {
+  quizIndex = (quizIndex - 1 + quizDeck.length) % quizDeck.length;
+  loadOsceStation();
+});
+document.getElementById('quizHintBtn').addEventListener('click', () => {
+  const q = quizDeck[quizIndex];
+  if (!q) return;
+  quizFeedback.className = 'quiz-feedback hint';
+  quizFeedback.textContent = `💡 Hint: ${q.hint}`;
+});
+document.getElementById('quizRevealBtn').addEventListener('click', () => {
+  const q = quizDeck[quizIndex];
+  if (!q) return;
+  quizAnswered = true;
+  quizStreak = 0;
+  updateQuizScoreLine();
+  quizFeedback.className = 'quiz-feedback hint';
+  if (q.type === 'spotter') {
+    const t = NIH_ORGANS[q.targetId];
+    quizFeedback.innerHTML = `👁 Answer: <strong>${t.name}</strong> (<em>${t.latin}</em>) — ${q.explanation}`;
+    engine.selectOrgan(q.targetId, null, true);
+  } else {
+    const letters = ['A', 'B', 'C', 'D'];
+    quizOptionsEl.querySelectorAll('[data-qopt]').forEach((b, i) => {
+      b.disabled = true;
+      if (i === q.answer) b.classList.add('correct');
+    });
+    quizFeedback.innerHTML = `👁 Correct Answer: <strong>${letters[q.answer]}</strong> — ${q.explanation}`;
+  }
+});
+document.getElementById('quizNextBtn').addEventListener('click', () => {
+  quizIndex = (quizIndex + 1) % quizDeck.length;
+  loadOsceStation();
+});
+
+// =========================================================================
+// MODE SWITCHER
+// =========================================================================
+function switchMode(newMode) {
+  currentMode = newMode;
+  activePinCard = null;
+  if (quickStudyCard) quickStudyCard.classList.add('hidden');
+  document.querySelectorAll('.mode-btn').forEach((b) => b.classList.toggle('active', b.dataset.mode === newMode));
+  hoverTooltip.style.display = 'none';
+  stepBanner.classList.toggle('active', false);
+  atlasFloatBar.classList.toggle('hidden', newMode !== 'atlas');
+
+  if (newMode !== 'atlas') {
+    if (compareState.active) {
+      compareState.active = false;
+      compareToggleBtn.classList.remove('active');
+      engine.atlasMod.setCompare(null, null);
+    }
+    if (sliceViewActive) {
+      sliceViewActive = false;
+      view3dBtn.classList.add('active');
+      viewSliceBtn.classList.remove('active');
+      ['axial', 'sagittal', 'coronal'].forEach((ax) => engine.atlasMod.setSlice(ax, false, engine.atlasMod.state.slicePos[ax]));
+      engine.atlasMod.setCtContrast(false);
+      bottomDock.classList.remove('atlas-slice-dock');
+      radiologyViewer.setVisible(false);
+    }
+  }
+
+  if (newMode !== 'surgical') {
+    surgicalState.videoOpen = false;
+    surgicalVideo.setVisible(false);
+  } else {
+    surgicalState.videoOpen = false;
+    surgicalVideo.setVisible(false);
+    engine.surgicalMod.setParams({ method: surgicalState.method, stage: surgicalState.stage });
+  }
+
+  if (newMode !== 'quiz') stopQuizTimer();
+
+  engine.setMode(newMode);
+
+  leftPanel.classList.toggle('hidden', newMode !== 'atlas');
+  reopenLeftBtn.classList.toggle('hidden', newMode !== 'atlas' || !leftPanel.classList.contains('collapsed'));
+  rightPanel.classList.toggle('hidden', newMode === 'quiz');
+  reopenRightBtn.classList.toggle('hidden', newMode === 'quiz' || !rightPanel.classList.contains('collapsed'));
+  quizBanner.classList.toggle('active', newMode === 'quiz');
+
+  if (newMode === 'atlas') renderAtlasInspector(engine.selectedOrganId, engine.selectedSubmeshName);
+  else if (newMode === 'skeleton') {
+    engine.boneMod.setParams({ subMode: boneState.subMode, showOutline: boneState.showOutline });
+    renderBoneSkeletonGuide();
+  }
+  else if (newMode === 'nervous') {
+    engine.nervousMod.setParams({
+      subMode: nervousState.subMode,
+      glassCortex: nervousState.glassCortex,
+      demyelinated: nervousState.demyelinated,
+      playing: nervousState.playing,
+    });
+    renderNervousGuide();
+  }
+  else if (newMode === 'surgical') renderSurgicalCircumcisionGuide();
+  else if (newMode === 'skin_hand') {
+    if (skinHandState.subMode === 'embryology') {
+      engine.setSkinHandView('embryology');
+      engine.embryoMod.setParams({ week: skinHandState.embryoWeek, playing: skinHandState.embryoPlaying });
+    } else if (skinHandState.subMode === 'spermatogenesis') {
+      engine.setSkinHandView('spermatogenesis');
+      engine.spermMod.setParams({ focus: skinHandState.spermFocus, playing: skinHandState.spermPlaying });
+    } else if (skinHandState.subMode === 'nail_3d' || skinHandState.subMode === 'hair_3d') {
+      engine.setSkinHandView('nail_hair');
+      engine.nailHairMod.setParams({ subMode: skinHandState.subMode, nailDigit: skinHandState.nailDigit, nailExploded: skinHandState.nailExploded, hairDamaged: skinHandState.hairDamaged, hairGoosebumps: skinHandState.hairGoosebumps });
+    } else {
+      engine.setSkinHandView('default');
+      engine.skinHandMod.setParams({ subMode: skinHandState.subMode, maleCircumcised: skinHandState.maleCircumcised, showMuscles: skinHandState.showMuscles });
+    }
+    renderSkinHandGuide();
+  }
+  else if (newMode === 'blood') renderBloodGuide();
+  else if (newMode === 'physio') {
+    engine.setPhysioSub(physioState.sub);
+    if (physioState.sub === 'digestive') {
+      engine.digestMod.setParams({
+        subMode: physioState.digestSub,
+        playing: physioState.digestPlaying,
+        celiacAtrophy: physioState.celiacAtrophy,
+        cckMeal: physioState.cckMeal,
+        renalMode: physioState.renalMode,
+      });
+    } else if (physioState.sub === 'endo_immune') {
+      engine.endoImmMod.setParams({
+        subMode: physioState.endoImmSub,
+        endocrineMode: physioState.endocrineMode,
+        immuneMode: physioState.immuneMode,
+      });
+    }
+    renderPhysioGuide();
+  }
+  else if (newMode === 'quiz') {
+    showQuizSubView('path');
+  }
+  renderBottomDock();
+}
+
+modeTabs.addEventListener('click', (e) => {
+  const btn = e.target.closest('[data-mode]');
+  if (btn) switchMode(btn.dataset.mode);
+});
+
+// Mobile Drawer Toggles
+document.getElementById('mobileLayersBtn').addEventListener('click', () => {
+  leftPanel.classList.toggle('mobile-closed');
+  rightPanel.classList.add('mobile-closed');
+});
+document.getElementById('mobileInfoBtn').addEventListener('click', () => {
+  rightPanel.classList.toggle('mobile-closed');
+  leftPanel.classList.add('mobile-closed');
+});
+
+// Boot
+renderSystemList();
+renderAtlasInspector(null);
+renderBottomDock();
