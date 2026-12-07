@@ -1,4 +1,4 @@
-import { AnatomyEngine } from './engine/AnatomyEngine.js?v=48';
+import { AnatomyEngine } from './engine/AnatomyEngine.js?v=49';
 import { NIH_ORGANS, NIH_ORGAN_LIST, NIH_SYSTEMS } from './data/nihCatalog.js?v=14';
 import { MEDICAL_EXAM_60 } from './data/medicalExamBank.js?v=19';
 import { BM_SYSTEMS, BM_ORGANS, UI_LABELS, STUDY_UNITS, MEDICAL_RANKS, CLINICAL_QUICK_NOTES, MODULE_QUICK_NOTES } from './data/i18nGlossary.js?v=48';
@@ -7,7 +7,7 @@ import { MUSCLE_OIIA_BANK } from './data/muscleOiiaData.js?v=48';
 import { CRANIAL_NERVES_12 } from './data/cranialNervesData.js?v=42';
 import { ORTHO_FRACTURES, HAND_NERVES, SKIN_BURNS, NAIL_SIGNS, ABG_CASES, GI_QUADRANTS, DERMATOME_REFLEXES } from './data/clinicalLabsData.js?v=47';
 import { SurgicalVideoPlayer } from './ui/surgicalVideoPlayer.js?v=14';
-import { RadiologySliceViewer, RADIOLOGY_PROFILES } from './ui/radiologySliceViewer.js?v=47';
+import { RadiologySliceViewer, RADIOLOGY_PROFILES } from './ui/radiologySliceViewer.js?v=49';
 import { HEART_MURMURS, HeartSoundPlayer, drawPhonocardiogram } from './ui/heartSoundPlayer.js?v=47';
 
 const stethoscope = new HeartSoundPlayer();
@@ -17,6 +17,7 @@ const viewport = document.getElementById('viewport');
 const hoverTooltip = document.getElementById('hoverTooltip');
 const quickStudyCard = document.getElementById('quickStudyCard');
 const radiologyTray = document.getElementById('radiologyTray');
+const reopenPacsBtn = document.getElementById('reopenPacsBtn');
 
 // Dynamically measure topbar height so panels, float-bar & reopen pills NEVER clip behind a wrapped navbar!
 const syncTopbarHeight = () => {
@@ -643,6 +644,9 @@ function getGlobalSearchItems() {
     { title: 'Arm & Elbow Biomechanics (Biceps · Triceps)', sub: 'Real Z-Anatomy Humerus, Radius, Ulna, 27-Bone Hand · Class 3 Lever', tag: 'Muscle/Chem', go: () => { physioState.sub = 'muscle'; physioState.region = 'arm'; switchMode('physio'); engine.setPhysioSub('muscle'); engine.muscleMod.setParams({ region: 'arm', autoAnimate: true }); engine.flyTo(engine.muscleMod.getCameraForRegion('arm').pos, engine.muscleMod.getCameraForRegion('arm').target, 0.45); renderBottomDock(); } },
     { title: 'Leg & Knee Biomechanics (Quads · Hamstrings)', sub: 'Real Z-Anatomy Femur, Patella, Tibia, Fibula & 26-Bone Foot', tag: 'Muscle/Chem', go: () => { physioState.sub = 'muscle'; physioState.region = 'knee'; switchMode('physio'); engine.setPhysioSub('muscle'); engine.muscleMod.setParams({ region: 'knee', autoAnimate: true }); engine.flyTo(engine.muscleMod.getCameraForRegion('knee').pos, engine.muscleMod.getCameraForRegion('knee').target, 0.45); renderBottomDock(); } },
     { title: 'Ankle & Foot Biomechanics (Achilles · Class 2 Lever)', sub: 'Real Z-Anatomy Tibia, Fibula, 26-Bone Foot, Gastrocnemius & Soleus', tag: 'Muscle/Chem', go: () => { physioState.sub = 'muscle'; physioState.region = 'ankle'; switchMode('physio'); engine.setPhysioSub('muscle'); engine.muscleMod.setParams({ region: 'ankle', autoAnimate: true }); engine.flyTo(engine.muscleMod.getCameraForRegion('ankle').pos, engine.muscleMod.getCameraForRegion('ankle').target, 0.45); renderBottomDock(); } },
+    { title: 'Jaw & TMJ Mastication (Masseter · Temporalis · Pterygoid)', sub: 'Real Z-Anatomy Skull & Mandible, TMJ Articular Disc, CN V3', tag: 'Muscle/Chem', go: () => { physioState.sub = 'muscle'; physioState.region = 'jaw'; switchMode('physio'); engine.setPhysioSub('muscle'); engine.muscleMod.setParams({ region: 'jaw', autoAnimate: true }); engine.flyTo(engine.muscleMod.getCameraForRegion('jaw').pos, engine.muscleMod.getCameraForRegion('jaw').target, 0.45); renderBottomDock(); } },
+    { title: 'Hip Flexion & Trendelenburg (Iliopsoas · Gluteus Medius)', sub: 'Real Z-Anatomy Pelvis & Femur, Superior Gluteal Nerve & Psoas Sign', tag: 'Muscle/Chem', go: () => { physioState.sub = 'muscle'; physioState.region = 'hip'; switchMode('physio'); engine.setPhysioSub('muscle'); engine.muscleMod.setParams({ region: 'hip', autoAnimate: true }); engine.flyTo(engine.muscleMod.getCameraForRegion('hip').pos, engine.muscleMod.getCameraForRegion('hip').target, 0.45); renderBottomDock(); } },
+    { title: 'Full-Body X-Ray, Whole-Body MRI & 3D CT VRT Angiography', sub: 'Head-to-Toe Lodox Radiograph, T1/T2/STIR Coronal MRI, Full-Page Zoom PACS', tag: 'Radiology', go: () => { switchMode('atlas'); setXrayStudioMode(true); } },
     { title: 'Chest & Breathing (Real CT Lungs & Diaphragm)', sub: 'Real Z-Anatomy Ribcage, NIH CT Lungs/Trachea, Boyle\'s Law & Phrenic C3–C5', tag: 'Muscle/Chem', go: () => { physioState.sub = 'muscle'; physioState.region = 'breathing'; switchMode('physio'); engine.setPhysioSub('muscle'); engine.muscleMod.setParams({ region: 'breathing', autoAnimate: true }); engine.flyTo(engine.muscleMod.getCameraForRegion('breathing').pos, engine.muscleMod.getCameraForRegion('breathing').target, 0.45); renderBottomDock(); } },
     { title: 'Alveolar Gas Exchange (O₂ / CO₂)', sub: 'Hemoglobin binding Hb(O₂)₄ & Bicarbonate buffer', tag: 'Chemistry', go: () => { physioState.sub = 'chemical'; physioState.chemSub = 'gas_exchange'; switchMode('physio'); engine.setPhysioSub('chemical'); engine.chemMod.setParams({ subMode: 'gas_exchange' }); renderPhysioGuide(); renderBottomDock(); } },
     { title: 'Muscle Contraction Chemistry (Ca²⁺ + ATP)', sub: 'Neuromuscular junction, Troponin, Actin-Myosin power stroke', tag: 'Chemistry', go: () => { physioState.sub = 'chemical'; physioState.chemSub = 'muscle_atp'; switchMode('physio'); engine.setPhysioSub('chemical'); engine.chemMod.setParams({ subMode: 'muscle_atp' }); renderPhysioGuide(); renderBottomDock(); } }
@@ -766,25 +770,88 @@ function launchOrganDeepDive(organId, dd) {
   }
 }
 
+const syncRadiologyBackdrop = () => {
+  const dark = Boolean(engine.atlasMod.state.xray || engine.atlasMod.state.cinematicVrt);
+  document.body.classList.toggle('radiology-dark-bg', currentMode === 'atlas' && dark);
+};
+
+const ensureLiveSliceActive = (ax = sliceActiveAxis || 'axial', posOverride = null) => {
+  sliceActiveAxis = ax;
+  if (xrayStudioActive) {
+    xrayStudioActive = false;
+    if (viewXrayBtn) viewXrayBtn.classList.remove('active');
+    engine.atlasMod.setXray(false);
+    xrayBtn.classList.remove('active');
+  }
+  sliceViewActive = true;
+  view3dBtn.classList.remove('active');
+  viewSliceBtn.classList.add('active');
+  const pos = posOverride !== null ? posOverride : (engine.atlasMod.state.slicePos[ax] ?? 0);
+  ['axial', 'sagittal', 'coronal'].forEach((k) => {
+    engine.atlasMod.setSlice(k, k === ax, k === ax ? pos : engine.atlasMod.state.slicePos[k]);
+  });
+  bottomDock.classList.add('atlas-slice-dock');
+  syncSliceCheckboxes();
+  syncRadiologyBackdrop();
+  renderBottomDock();
+  radiologyViewer.render(ax, pos, engine.selectedOrganId);
+};
+
 const radiologyViewer = new RadiologySliceViewer(radiologyTray, engine.atlasMod, {
   onJumpAxial: (y) => {
-    sliceActiveAxis = 'axial';
-    ['axial', 'sagittal', 'coronal'].forEach((k) => {
-      engine.atlasMod.setSlice(k, k === 'axial', k === 'axial' ? y : engine.atlasMod.state.slicePos[k]);
-    });
-    syncSliceCheckboxes();
-    renderBottomDock();
-    radiologyViewer.render('axial', y, engine.selectedOrganId);
+    ensureLiveSliceActive('axial', y);
+  },
+  onChangeAxis: (ax) => {
+    const defPos = ax === 'axial' ? (engine.atlasMod.state.slicePos.axial ?? 0.475) : 0.0;
+    ensureLiveSliceActive(ax, defPos);
+  },
+  onSetSlicePos: (ax, val) => {
+    ensureLiveSliceActive(ax, val);
   },
   onStepSlice: (delta) => {
     const ax = sliceActiveAxis || 'axial';
     const bounds = { axial: [-0.85, 0.92], sagittal: [-0.3, 0.3], coronal: [-0.22, 0.22] };
     const [mn, mx] = bounds[ax];
-    const next = Math.max(mn, Math.min(mx, (engine.atlasMod.state.slicePos[ax] || 0) + delta));
-    engine.atlasMod.setSlice(ax, true, next);
-    syncSliceCheckboxes();
-    renderBottomDock();
-    radiologyViewer.render(ax, next, engine.selectedOrganId);
+    const next = Math.max(mn, Math.min(mx, +(engine.atlasMod.state.slicePos[ax] + delta).toFixed(3)));
+    ensureLiveSliceActive(ax, next);
+  },
+  onModalityChange: (mode) => {
+    if (mode === 'xray') {
+      sliceViewActive = false;
+      xrayStudioActive = true;
+      view3dBtn.classList.remove('active');
+      viewSliceBtn.classList.remove('active');
+      if (viewXrayBtn) viewXrayBtn.classList.add('active');
+      ['axial', 'sagittal', 'coronal'].forEach((ax) => engine.atlasMod.setSlice(ax, false, engine.atlasMod.state.slicePos[ax]));
+      engine.atlasMod.setXray(true);
+      xrayBtn.classList.add('active');
+      bottomDock.classList.add('hidden');
+      syncSliceCheckboxes();
+      syncRadiologyBackdrop();
+    } else {
+      ensureLiveSliceActive(sliceActiveAxis || 'axial');
+    }
+  },
+  onToggleVrt: () => {
+    const next = !engine.atlasMod.state.cinematicVrt;
+    if (next && xrayStudioActive) {
+      xrayStudioActive = false;
+      if (viewXrayBtn) viewXrayBtn.classList.remove('active');
+    }
+    engine.atlasMod.setCinematicVrt(next);
+    xrayBtn.classList.toggle('active', engine.atlasMod.state.xray);
+    syncRadiologyBackdrop();
+    return next;
+  },
+  onToggleSpin: () => {
+    const sb = document.getElementById('spinToggleBtn');
+    if (sb) sb.click();
+    return sb ? sb.classList.contains('active') : false;
+  },
+  onClose: () => {
+    if (reopenPacsBtn && (sliceViewActive || xrayStudioActive)) {
+      reopenPacsBtn.classList.remove('hidden');
+    }
   },
   onHoverOrgan: (organId, x, y) => {
     if (!organId || !NIH_ORGANS[organId]) {
@@ -801,11 +868,17 @@ const radiologyViewer = new RadiologySliceViewer(radiologyTray, engine.atlasMod,
     }, x, y);
   },
   onSelectOrgan: (organId) => {
-    // Click any organ in CT/MRI -> Zoom 3D camera directly to that organ & show Deep-Dive button!
     engine.selectOrgan(organId, null, true);
   },
   onDeepDive: (organId, dd) => launchOrganDeepDive(organId, dd),
 });
+
+if (reopenPacsBtn) {
+  reopenPacsBtn.addEventListener('click', () => {
+    reopenPacsBtn.classList.add('hidden');
+    radiologyViewer.setVisible(true);
+  });
+}
 
 // === FLOATING PRO ATLAS BAR: 3D VIEW | SLICE VIEW | X-RAY | 3D COMPARE | QUIZ THIS VIEW ===
 let xrayStudioActive = false;
@@ -813,6 +886,7 @@ let xrayStudioActive = false;
 function setXrayStudioMode(enabled) {
   xrayStudioActive = enabled;
   if (viewXrayBtn) viewXrayBtn.classList.toggle('active', enabled);
+  if (reopenPacsBtn) reopenPacsBtn.classList.add('hidden');
   if (enabled) {
     if (compareState.active) exitCompareMode();
     sliceViewActive = false;
@@ -823,13 +897,16 @@ function setXrayStudioMode(enabled) {
     engine.atlasMod.setXray(true);
     xrayBtn.classList.add('active');
     syncSliceCheckboxes();
-    engine.flyTo([0.14, 0.50, 2.25], [-0.02, -0.06, -0.02], 0.45);
+    syncRadiologyBackdrop();
+    engine.flyTo([0.08, 0.12, 2.95], [0.0, 0.02, -0.02], 0.45);
     bottomDock.classList.add('hidden');
     radiologyViewer.setVisible(true);
-    radiologyViewer.setModality('xray');
+    radiologyViewer.setModality('xray', false);
   } else {
     engine.atlasMod.setXray(false);
+    engine.atlasMod.setCinematicVrt(false);
     xrayBtn.classList.remove('active');
+    syncRadiologyBackdrop();
     if (!sliceViewActive) {
       view3dBtn.classList.add('active');
       radiologyViewer.setVisible(false);
@@ -840,6 +917,7 @@ function setXrayStudioMode(enabled) {
 
 function setSliceViewMode(enabled) {
   sliceViewActive = enabled;
+  if (reopenPacsBtn) reopenPacsBtn.classList.add('hidden');
   if (enabled && xrayStudioActive) {
     xrayStudioActive = false;
     if (viewXrayBtn) viewXrayBtn.classList.remove('active');
@@ -857,15 +935,18 @@ function setSliceViewMode(enabled) {
     engine.atlasMod.setSlice('sagittal', sliceActiveAxis === 'sagittal', engine.atlasMod.state.slicePos.sagittal);
     engine.atlasMod.setSlice('coronal', sliceActiveAxis === 'coronal', engine.atlasMod.state.slicePos.coronal);
     syncSliceCheckboxes();
+    syncRadiologyBackdrop();
     engine.flyTo([0.14, 0.50, 2.15], [-0.02, -0.08, -0.02], 0.5);
     bottomDock.classList.add('atlas-slice-dock');
     radiologyViewer.setVisible(true);
-    if (radiologyViewer.viewModality === 'xray') radiologyViewer.setModality('split');
+    if (radiologyViewer.viewModality === 'xray') radiologyViewer.setModality('split', false);
     else radiologyViewer.render(sliceActiveAxis, engine.atlasMod.state.slicePos[sliceActiveAxis], engine.selectedOrganId);
   } else {
     ['axial', 'sagittal', 'coronal'].forEach((ax) => engine.atlasMod.setSlice(ax, false, engine.atlasMod.state.slicePos[ax]));
     engine.atlasMod.setCtContrast(false);
+    engine.atlasMod.setCinematicVrt(false);
     syncSliceCheckboxes();
+    syncRadiologyBackdrop();
     bottomDock.classList.remove('atlas-slice-dock');
     radiologyViewer.setVisible(false);
     if (!xrayStudioActive) engine.flyTo([0.12, 0.28, 2.75], [-0.02, 0.04, -0.02], 0.45);
@@ -985,6 +1066,7 @@ xrayBtn.addEventListener('click', () => {
   const next = !engine.atlasMod.state.xray;
   xrayBtn.classList.toggle('active', next);
   engine.atlasMod.setXray(next);
+  syncRadiologyBackdrop();
 });
 
 document.getElementById('loadVascBtn').addEventListener('click', (e) => {
@@ -1023,9 +1105,14 @@ document.getElementById('resetAtlasBtn').addEventListener('click', () => {
   compareState.active = false;
   compareToggleBtn.classList.remove('active');
   sliceViewActive = false;
+  xrayStudioActive = false;
   view3dBtn.classList.add('active');
   viewSliceBtn.classList.remove('active');
+  if (viewXrayBtn) viewXrayBtn.classList.remove('active');
+  if (reopenPacsBtn) reopenPacsBtn.classList.add('hidden');
+  radiologyViewer.setVisible(false);
   engine.atlasMod.resetAll();
+  syncRadiologyBackdrop();
   explodeSlider.value = 0;
   explodeVal.textContent = '0%';
   rotSlider.value = 0;
@@ -3845,10 +3932,13 @@ function switchMode(newMode) {
       xrayStudioActive = false;
       if (viewXrayBtn) viewXrayBtn.classList.remove('active');
       engine.atlasMod.setXray(false);
+      engine.atlasMod.setCinematicVrt(false);
       xrayBtn.classList.remove('active');
       view3dBtn.classList.add('active');
       radiologyViewer.setVisible(false);
     }
+    if (reopenPacsBtn) reopenPacsBtn.classList.add('hidden');
+    document.body.classList.remove('radiology-dark-bg');
     if (sliceViewActive) {
       sliceViewActive = false;
       view3dBtn.classList.add('active');

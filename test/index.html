@@ -10,7 +10,7 @@
       href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Space+Grotesk:wght@600;700&display=swap"
       rel="stylesheet"
     />
-    <link rel="stylesheet" href="./css/styles.css?v=22" />
+    <link rel="stylesheet" href="./css/styles.css?v=23" />
     <script type="importmap">
       {
         "imports": {
@@ -244,8 +244,9 @@
       <div class="panel-body" id="rightPanelBody"></div>
     </aside>
 
-    <!-- Synchronized Live 2D CT & T2-MRI Radiology Split Tray (Active in 🩻 Slice View!) -->
+    <!-- Synchronized Live 2D CT & T2/T1/STIR Whole-Body MRI + Full-Body X-Ray PACS Lightbox -->
     <section id="radiologyTray" class="radiology-tray hidden"></section>
+    <button id="reopenPacsBtn" class="reopen-pacs hidden" title="Re-open CT / MRI / X-Ray PACS Lightbox">Open PACS · CT / MRI / X-Ray</button>
 
     <!-- Bottom Interactive Dock (Also hosts Pro Slice View HUD when active in Atlas!) -->
     <div id="bottomDock" class="bottom-dock hidden"></div>
@@ -256,6 +257,6 @@
       <button class="btn btn-primary" id="mobileInfoBtn">Clinical Guide</button>
     </div>
 
-    <script type="module" src="./js/main.js?v=48"></script>
+    <script type="module" src="./js/main.js?v=49"></script>
   </body>
 </html>

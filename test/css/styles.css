@@ -1017,18 +1017,18 @@ body.dark-mode .clinical-box h4 {
 
 .radiology-tray {
   position: fixed;
-  bottom: 98px;
+  bottom: 96px;
   left: calc(50% - 24px);
   transform: translateX(-50%);
-  z-index: 18;
-  width: 556px;
-  max-width: calc(100vw - 684px);
-  min-width: 440px;
-  padding: 8px 10px;
+  z-index: 22;
+  width: min(740px, calc(100vw - 380px));
+  max-width: calc(100vw - 24px);
+  min-width: 480px;
+  padding: 9px 11px;
   border-radius: 14px;
-  background: rgba(10, 15, 26, 0.92);
-  border: 1.5px solid rgba(56, 189, 248, 0.42);
-  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.45);
+  background: rgba(10, 15, 26, 0.94);
+  border: 1.5px solid rgba(56, 189, 248, 0.45);
+  box-shadow: 0 18px 44px rgba(0, 0, 0, 0.52);
   backdrop-filter: blur(18px);
   color: #f8fafc;
 }
@@ -1037,9 +1037,156 @@ body.dark-mode .clinical-box h4 {
   display: none;
 }
 
+/* FULL-PAGE HOSPITAL PACS LIGHTBOX MODE (Click '⤢ Full' to expand, '⤡ Dock' or Esc to shrink!) */
+.radiology-tray.rad-fullscreen {
+  position: fixed !important;
+  inset: 10px !important;
+  top: 10px !important;
+  right: 10px !important;
+  bottom: 10px !important;
+  left: 10px !important;
+  width: auto !important;
+  max-width: none !important;
+  min-width: 0 !important;
+  transform: none !important;
+  z-index: 70 !important;
+  display: flex !important;
+  flex-direction: column;
+  padding: 12px 14px !important;
+  background: rgba(6, 10, 18, 0.97) !important;
+}
+
+.radiology-tray.rad-fullscreen .rad-body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.radiology-tray.rad-fullscreen .rad-canvases {
+  flex: 1;
+  min-height: 0;
+  align-items: stretch;
+}
+
+.radiology-tray.rad-fullscreen .rad-panel {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+  min-height: 0;
+}
+
+.radiology-tray.rad-fullscreen .rad-panel canvas {
+  width: 100%;
+  height: 100%;
+  max-height: none !important;
+  object-fit: contain;
+}
+
+.rad-xray-panel {
+  display: flex;
+  flex-direction: column;
+  height: 310px;
+}
+
+.radiology-tray.rad-fullscreen .rad-xray-panel {
+  height: 100% !important;
+  min-height: 0;
+}
+
+.rad-film-stage {
+  position: relative;
+  flex: 1;
+  width: 100%;
+  min-height: 0;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #020306;
+  user-select: none;
+  touch-action: none;
+}
+
+.rad-film-img {
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+  display: block;
+  transform-origin: center center;
+  transition: filter 0.14s ease;
+}
+
+.rad-film-loading {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(2, 4, 8, 0.78);
+  color: #bae6fd;
+  font-size: 11.5px;
+  font-weight: 600;
+  padding: 14px;
+  text-align: center;
+}
+
+.rad-film-loading.hidden {
+  display: none;
+}
+
+.rad-film-credit {
+  position: absolute;
+  bottom: 4px;
+  right: 7px;
+  font-family: var(--font-mono);
+  font-size: 8.8px;
+  color: rgba(203, 213, 225, 0.72);
+  background: rgba(2, 6, 14, 0.76);
+  padding: 1.5px 6px;
+  border-radius: 4px;
+  pointer-events: none;
+}
+
+/* Floating Reopen Pill when user closes PACS tray */
+.reopen-pacs {
+  position: fixed;
+  bottom: 100px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 23;
+  padding: 7px 14px;
+  border-radius: 999px;
+  border: 1.5px solid #38bdf8;
+  background: rgba(10, 15, 26, 0.92);
+  color: #f8fafc;
+  font-size: 11.8px;
+  font-weight: 700;
+  cursor: pointer;
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.42);
+  backdrop-filter: blur(14px);
+}
+
+.reopen-pacs:hover {
+  background: #0284c7;
+  color: #fff;
+}
+
+.reopen-pacs.hidden {
+  display: none;
+}
+
+/* Dark Hospital Film Studio Backdrop for 3D Full-Body X-Ray & 3D CT VRT Angiography! */
+body.radiology-dark-bg #viewport {
+  background: radial-gradient(circle at 50% 44%, #0f172a 0%, #050811 58%, #020307 100%);
+}
+
 @media (max-width: 1220px) {
   .radiology-tray {
-    max-width: calc(100vw - 28px);
+    left: 50%;
+    width: min(700px, calc(100vw - 24px));
+    max-width: calc(100vw - 24px);
     min-width: 320px;
   }
 }
@@ -1100,8 +1247,71 @@ body.dark-mode .clinical-box h4 {
 .rad-head-right {
   display: flex;
   align-items: center;
-  gap: 5px;
+  flex-wrap: wrap;
+  gap: 4px;
   flex-shrink: 0;
+}
+
+.rad-zoom-grp {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 1px 2px;
+  border-radius: 8px;
+  background: rgba(15, 23, 42, 0.7);
+  border: 1px solid rgba(148, 163, 184, 0.22);
+}
+
+.rad-plane-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.rad-scrubber-bar {
+  flex: 1 0 100%;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 4px 8px;
+  border-radius: 9px;
+  background: rgba(15, 23, 42, 0.88);
+  border: 1px solid rgba(56, 189, 248, 0.28);
+}
+
+.rad-scrubber-bar input[type='range'] {
+  flex: 1;
+  accent-color: #38bdf8;
+  height: 5px;
+}
+
+.rad-scrub-end {
+  font-family: var(--font-mono);
+  font-size: 9.8px;
+  font-weight: 700;
+  color: #94a3b8;
+  white-space: nowrap;
+}
+
+.rad-step-btn {
+  width: 22px;
+  height: 22px;
+  border-radius: 6px;
+  border: 1px solid rgba(148, 163, 184, 0.34);
+  background: rgba(30, 41, 59, 0.9);
+  color: #f8fafc;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1;
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+}
+
+.rad-step-btn:hover {
+  background: #0284c7;
+  border-color: #38bdf8;
 }
 
 .rad-head-right .chip-btn {
@@ -1239,6 +1449,8 @@ body.dark-mode .clinical-box h4 {
 .rad-panel canvas {
   display: block;
   width: 100%;
+  max-height: 280px;
+  object-fit: contain;
   height: auto;
 }
 

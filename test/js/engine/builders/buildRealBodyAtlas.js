@@ -3,6 +3,11 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
 import { NIH_ORGANS, NIH_ORGAN_LIST, NIH_SYSTEMS } from '../../data/nihCatalog.js';
 import { makePinLabel } from '../labels.js';
+import { loadZAnatomyBody, buildZAnatomySubset } from '../zAnatomyLoader.js';
+
+const FULL_RAD_BONES_RX =
+  /^(Parietal|Frontal|Occipital|Sphenoid|Temporal|Ethmoid|Inferior nasal concha|Lacrimal|Nasal|Vomer|Maxilla|Palatine|Zygomatic|Mandible|Hyoid|Atlas \(C1\)|Axis \(C2\)|Vertebra [CTL]\d+|Sacrum|Coccyx|Hip bone|First|Second|Third|Fourth|Fifth|Sixth|Seventh|Eighth|Ninth|Tenth|Eleventh|Twelfth) rib|^(Parietal|Frontal|Occipital|Sphenoid|Temporal|Ethmoid|Inferior nasal concha|Lacrimal|Nasal|Vomer|Maxilla|Palatine|Zygomatic|Mandible|Hyoid|Atlas \(C1\)|Axis \(C2\)|Vertebra [CTL]\d+|Sacrum|Coccyx|Hip bone|Manubrium|Body of sternum|Xiphoid process|Clavicle|Scapula|Humerus|Radius|Ulna|Femur|Patella|Tibia|Fibula|Capitate|Hamate|Lunate|Pisiform|Scaphoid|Trapezium|Trapezoid|Triquetrum|Talus|Calcaneus|Navicular|Cuboid|Intermediate cuneiform|Lateral cuneiform|Medial cuneiform)|metacarpal bone|phalanx of .* finger|metatarsal bone|^Costal cartilage|^(Upper|Lower) .*(incisor|canine|premolar|molar)/i;
+const RAD_NOT_BONE_RX = /muscle|artery|vein|nerve|fascia|ligament|gland|tendon|skin|fat/i;
 
 export function formatNihSubmeshName(raw) {
   if (!raw) return null;
@@ -65,6 +70,54 @@ export function buildRealBodyAtlas(callbacks = {}) {
   const bodyContainer = new THREE.Group();
   root.add(bodyContainer);
 
+  // Real 206-Bone Z-Anatomy Skeleton Overlay for 360° Real 3D X-Ray DRR & 3D Cinematic CT VRT Angiography!
+  const radSkeletonHost = new THREE.Group();
+  radSkeletonHost.visible = false;
+  bodyContainer.add(radSkeletonHost);
+  let radSkeletonLoaded = false;
+  let radSkeletonLoading = false;
+
+  const drrBoneMat = new THREE.MeshBasicMaterial({
+    color: 0xdbeafe,
+    transparent: true,
+    opacity: 0.25,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+  });
+  const vrtBoneMat = new THREE.MeshPhysicalMaterial({
+    color: 0xf3e1c2,
+    emissive: 0x3a2610,
+    emissiveIntensity: 0.28,
+    roughness: 0.44,
+    metalness: 0.04,
+  });
+
+  const ensureRadSkeletonLoaded = () => {
+    if (radSkeletonLoaded || radSkeletonLoading) return;
+    radSkeletonLoading = true;
+    loadZAnatomyBody()
+      .then((scene) => {
+        const subset = buildZAnatomySubset(
+          scene,
+          (_raw, clean) => FULL_RAD_BONES_RX.test(clean) && !RAD_NOT_BONE_RX.test(clean),
+          {
+            targetHeight: 1.72,
+            targetCenter: [0.0, 0.04, -0.02],
+            materialFn: () => (state.cinematicVrt ? vrtBoneMat : drrBoneMat),
+          }
+        );
+        radSkeletonHost.add(subset);
+        radSkeletonLoaded = true;
+        radSkeletonLoading = false;
+        applyVisibilityAndMaterials();
+        applyClipPlanesToAll();
+      })
+      .catch(() => {
+        radSkeletonLoading = false;
+      });
+  };
+
   // Sub-structure pins group (shown when an organ like Liver / Heart / Brain is selected!)
   const subLabelGroup = new THREE.Group();
   root.add(subLabelGroup);
@@ -88,6 +141,7 @@ export function buildRealBodyAtlas(callbacks = {}) {
     sex: 'male',
     explode: 0,
     xray: false,
+    cinematicVrt: false,
     ctContrast: false,
     showLabels: true,
     quizMode: false,
@@ -123,6 +177,9 @@ export function buildRealBodyAtlas(callbacks = {}) {
 
   const applyClipPlanesToAll = () => {
     const active = getActiveClipPlanes();
+    drrBoneMat.clippingPlanes = active;
+    vrtBoneMat.clippingPlanes = active;
+    vrtBoneMat.side = active.length > 0 ? THREE.DoubleSide : THREE.FrontSide;
     activeOrganGroups.forEach((group) => {
       group.traverse((child) => {
         if (child.isMesh && child.material) {
@@ -139,6 +196,14 @@ export function buildRealBodyAtlas(callbacks = {}) {
 
   const applyVisibilityAndMaterials = () => {
     const inCompare = Boolean(state.compareA && state.compareB);
+    const useRadSkeleton = !inCompare && (state.xray || state.cinematicVrt) && radSkeletonLoaded;
+    radSkeletonHost.visible = useRadSkeleton;
+    if (useRadSkeleton) {
+      const targetMat = state.cinematicVrt ? vrtBoneMat : drrBoneMat;
+      radSkeletonHost.traverse((ch) => {
+        if (ch.isMesh) ch.material = targetMat;
+      });
+    }
 
     activeOrganGroups.forEach((group, organId) => {
       const meta = NIH_ORGANS[organId];
@@ -149,6 +214,7 @@ export function buildRealBodyAtlas(callbacks = {}) {
       let vis = sexMatch && sysMode !== 'hidden' && !state.hiddenOrgans.has(organId);
       if (state.isolatedOrgan) vis = organId === state.isolatedOrgan;
       if (inCompare) vis = sexMatch && (organId === state.compareA || organId === state.compareB || meta.system !== 'integumentary');
+      if (useRadSkeleton && meta.system === 'skeletal') vis = false; // Real 206-bone Z-Anatomy skeleton replaces partial NIH bones seamlessly!
       group.visible = vis;
 
       const pin = organPins.get(organId);
@@ -167,9 +233,14 @@ export function buildRealBodyAtlas(callbacks = {}) {
         targetOpacity = 0.24;
       } else if (sysMode === 'ghost') {
         targetOpacity = 0.18;
+      } else if (state.cinematicVrt && state.isolatedOrgan !== organId) {
+        // 3D Cinematic CT Angiography (Volume Rendering VRT — Ivory Bones, Golden Contrast Arteries, Translucent Crimson Parenchyma!)
+        const isVasc = organId === 'blood_vasculature' || organId === 'heart';
+        const isSolid = organId === 'kidney_left' || organId === 'kidney_right' || organId === 'liver' || organId === 'spleen';
+        targetOpacity = meta.system === 'skeletal' || isVasc ? 0.96 : isSolid ? 0.78 : 0.14;
       } else if (state.xray && state.isolatedOrgan !== organId) {
-        // Authentic 3D Diagnostic X-Ray Attenuation: Bone = bright opaque white, Lungs = dark radiolucent air, Soft organs = luminous translucent!
-        targetOpacity = meta.system === 'skeletal' ? 0.94 : organId === 'lung' ? 0.14 : 0.28;
+        // Authentic 3D Diagnostic X-Ray Attenuation: Bone = crisp glowing cortical white, Lungs = dark air, Soft organs = luminous translucent!
+        targetOpacity = meta.system === 'skeletal' ? 0.96 : organId === 'lung' ? 0.16 : 0.32;
       }
 
       group.traverse((child) => {
@@ -201,13 +272,22 @@ export function buildRealBodyAtlas(callbacks = {}) {
                 m.emissive.setHex(0x0891b2);
                 m.emissiveIntensity = 0.45;
               }
+            } else if (state.cinematicVrt && !isSkin) {
+              const isBone = meta.system === 'skeletal';
+              const isVasc = organId === 'blood_vasculature' || organId === 'heart';
+              const isSolid = organId === 'kidney_left' || organId === 'kidney_right' || organId === 'liver' || organId === 'spleen';
+              if (m.color) m.color.setHex(isBone ? 0xf5e6cc : isVasc ? 0xfbbf24 : isSolid ? 0xc2410c : 0x7c2d12);
+              if (m.emissive) {
+                m.emissive.setHex(isBone ? 0xd6b98c : isVasc ? 0xd97706 : isSolid ? 0x991b1b : 0x450a0a);
+                m.emissiveIntensity = isBone ? 0.32 : isVasc ? 0.56 : isSolid ? 0.34 : 0.12;
+              }
             } else if (state.xray && !isSkin) {
               const isBone = meta.system === 'skeletal';
               const isAir = organId === 'lung' || organId === 'trachea';
-              if (m.color) m.color.setHex(isBone ? 0xf8fafc : isAir ? 0x1e293b : 0xbae6fd);
+              if (m.color) m.color.setHex(isBone ? 0xffffff : isAir ? 0x1e293b : 0xcce8ff);
               if (m.emissive) {
                 m.emissive.setHex(isBone ? 0xe2e8f0 : isAir ? 0x0f172a : 0x38bdf8);
-                m.emissiveIntensity = isBone ? 0.42 : isAir ? 0.08 : 0.28;
+                m.emissiveIntensity = isBone ? 0.64 : isAir ? 0.08 : 0.34;
               }
             } else {
               if (m.color && m.userData._baseColor) {
@@ -540,6 +620,20 @@ export function buildRealBodyAtlas(callbacks = {}) {
 
   const setXray = (enabled) => {
     state.xray = enabled;
+    if (enabled) {
+      state.cinematicVrt = false;
+      ensureRadSkeletonLoaded();
+    }
+    applyVisibilityAndMaterials();
+  };
+
+  const setCinematicVrt = (enabled) => {
+    state.cinematicVrt = Boolean(enabled);
+    if (enabled) {
+      state.xray = false;
+      ensureRadSkeletonLoaded();
+      if (!activeOrganGroups.has('blood_vasculature')) loadOrgan('blood_vasculature', true);
+    }
     applyVisibilityAndMaterials();
   };
 
@@ -581,6 +675,7 @@ export function buildRealBodyAtlas(callbacks = {}) {
     state.compareB = null;
     state.explode = 0;
     state.xray = false;
+    state.cinematicVrt = false;
     state.ctContrast = false;
     NIH_SYSTEMS.forEach((s) => {
       state.systemVisible[s.id] = s.defaultVisible;
@@ -640,6 +735,7 @@ export function buildRealBodyAtlas(callbacks = {}) {
     setQuizMode,
     setExplode,
     setXray,
+    setCinematicVrt,
     setSlice,
     hideOrgan,
     isolateOrgan,
