@@ -257,3 +257,52 @@ export const GI_QUADRANTS = [
     dx: 'Acute Diverticulitis ("left-sided appendicitis" — fever + LLQ tenderness + raised CRP), Sigmoid Volvulus ("coffee-bean sign" on AXR!), Ovarian Torsion.',
   }
 ];
+
+export const DERMATOME_REFLEXES = [
+  {
+    id: 'c56',
+    short: 'C5–C6',
+    title: 'C5–C6 · Biceps & Brachioradialis Reflex',
+    badge: 'THUMB DERMATOME (C6)',
+    dermatome: 'C5 = Lateral deltoid ("regimental badge") · C6 = Lateral forearm & THUMB ("make a 6 with thumb & index!").',
+    myotome: 'C5 = Shoulder abduction (Deltoid) & Elbow flexion · C6 = Wrist extension.',
+    reflex: 'Biceps Reflex (C5–C6) & Brachioradialis (C5–C6) · Erb–Duchenne Palsy = "Waiter’s Tip"!',
+  },
+  {
+    id: 'c7',
+    short: 'C7',
+    title: 'C7 · Triceps Reflex',
+    badge: 'MIDDLE FINGER DERMATOME',
+    dermatome: 'C7 = Middle Finger (classic cervical disc herniation at C6/C7!).',
+    myotome: 'Elbow extension (Triceps) & Wrist flexion.',
+    reflex: 'Triceps Reflex (C7 — "7-Up, kick the Triceps!").',
+  },
+  {
+    id: 't4t10',
+    short: 'T4 / T10',
+    title: 'T4 & T10 · Thoracic Trunk Landmarks',
+    badge: 'SPINAL CORD LEVEL EXAM',
+    dermatome: 'T4 = Nipple line ("T4 at the Teat-pore") · T10 = Umbilicus ("T10 at the Bellybut-TEN") · L1 = Inguinal ligament.',
+    myotome: 'Intercostal & abdominal wall muscles (T7–T12).',
+    reflex: 'Essential for localizing spinal cord compression / sensory level in Cauda Equina or Transverse Myelitis!',
+  },
+  {
+    id: 'l34',
+    short: 'L3–L4',
+    title: 'L3–L4 · Patellar (Knee-Jerk) Reflex',
+    badge: 'MEDIAL MALLEOLUS (L4)',
+    dermatome: 'L3 = Medial Knee · L4 = Medial lower leg & MEDIAL MALLEOLUS.',
+    myotome: 'L3–L4 = Knee extension (Quadriceps) & Ankle dorsiflexion (L4 Tibialis Anterior).',
+    reflex: 'Patellar Tendon Reflex (L3–L4 · "Kick the Door, L3–L4!") via Femoral Nerve.',
+  },
+  {
+    id: 'l5s1',
+    short: 'L5 / S1',
+    title: 'L5 & S1–S2 · Ankle-Jerk Reflex & Sciatica',
+    badge: 'BIG TOE (L5) · LATERAL FOOT (S1)',
+    dermatome: 'L5 = Dorsum of foot & GREAT TOE · S1 = Lateral foot & SOLE (little toe).',
+    myotome: 'L5 = Great toe dorsiflexion (EHL — Foot Drop!) · S1 = Ankle plantarflexion (Gastrocnemius).',
+    reflex: 'Achilles / Ankle-Jerk Reflex (S1–S2 · "Buckle My Shoe, S1–S2!") via Tibial Nerve.',
+  }
+];
+

@@ -34,12 +34,13 @@ export const RADIOLOGY_PROFILES = {
 };
 
 export const AXIAL_LANDMARKS = [
-  { label: 'Brain',      y: 0.83,  tag: 'Cranium' },
-  { label: 'T4 Carina',  y: 0.55,  tag: 'T4 · Trachea & Thymus' },
-  { label: 'T8 Heart',   y: 0.475, tag: 'T8 · 4-Chamber Heart' },
-  { label: 'T12 Liver',  y: 0.36,  tag: 'T12 · Liver, Spleen & Pancreas' },
-  { label: 'L1 Kidneys', y: 0.30,  tag: 'L1 · Bilateral Kidneys' },
-  { label: 'L4 Pelvis',  y: 0.04,  tag: 'L4–S2 · Pelvis & Bladder' },
+  { label: 'Brain',            y: 0.83,  tag: 'Cranium' },
+  { label: 'T4 Carina',        y: 0.55,  tag: 'T4 · Trachea & Carina' },
+  { label: 'T8 IVC/Heart',     y: 0.475, tag: 'T8 · 4-Chamber Heart & IVC Hiatus' },
+  { label: 'T10 Esoph.',       y: 0.415, tag: 'T10 · Esophageal Hiatus & Liver Dome' },
+  { label: 'T12 Aorta',        y: 0.36,  tag: 'T12 · Aortic Hiatus, Liver & Spleen' },
+  { label: 'L1 Transpyloric',  y: 0.30,  tag: 'L1 · Bilateral Kidneys & Pancreas' },
+  { label: 'L4 Bifurc.',       y: 0.04,  tag: 'L4–S2 · Iliac Bifurcation, Pelvis & Bladder' },
 ];
 
 export class RadiologySliceViewer {

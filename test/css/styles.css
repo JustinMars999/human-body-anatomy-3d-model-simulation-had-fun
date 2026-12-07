@@ -2285,13 +2285,93 @@ body.dark-mode .seg-btn.active {
 
 @media (max-width: 1024px) {
   .atlas-float-bar {
-    top: 104px;
+    top: calc(var(--topbar-h, 58px) + 8px);
     max-width: calc(100vw - 16px);
     overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .radiology-tray {
+    width: min(560px, calc(100vw - 16px));
+    bottom: 92px;
   }
   .onboard-card {
     left: 12px;
     bottom: 72px;
+  }
+}
+
+@media (max-width: 768px) {
+  .topbar {
+    top: 6px;
+    left: 6px;
+    right: 6px;
+    padding: 5px 8px;
+    gap: 4px 6px;
+  }
+  .brand-icon {
+    width: 28px;
+    height: 28px;
+    font-size: 12px;
+  }
+  .brand-title {
+    font-size: 12.8px;
+  }
+  .mode-tabs {
+    order: 3;
+    flex: 1 0 100%;
+    flex-wrap: nowrap;
+    justify-content: flex-start;
+    overflow-x: auto;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+  }
+  .mode-tabs::-webkit-scrollbar,
+  .atlas-float-bar::-webkit-scrollbar {
+    display: none;
+  }
+  .top-actions {
+    gap: 4px;
+  }
+  .top-actions .chip-btn {
+    padding: 3.5px 6px;
+    font-size: 10px;
+  }
+  .side-panel {
+    top: calc(var(--topbar-h, 88px) + 6px);
+    bottom: 66px;
+    width: calc(100vw - 16px);
+  }
+  .radiology-tray {
+    left: 50% !important;
+    width: calc(100vw - 14px) !important;
+    bottom: 106px !important;
+    padding: 7px 8px;
+  }
+  .rad-tray-head {
+    flex-wrap: wrap;
+    gap: 4px;
+  }
+  .rad-head-left,
+  .rad-head-right {
+    flex-wrap: wrap;
+    gap: 4px;
+  }
+  .rad-level-text {
+    display: none;
+  }
+  .bottom-dock,
+  .bottom-dock.atlas-slice-dock {
+    left: 50% !important;
+    width: calc(100vw - 14px) !important;
+    max-width: calc(100vw - 14px) !important;
+    bottom: 6px !important;
+    padding: 6px 8px;
+    max-height: 94px;
+    overflow-y: auto;
+  }
+  .mobile-bar {
+    bottom: 12px;
+    right: 8px;
   }
 }
 

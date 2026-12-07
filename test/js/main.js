@@ -5,9 +5,12 @@ import { BM_SYSTEMS, BM_ORGANS, UI_LABELS, STUDY_UNITS, MEDICAL_RANKS, CLINICAL_
 import { lookupStructureInfo } from './data/structureFunctions.js?v=40';
 import { MUSCLE_OIIA_BANK } from './data/muscleOiiaData.js?v=42';
 import { CRANIAL_NERVES_12 } from './data/cranialNervesData.js?v=42';
-import { ORTHO_FRACTURES, HAND_NERVES, SKIN_BURNS, NAIL_SIGNS, ABG_CASES, GI_QUADRANTS } from './data/clinicalLabsData.js?v=46';
+import { ORTHO_FRACTURES, HAND_NERVES, SKIN_BURNS, NAIL_SIGNS, ABG_CASES, GI_QUADRANTS, DERMATOME_REFLEXES } from './data/clinicalLabsData.js?v=47';
 import { SurgicalVideoPlayer } from './ui/surgicalVideoPlayer.js?v=14';
-import { RadiologySliceViewer, RADIOLOGY_PROFILES } from './ui/radiologySliceViewer.js?v=46';
+import { RadiologySliceViewer, RADIOLOGY_PROFILES } from './ui/radiologySliceViewer.js?v=47';
+import { HEART_MURMURS, HeartSoundPlayer, drawPhonocardiogram } from './ui/heartSoundPlayer.js?v=47';
+
+const stethoscope = new HeartSoundPlayer();
 
 // === DOM ===
 const viewport = document.getElementById('viewport');
@@ -1482,6 +1485,23 @@ function renderNervousGuide() {
       ${pinFocusHtml()}
       <span class="badge">GOLD = MOTOR (EFFERENT) · CYAN = SENSORY (AFFERENT)</span>
       <p class="inspect-summary">Real <strong>Allen Brain + NIH CT Spinal Cord</strong> inside a translucent body shell showing live <strong>Motor (Gold)</strong> &amp; <strong>Sensory (Cyan)</strong> action potentials flowing through the Brachial, Vagus &amp; Lumbosacral plexuses.</p>
+      ${(() => {
+        if (!nervousState.dermId) nervousState.dermId = 'l5s1';
+        const dm = DERMATOME_REFLEXES.find((x) => x.id === nervousState.dermId) || DERMATOME_REFLEXES[0];
+        return `
+          <div class="section-label">Dermatomes &amp; Deep Tendon Reflexes (OSCE)</div>
+          <div class="chip-grid" style="margin-bottom:6px">
+            ${DERMATOME_REFLEXES.map((x) => `<button class="chip-btn ${x.id === dm.id ? 'active' : ''}" data-dermid="${x.id}">${x.short}</button>`).join('')}
+          </div>
+          <div class="oiia-card" style="border-left-color:#0284c7">
+            <div class="oiia-title"><span>${dm.title}</span><span class="badge" style="margin:0;font-size:9px">${dm.badge}</span></div>
+            <div class="oiia-grid">
+              <span class="oiia-k">Skin</span><span class="oiia-v">${dm.dermatome}</span>
+              <span class="oiia-k">Motor</span><span class="oiia-v">${dm.myotome}</span>
+              <span class="oiia-k">Reflex</span><span class="oiia-v"><strong>${dm.reflex}</strong></span>
+            </div>
+          </div>`;
+      })()}
       ${renderCranialNerveCard(nervousState.cnId)}
       <div class="info-box mnemonic-box">
         <h4>Classic Neuro Exam Mnemonics</h4>
@@ -1512,6 +1532,12 @@ function renderNervousGuide() {
   rightPanelBody.querySelectorAll('[data-cnid]').forEach((b) => {
     b.addEventListener('click', () => {
       nervousState.cnId = b.dataset.cnid;
+      renderNervousGuide();
+    });
+  });
+  rightPanelBody.querySelectorAll('[data-dermid]').forEach((b) => {
+    b.addEventListener('click', () => {
+      nervousState.dermId = b.dataset.dermid;
       renderNervousGuide();
     });
   });
@@ -2039,6 +2065,8 @@ function renderBloodGuide() {
       },
     };
     const rm = rhythmMeta[bloodState.rhythm] || rhythmMeta.sinus;
+    if (!bloodState.murmurId) bloodState.murmurId = 'as';
+    const mm = HEART_MURMURS.find((x) => x.id === bloodState.murmurId) || HEART_MURMURS[0];
     rightPanelBody.innerHTML = `
       ${pinFocusHtml()}
       <span class="badge">${rm.badge}</span>
@@ -2054,6 +2082,25 @@ function renderBloodGuide() {
         <h4>Clinical Telemetry Interpretation</h4>
         <p>${rm.pearl}</p>
       </div>
+
+      <div class="section-label">Stethoscope Auscultation &amp; Phonocardiogram</div>
+      <div class="chip-grid" style="margin-bottom:6px">
+        ${HEART_MURMURS.map((x) => `<button class="chip-btn ${x.id === mm.id ? 'active' : ''}" data-murm="${x.id}">${x.short}</button>`).join('')}
+      </div>
+      <div class="oiia-card" style="border-left-color:#0284c7">
+        <div class="oiia-title">
+          <span>${mm.name}</span>
+          <button class="chip-btn ${stethoscope.playing ? 'active' : ''}" id="stethPlayBtn" style="padding:2px 8px;font-size:10px">${stethoscope.playing ? 'Stop Audio' : 'Play Stethoscope'}</button>
+        </div>
+        <canvas id="phonoCanvas" width="300" height="58" style="width:100%;height:58px;display:block;border-radius:7px;margin:4px 0 6px;border:1px solid rgba(56,189,248,0.28);"></canvas>
+        <div class="oiia-grid">
+          <span class="oiia-k">Site</span><span class="oiia-v"><strong>${mm.site}</strong></span>
+          <span class="oiia-k">Pattern</span><span class="oiia-v">${mm.timing}</span>
+          <span class="oiia-k">Clues</span><span class="oiia-v">${mm.radiates}</span>
+        </div>
+        <div style="font-size:10.9px;color:var(--text-muted);margin-top:5px;line-height:1.42">${mm.pearl}</div>
+      </div>
+
       <div class="info-box mnemonic-box">
         <h4>Step-by-Step ECG &amp; Heart Sounds (OSCE #1)</h4>
         <ul>
@@ -2064,6 +2111,22 @@ function renderBloodGuide() {
         </ul>
       </div>
     `;
+    drawPhonocardiogram(document.getElementById('phonoCanvas'), mm.id);
+    rightPanelBody.querySelectorAll('[data-murm]').forEach((b) => {
+      b.addEventListener('click', () => {
+        bloodState.murmurId = b.dataset.murm;
+        stethoscope.setMurmur(bloodState.murmurId);
+        renderBloodGuide();
+      });
+    });
+    const spBtn = document.getElementById('stethPlayBtn');
+    if (spBtn) {
+      spBtn.addEventListener('click', () => {
+        if (stethoscope.playing) stethoscope.stop();
+        else stethoscope.start(bloodState.murmurId);
+        renderBloodGuide();
+      });
+    }
     insertModuleQuickNote('blood');
     return;
   }
@@ -2434,20 +2497,45 @@ function renderBottomDock() {
         : { heightCm: Math.round(pos * 100), level: pos > 0.02 ? 'Anterior Coronal Plane' : pos < -0.02 ? 'Posterior Coronal Plane' : 'Mid-Coronal Plane' };
     const unitLabel = ax === 'axial' ? `${levelInfo.heightCm} cm from floor` : `${levelInfo.heightCm >= 0 ? '+' : ''}${levelInfo.heightCm} cm`;
 
+    const sysQ = [
+      ['cardiovascular', 'Heart'],
+      ['respiratory', 'Lungs'],
+      ['digestive', 'GI/Liver'],
+      ['urinary', 'Kidneys'],
+      ['skeletal', 'Bones'],
+    ];
     bottomDock.innerHTML = `
-      <div class="chip-grid">
+      <div class="dock-row">
         <button class="chip-btn ${ax === 'axial' ? 'active' : ''}" data-sax="axial">Axial</button>
         <button class="chip-btn ${ax === 'sagittal' ? 'active' : ''}" data-sax="sagittal">Sagittal</button>
         <button class="chip-btn ${ax === 'coronal' ? 'active' : ''}" data-sax="coronal">Coronal</button>
-        <button class="chip-btn ${engine.atlasMod.state.ctContrast ? 'active' : ''}" id="sliceCtBtn">🩻 CT Contrast</button>
+        <button class="chip-btn ${engine.atlasMod.state.ctContrast ? 'active' : ''}" id="sliceCtBtn">CT Contrast</button>
+        <span class="dock-cat-label" style="margin-left:5px">Layers</span>
+        ${sysQ.map(([sid, lbl]) => {
+          const on = engine.atlasMod.state.systemMode[sid] !== 'hidden' && engine.atlasMod.state.systemVisible[sid] !== false;
+          return `<button class="chip-btn ${on ? 'active' : ''}" data-slsys="${sid}">${lbl}</button>`;
+        }).join('')}
       </div>
-      <div class="slider-row" style="min-width:170px;margin-top:0;">
-        <button class="chip-btn" id="sliceMinusBtn">−</button>
-        <input type="range" id="proSliceSlider" min="${min}" max="${max}" step="0.01" value="${pos}" />
-        <button class="chip-btn" id="slicePlusBtn">+</button>
+      <div class="dock-row">
+        <div class="slider-row" style="min-width:170px;margin-top:0;">
+          <button class="chip-btn" id="sliceMinusBtn">−</button>
+          <input type="range" id="proSliceSlider" min="${min}" max="${max}" step="0.01" value="${pos}" />
+          <button class="chip-btn" id="slicePlusBtn">+</button>
+        </div>
+        <span class="telemetry-pill" title="Use keyboard ↑ / ↓ arrow keys to step">${unitLabel} · ${levelInfo.level}</span>
       </div>
-      <span class="telemetry-pill" title="Use keyboard ↑ / ↓ arrow keys to step">${unitLabel} · ${levelInfo.level}</span>
     `;
+
+    bottomDock.querySelectorAll('[data-slsys]').forEach((b) => {
+      b.addEventListener('click', () => {
+        const sid = b.dataset.slsys;
+        const curOn = engine.atlasMod.state.systemMode[sid] !== 'hidden' && engine.atlasMod.state.systemVisible[sid] !== false;
+        engine.atlasMod.setSystemMode(sid, curOn ? 'hidden' : 'solid');
+        renderSystemList();
+        renderBottomDock();
+        radiologyViewer.render(sliceActiveAxis, engine.atlasMod.state.slicePos[sliceActiveAxis], engine.selectedOrganId);
+      });
+    });
 
     bottomDock.querySelectorAll('[data-sax]').forEach((b) => {
       b.addEventListener('click', () => {
@@ -3709,6 +3797,7 @@ function switchMode(newMode) {
   }
 
   if (newMode !== 'quiz') stopQuizTimer();
+  if (newMode !== 'blood') stethoscope.stop();
 
   engine.setMode(newMode);
 
