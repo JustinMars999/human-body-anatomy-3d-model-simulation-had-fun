@@ -1,10 +1,11 @@
-import { AnatomyEngine } from './engine/AnatomyEngine.js?v=39';
+import { AnatomyEngine } from './engine/AnatomyEngine.js?v=41';
 import { NIH_ORGANS, NIH_ORGAN_LIST, NIH_SYSTEMS } from './data/nihCatalog.js?v=14';
 import { MEDICAL_EXAM_60 } from './data/medicalExamBank.js?v=19';
-import { BM_SYSTEMS, BM_ORGANS, UI_LABELS, STUDY_UNITS, MEDICAL_RANKS, CLINICAL_QUICK_NOTES, MODULE_QUICK_NOTES } from './data/i18nGlossary.js?v=31';
-import { lookupStructureInfo } from './data/structureFunctions.js?v=37';
+import { BM_SYSTEMS, BM_ORGANS, UI_LABELS, STUDY_UNITS, MEDICAL_RANKS, CLINICAL_QUICK_NOTES, MODULE_QUICK_NOTES } from './data/i18nGlossary.js?v=41';
+import { lookupStructureInfo } from './data/structureFunctions.js?v=40';
+import { MUSCLE_OIIA_BANK } from './data/muscleOiiaData.js?v=40';
 import { SurgicalVideoPlayer } from './ui/surgicalVideoPlayer.js?v=14';
-import { RadiologySliceViewer, RADIOLOGY_PROFILES } from './ui/radiologySliceViewer.js?v=39';
+import { RadiologySliceViewer, RADIOLOGY_PROFILES } from './ui/radiologySliceViewer.js?v=40';
 
 // === DOM ===
 const viewport = document.getElementById('viewport');
@@ -106,7 +107,7 @@ let quizTimerHandle = null;
 const boneState = { subMode: 'full_skeleton', showOutline: false, view: 'anterior', cutaway: true };
 const nervousState = { subMode: 'brain_3d', glassCortex: false, demyelinated: false, playing: true };
 const surgicalState = { method: 'stapler_zsr', stage: 2, walkthroughPlaying: false, videoOpen: false };
-const skinHandState = { subMode: 'female_repro', carpalReleased: false, maleCircumcised: false, skinTemp: 'hot', showMuscles: true, embryoWeek: 1, embryoPlaying: true, spermFocus: 'overview', spermPlaying: true, nailDigit: 'hand', nailExploded: true, hairDamaged: false, hairGoosebumps: false };
+const skinHandState = { subMode: 'female_repro', carpalReleased: false, maleCircumcised: false, skinTemp: 'hot', showMuscles: true, embryoWeek: 1, embryoPlaying: true, spermFocus: 'overview', spermPlaying: true, nailDigit: 'hand', nailExploded: true, hairDamaged: false, hairGoosebumps: false, eyeMode: 'gaze', eyeGaze: 'center', eyePalsy: 'normal', eyeOiiaKey: 'lateral_rectus' };
 const bloodState = { bpm: 72, cutaway: false, playing: true, viewMode: 'circulation', rhythm: 'sinus' };
 const ecgHistory = new Array(80).fill(0);
 const physioState = {
@@ -114,6 +115,8 @@ const physioState = {
   region: 'arm',
   flexionDeg: 50,
   autoAnimate: true,
+  gaitMode: 'cycle',
+  muscleOiiaKey: 'gastroc_soleus',
   chemSub: 'gas_exchange',
   digestSub: 'gi_tract',
   digestPlaying: true,
@@ -124,6 +127,55 @@ const physioState = {
   endocrineMode: 'normal',
   immuneMode: 'primary',
 };
+
+// Reusable Editorial Muscle O·I·I·A Pocket Card + Instant Active-Recall 1-Question Mini-Quiz!
+function renderOiiaPocketCard(muscleKey) {
+  const m = MUSCLE_OIIA_BANK[muscleKey];
+  if (!m) return '';
+  return `
+    <div class="oiia-card" data-oiia="${muscleKey}">
+      <div class="oiia-title">
+        <span>${m.name}</span>
+        <span class="qsc-cat" style="margin:0">${m.nerveBadge}</span>
+      </div>
+      <div class="oiia-grid">
+        <div class="oiia-k">Origin</div><div class="oiia-v">${m.origin}</div>
+        <div class="oiia-k">Insertion</div><div class="oiia-v">${m.insertion}</div>
+        <div class="oiia-k">Nerve</div><div class="oiia-v"><strong>${m.innervation}</strong></div>
+        <div class="oiia-k">Action</div><div class="oiia-v">${m.action}</div>
+      </div>
+      <div class="mini-quiz-box">
+        <div class="mini-quiz-q">Quick Recall: ${m.quiz.q}</div>
+        <div class="mini-quiz-opts">
+          ${m.quiz.opts.map((opt, idx) => `<button class="mini-quiz-opt" data-mq-idx="${idx}">${String.fromCharCode(65 + idx)}. ${opt}</button>`).join('')}
+        </div>
+        <div class="mini-quiz-fb" style="margin-top:5px;font-size:11px;color:var(--text-muted);display:none;"></div>
+      </div>
+    </div>
+  `;
+}
+
+function bindOiiaQuiz(container) {
+  container.querySelectorAll('.oiia-card').forEach((card) => {
+    const m = MUSCLE_OIIA_BANK[card.dataset.oiia];
+    if (!m) return;
+    const fb = card.querySelector('.mini-quiz-fb');
+    card.querySelectorAll('.mini-quiz-opt').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const chosen = parseInt(btn.dataset.mqIdx, 10);
+        card.querySelectorAll('.mini-quiz-opt').forEach((b, i) => {
+          b.classList.remove('correct', 'wrong');
+          if (i === m.quiz.ans) b.classList.add('correct');
+          else if (i === chosen) b.classList.add('wrong');
+        });
+        if (fb) {
+          fb.style.display = 'block';
+          fb.innerHTML = `${chosen === m.quiz.ans ? '<strong>Correct!</strong> ' : '<strong>Review:</strong> '}${m.quiz.exp}`;
+        }
+      });
+    });
+  });
+}
 
 const surgicalVideo = new SurgicalVideoPlayer(document.getElementById('surgicalVideoCard'), () => {
   surgicalState.videoOpen = false;
@@ -789,7 +841,7 @@ function stepActiveSlice(delta) {
 }
 
 view3dBtn.addEventListener('click', () => setSliceViewMode(false));
-viewSliceBtn.addEventListener('click', () => setSliceViewMode(true));
+viewSliceBtn.addEventListener('click', () => setSliceViewMode(!sliceViewActive));
 
 async function enterCompareMode() {
   if (sliceViewActive) setSliceViewMode(false);
@@ -1625,20 +1677,69 @@ function renderSkinHandGuide() {
       </div>
     `;
   } else if (skinHandState.subMode === 'eye_3d') {
-    rightPanelTitle.textContent = '👁️ Human Eye (Ophthalmology)';
+    rightPanelTitle.textContent = 'Human Eye · 6-Muscle Gaze & Optics';
+    const palsyNote =
+      skinHandState.eyePalsy === 'cn3'
+        ? '<strong>CN III (Oculomotor) Palsy:</strong> Unopposed Lateral Rectus (CN VI) + Superior Oblique (CN IV) pull the eye <strong>"Down &amp; Out"</strong> with upper eyelid <strong>Ptosis</strong> and a <strong>blown dilated pupil</strong> (watch out for PCom aneurysm!).'
+        : skinHandState.eyePalsy === 'cn4'
+        ? '<strong>CN IV (Trochlear) Palsy:</strong> Paralyzed Superior Oblique causes upward drift (hypertropia) &amp; vertical diplopia when looking down-in (reading or walking downstairs!).'
+        : skinHandState.eyePalsy === 'cn6'
+        ? '<strong>CN VI (Abducens) Palsy:</strong> Paralyzed Lateral Rectus prevents abduction outward — eye turns medially (esotropia) with horizontal diplopia!'
+        : 'Click any gaze direction below to watch the active extraocular agonist glow bright crimson and steer the right eyeball. Formula: <strong>LR6 · SO4 · Rest CN III</strong>.';
     rightPanelBody.innerHTML = `
       ${pinFocusHtml()}
-      <span class="badge">SPECIAL SENSES · 3D CUTAWAY</span>
-      <p class="inspect-summary">Click any 3D label to learn how light refracts through the <strong>Cornea &amp; Lens</strong> onto the <strong>Retina</strong> and travels via the <strong>Optic Nerve (CN II)</strong>!</p>
-      <div class="info-box clinical-box">
-        <h4>🏥 High-Yield Eye Exam Conditions</h4>
-        <ul>
-          <li><strong>Cataract:</strong> Opacification of the crystalline lens → painless progressive blurred vision.</li>
-          <li><strong>Glaucoma:</strong> Raised intraocular pressure damaging the Optic Nerve head (cupping).</li>
-          <li><strong>Extraocular Nerve Formula:</strong> <strong>LR6 SO4 (all others CN III)</strong> — Lateral Rectus (CN VI), Superior Oblique (CN IV)!</li>
-        </ul>
-      </div>
+      <span class="badge">${skinHandState.eyeMode === 'gaze' ? 'EXTRAOCULAR MUSCLES · CN III / IV / VI' : 'OPTICS CROSS-SECTION · REFRACTION'}</span>
+      <p class="inspect-summary">${palsyNote}</p>
+
+      ${
+        skinHandState.eyeMode === 'gaze'
+          ? `<div class="section-label">6 Cardinal Directions of Gaze (Right Eye)</div>
+             <div class="gaze-pad">
+               <button class="gaze-btn ${skinHandState.eyeGaze === 'up_out' ? 'active' : ''}" data-gaze="up_out">↖ Up-Out (SR)</button>
+               <button class="gaze-btn ${skinHandState.eyeGaze === 'up' ? 'active' : ''}" data-gaze="up">↑ Up</button>
+               <button class="gaze-btn ${skinHandState.eyeGaze === 'up_in' ? 'active' : ''}" data-gaze="up_in">↗ Up-In (IO)</button>
+               <button class="gaze-btn ${skinHandState.eyeGaze === 'out' ? 'active' : ''}" data-gaze="out">← Out (LR · VI)</button>
+               <button class="gaze-btn ${skinHandState.eyeGaze === 'center' ? 'active' : ''}" data-gaze="center">● Center</button>
+               <button class="gaze-btn ${skinHandState.eyeGaze === 'in' ? 'active' : ''}" data-gaze="in">→ In (MR · III)</button>
+               <button class="gaze-btn ${skinHandState.eyeGaze === 'down_out' ? 'active' : ''}" data-gaze="down_out">↙ Down-Out (IR)</button>
+               <button class="gaze-btn ${skinHandState.eyeGaze === 'down' ? 'active' : ''}" data-gaze="down">↓ Down</button>
+               <button class="gaze-btn ${skinHandState.eyeGaze === 'down_in' ? 'active' : ''}" data-gaze="down_in">↘ Down-In (SO · IV)</button>
+             </div>
+
+             <div class="section-label">Muscle O·I·I·A Reference &amp; Quick Recall</div>
+             <div class="chip-grid" style="margin-bottom:6px">
+               <button class="chip-btn ${skinHandState.eyeOiiaKey === 'lateral_rectus' ? 'active' : ''}" data-eoiia="lateral_rectus">LR (VI)</button>
+               <button class="chip-btn ${skinHandState.eyeOiiaKey === 'medial_rectus' ? 'active' : ''}" data-eoiia="medial_rectus">MR (III)</button>
+               <button class="chip-btn ${skinHandState.eyeOiiaKey === 'superior_rectus' ? 'active' : ''}" data-eoiia="superior_rectus">SR (III)</button>
+               <button class="chip-btn ${skinHandState.eyeOiiaKey === 'inferior_rectus' ? 'active' : ''}" data-eoiia="inferior_rectus">IR (III)</button>
+               <button class="chip-btn ${skinHandState.eyeOiiaKey === 'superior_oblique' ? 'active' : ''}" data-eoiia="superior_oblique">SO (IV)</button>
+               <button class="chip-btn ${skinHandState.eyeOiiaKey === 'inferior_oblique' ? 'active' : ''}" data-eoiia="inferior_oblique">IO (III)</button>
+             </div>
+             ${renderOiiaPocketCard(skinHandState.eyeOiiaKey)}`
+          : `<div class="info-box clinical-box">
+               <h4>High-Yield Eye Optics &amp; Pathology</h4>
+               <ul>
+                 <li><strong>Cornea &amp; Lens:</strong> Focus incoming light sharply onto the cone-packed <strong>Fovea</strong>. Clouding of the lens = <strong>Cataract</strong>.</li>
+                 <li><strong>Glaucoma:</strong> Raised intraocular pressure compressing the <strong>Optic Nerve (CN II)</strong> head (cupping).</li>
+                 <li><strong>Papilledema:</strong> Optic disc swelling caused by raised intracranial pressure.</li>
+               </ul>
+             </div>`
+      }
     `;
+    rightPanelBody.querySelectorAll('[data-gaze]').forEach((b) => {
+      b.addEventListener('click', () => {
+        skinHandState.eyeGaze = b.dataset.gaze;
+        engine.skinHandMod.setParams({ eyeGaze: skinHandState.eyeGaze });
+        renderSkinHandGuide();
+      });
+    });
+    rightPanelBody.querySelectorAll('[data-eoiia]').forEach((b) => {
+      b.addEventListener('click', () => {
+        skinHandState.eyeOiiaKey = b.dataset.eoiia;
+        renderSkinHandGuide();
+      });
+    });
+    bindOiiaQuiz(rightPanelBody);
   } else if (skinHandState.subMode === 'ear_3d') {
     rightPanelTitle.textContent = '👂 Human Ear (ENT Anatomy)';
     rightPanelBody.innerHTML = `
@@ -1847,21 +1948,50 @@ function renderPhysioGuide() {
     return;
   }
   if (physioState.sub === 'muscle') {
-    rightPanelTitle.textContent = '💪 Multi-Region Muscle & Bone';
+    const isAnkle = physioState.region === 'ankle';
+    const defaultOiia = physioState.region === 'arm' ? 'biceps_brachii' : physioState.region === 'knee' ? 'quadriceps' : (physioState.muscleOiiaKey || 'gastroc_soleus');
+    rightPanelTitle.textContent = isAnkle ? 'Ankle Gait, Achilles & Windlass' : 'Multi-Region Biomechanics';
     rightPanelBody.innerHTML = `
       ${pinFocusHtml()}
-      <span class="badge">4 BODY REGIONS · CLICK 3D LABELS</span>
-      <p class="inspect-summary">Switch between <strong>Arm/Elbow</strong>, <strong>Leg/Knee</strong>, <strong>Ankle/Foot</strong>, and <strong>Chest Breathing</strong> below! Every bone, muscle, and tendon is labeled directly in 3D.</p>
+      <span class="badge">${isAnkle ? '5-PHASE GAIT · CLASS 2 LEVER · WINDLASS' : 'REAL Z-ANATOMY BONES & DYNAMIC MUSCLES'}</span>
+      <p class="inspect-summary">${
+        isAnkle
+          ? 'Step through the <strong>5-Phase Gait Cycle</strong> or trigger <strong>32° Heel-Raise</strong> below! Watch the <strong>Gastrocnemius/Soleus</strong> shorten &amp; bulge, the <strong>Achilles Tendon</strong> load surge, and the <strong>Plantar Fascia</strong> glow under Windlass arch tension.'
+          : 'Switch between <strong>Arm/Elbow</strong>, <strong>Leg/Knee</strong>, <strong>Ankle/Foot</strong>, and <strong>Breathing</strong> below. Every bone, tendon, and muscle belly is interactive in 3D.'
+      }</p>
+
+      ${
+        isAnkle
+          ? `<div class="load-meter-wrap">
+               <div class="load-meter-row"><span>ACHILLES TENDON LOAD</span><span id="achLoadVal">45%</span></div>
+               <div class="load-bar-track"><div class="load-bar-fill" id="achLoadBar" style="width:45%"></div></div>
+               <div class="load-meter-row"><span>PLANTAR FASCIA (WINDLASS)</span><span id="windLoadVal">15%</span></div>
+               <div class="load-bar-track" style="margin-bottom:0"><div class="load-bar-fill windlass" id="windLoadBar" style="width:15%"></div></div>
+             </div>
+             <div class="chip-grid" style="margin-bottom:4px">
+               <button class="chip-btn ${defaultOiia === 'gastroc_soleus' ? 'active' : ''}" data-moiia="gastroc_soleus">Calf &amp; Achilles</button>
+               <button class="chip-btn ${defaultOiia === 'plantar_fascia' ? 'active' : ''}" data-moiia="plantar_fascia">Plantar Fascia</button>
+             </div>`
+          : ''
+      }
+      ${physioState.region !== 'breathing' ? renderOiiaPocketCard(defaultOiia) : ''}
       <div class="info-box">
-        <h4>Key Biomechanics Across the Body</h4>
+        <h4>Key Biomechanical Levers</h4>
         <ul>
-          <li><strong>Arm/Elbow (Class 3 Lever):</strong> Biceps flexes &amp; supinates; Triceps extends.</li>
-          <li><strong>Leg/Knee:</strong> Quadriceps extends knee via Patella; Hamstrings flex knee.</li>
-          <li><strong>Ankle/Foot (Class 2 Lever):</strong> Calf + Achilles Tendon lift full body weight onto toes!</li>
-          <li><strong>Chest Breathing:</strong> Diaphragm flattens downward + External Intercostals lift ribs (Boyle's Law).</li>
+          <li><strong>Arm/Elbow (Class 3):</strong> Biceps flexes &amp; supinates; Triceps extends.</li>
+          <li><strong>Leg/Knee:</strong> Quadriceps extends via Patella; Hamstrings flex.</li>
+          <li><strong>Ankle/Foot (Class 2):</strong> Achilles lifts full bodyweight on the metatarsal fulcrum while Windlass fascia locks the arch.</li>
+          <li><strong>Breathing:</strong> Diaphragm flattens + ribs elevate (Boyle's Law).</li>
         </ul>
       </div>
     `;
+    rightPanelBody.querySelectorAll('[data-moiia]').forEach((b) => {
+      b.addEventListener('click', () => {
+        physioState.muscleOiiaKey = b.dataset.moiia;
+        renderPhysioGuide();
+      });
+    });
+    bindOiiaQuiz(rightPanelBody);
   } else if (physioState.chemSub === 'gas_exchange') {
     rightPanelTitle.textContent = '🧪 Alveolar Gas Exchange';
     rightPanelBody.innerHTML = `
@@ -1883,7 +2013,7 @@ function renderPhysioGuide() {
       </div>
     `;
   }
-  insertModuleQuickNote(physioState.sub === 'muscle' ? 'muscle' : physioState.chemSub);
+  insertModuleQuickNote(physioState.sub === 'muscle' ? (physioState.region === 'ankle' ? 'ankle_gait' : 'muscle') : physioState.chemSub);
 }
 
 // =========================================================================
@@ -2140,22 +2270,39 @@ function renderBottomDock() {
     });
   } else if (currentMode === 'skin_hand') {
     bottomDock.innerHTML = `
-      <div class="chip-grid">
-        <button class="chip-btn ${skinHandState.subMode === 'female_repro' ? 'active' : ''}" data-sh="female_repro">♀ Female Repro</button>
-        <button class="chip-btn ${skinHandState.subMode === 'embryology' ? 'active' : ''}" data-sh="embryology">🤰 Pregnancy (0–40w)</button>
-        <button class="chip-btn ${skinHandState.subMode === 'spermatogenesis' ? 'active' : ''}" data-sh="spermatogenesis">🧬 Spermatogenesis</button>
-        <button class="chip-btn ${skinHandState.subMode === 'male_repro' ? 'active' : ''}" data-sh="male_repro">♂ Male Repro</button>
-        <button class="chip-btn ${skinHandState.subMode === 'eye_3d' ? 'active' : ''}" data-sh="eye_3d">👁️ Eye</button>
-        <button class="chip-btn ${skinHandState.subMode === 'ear_3d' ? 'active' : ''}" data-sh="ear_3d">👂 Ear</button>
-        <button class="chip-btn ${skinHandState.subMode === 'nose_mouth_3d' ? 'active' : ''}" data-sh="nose_mouth_3d">👃 Nose &amp; Mouth</button>
-        <button class="chip-btn ${skinHandState.subMode === 'skin_histology' ? 'active' : ''}" data-sh="skin_histology">🔬 Skin</button>
-        <button class="chip-btn ${skinHandState.subMode === 'nail_3d' ? 'active' : ''}" data-sh="nail_3d">💅 Nails (Hand/Foot)</button>
-        <button class="chip-btn ${skinHandState.subMode === 'hair_3d' ? 'active' : ''}" data-sh="hair_3d">💇 Human Hair</button>
-        <button class="chip-btn ${skinHandState.subMode === 'hand_wrist' ? 'active' : ''}" data-sh="hand_wrist">✋ Hand</button>
-        <button class="chip-btn ${skinHandState.subMode === 'leg_knee' ? 'active' : ''}" data-sh="leg_knee">🦵 Leg &amp; Foot</button>
+      <div class="dock-row">
+        <span class="dock-cat-label">Repro</span>
+        <button class="chip-btn ${skinHandState.subMode === 'female_repro' ? 'active' : ''}" data-sh="female_repro">Female</button>
+        <button class="chip-btn ${skinHandState.subMode === 'embryology' ? 'active' : ''}" data-sh="embryology">Pregnancy 0–40w</button>
+        <button class="chip-btn ${skinHandState.subMode === 'spermatogenesis' ? 'active' : ''}" data-sh="spermatogenesis">Spermatogenesis</button>
+        <button class="chip-btn ${skinHandState.subMode === 'male_repro' ? 'active' : ''}" data-sh="male_repro">Male</button>
+        <span class="dock-cat-label" style="margin-left:6px">ENT</span>
+        <button class="chip-btn ${skinHandState.subMode === 'eye_3d' ? 'active' : ''}" data-sh="eye_3d">Eye &amp; Gaze</button>
+        <button class="chip-btn ${skinHandState.subMode === 'ear_3d' ? 'active' : ''}" data-sh="ear_3d">Ear</button>
+        <button class="chip-btn ${skinHandState.subMode === 'nose_mouth_3d' ? 'active' : ''}" data-sh="nose_mouth_3d">Nose &amp; Mouth</button>
+        <span class="dock-cat-label" style="margin-left:6px">Skin/Limbs</span>
+        <button class="chip-btn ${skinHandState.subMode === 'skin_histology' ? 'active' : ''}" data-sh="skin_histology">Skin</button>
+        <button class="chip-btn ${skinHandState.subMode === 'nail_3d' ? 'active' : ''}" data-sh="nail_3d">Nails</button>
+        <button class="chip-btn ${skinHandState.subMode === 'hair_3d' ? 'active' : ''}" data-sh="hair_3d">Hair</button>
+        <button class="chip-btn ${skinHandState.subMode === 'hand_wrist' ? 'active' : ''}" data-sh="hand_wrist">Hand</button>
+        <button class="chip-btn ${skinHandState.subMode === 'leg_knee' ? 'active' : ''}" data-sh="leg_knee">Leg &amp; Foot</button>
       </div>
       ${
-        skinHandState.subMode === 'embryology'
+        skinHandState.subMode === 'eye_3d'
+          ? `<div class="dock-row">
+               <button class="chip-btn ${skinHandState.eyeMode === 'gaze' ? 'active' : ''}" data-eyemode="gaze">6-Muscle Gaze</button>
+               <button class="chip-btn ${skinHandState.eyeMode === 'cutaway' ? 'active' : ''}" data-eyemode="cutaway">Optics Cutaway</button>
+               ${
+                 skinHandState.eyeMode === 'gaze'
+                   ? `<span class="dock-cat-label" style="margin-left:6px">CN Palsy</span>
+                      <button class="chip-btn ${skinHandState.eyePalsy === 'normal' ? 'active' : ''}" data-epalsy="normal">Normal</button>
+                      <button class="chip-btn ${skinHandState.eyePalsy === 'cn3' ? 'active' : ''}" data-epalsy="cn3">CN III (Down &amp; Out)</button>
+                      <button class="chip-btn ${skinHandState.eyePalsy === 'cn4' ? 'active' : ''}" data-epalsy="cn4">CN IV (SO4)</button>
+                      <button class="chip-btn ${skinHandState.eyePalsy === 'cn6' ? 'active' : ''}" data-epalsy="cn6">CN VI (LR6)</button>`
+                   : ''
+               }
+             </div>`
+          : skinHandState.subMode === 'embryology'
           ? `<div class="chip-grid">
               <button class="btn btn-primary" style="flex:0 0 auto;padding:5px 10px;" id="embPlayBtn">${skinHandState.embryoPlaying ? '⏸ Pause' : '▶ Play 0–40w'}</button>
               <button class="chip-btn" data-ewk="1">Wk 1 Fertilize</button>
@@ -2211,6 +2358,24 @@ function renderBottomDock() {
       b.addEventListener('click', () => {
         skinHandState.skinTemp = b.dataset.temp;
         engine.skinHandMod.setParams({ skinTemp: skinHandState.skinTemp });
+        renderSkinHandGuide();
+        renderBottomDock();
+      });
+    });
+    bottomDock.querySelectorAll('[data-eyemode]').forEach((b) => {
+      b.addEventListener('click', () => {
+        skinHandState.eyeMode = b.dataset.eyemode;
+        engine.skinHandMod.setParams({ eyeMode: skinHandState.eyeMode, eyeGaze: skinHandState.eyeGaze, eyePalsy: skinHandState.eyePalsy });
+        if (skinHandState.eyeMode === 'gaze') engine.flyTo([-2.05, 0.56, 2.75], [0.04, 0.0, -0.32], 0.45);
+        else engine.flyTo([0.45, 0.08, 4.45], [0.38, 0.0, 0], 0.45);
+        renderSkinHandGuide();
+        renderBottomDock();
+      });
+    });
+    bottomDock.querySelectorAll('[data-epalsy]').forEach((b) => {
+      b.addEventListener('click', () => {
+        skinHandState.eyePalsy = b.dataset.epalsy;
+        engine.skinHandMod.setParams({ eyePalsy: skinHandState.eyePalsy });
         renderSkinHandGuide();
         renderBottomDock();
       });
@@ -2416,19 +2581,22 @@ function renderBottomDock() {
     if (bhBtn) bhBtn.addEventListener('click', () => engine.setCameraPreset('heart'));
   } else if (currentMode === 'physio') {
     bottomDock.innerHTML = `
-      <div class="chip-grid">
-        <button class="chip-btn ${physioState.sub === 'digestive' && physioState.digestSub === 'gi_tract' ? 'active' : ''}" data-ps="gi_tract">🍽️ Eating &amp; GI</button>
-        <button class="chip-btn ${physioState.sub === 'digestive' && physioState.digestSub === 'liver_bile' ? 'active' : ''}" data-ps="liver_bile">🟢 Liver &amp; Bile</button>
-        <button class="chip-btn ${physioState.sub === 'digestive' && physioState.digestSub === 'renal_urinary' ? 'active' : ''}" data-ps="renal_urinary">🫘 Kidney &amp; Bladder</button>
-        <button class="chip-btn ${physioState.sub === 'digestive' && physioState.digestSub === 'villus_micro' ? 'active' : ''}" data-ps="villus_micro">🔬 Gut Villus</button>
-        <button class="chip-btn ${physioState.sub === 'endo_immune' && physioState.endoImmSub === 'endocrine' ? 'active' : ''}" data-ps="endocrine">🦋 Endocrine</button>
-        <button class="chip-btn ${physioState.sub === 'endo_immune' && physioState.endoImmSub === 'immune' ? 'active' : ''}" data-ps="immune">🛡️ Immune &amp; Lymph</button>
-        <button class="chip-btn ${physioState.sub === 'muscle' && physioState.region === 'arm' ? 'active' : ''}" data-ps="arm">💪 Arm/Elbow</button>
-        <button class="chip-btn ${physioState.sub === 'muscle' && physioState.region === 'knee' ? 'active' : ''}" data-ps="knee">🦵 Leg/Knee</button>
-        <button class="chip-btn ${physioState.sub === 'muscle' && physioState.region === 'ankle' ? 'active' : ''}" data-ps="ankle">🦶 Ankle/Foot</button>
-        <button class="chip-btn ${physioState.sub === 'muscle' && physioState.region === 'breathing' ? 'active' : ''}" data-ps="breathing">🫁 Breathing</button>
-        <button class="chip-btn ${physioState.sub === 'chemical' && physioState.chemSub === 'gas_exchange' ? 'active' : ''}" data-ps="gas">🧪 Lung O₂/CO₂</button>
-        <button class="chip-btn ${physioState.sub === 'chemical' && physioState.chemSub === 'muscle_atp' ? 'active' : ''}" data-ps="atp">⚡ Muscle ATP</button>
+      <div class="dock-row">
+        <span class="dock-cat-label">GI/Renal</span>
+        <button class="chip-btn ${physioState.sub === 'digestive' && physioState.digestSub === 'gi_tract' ? 'active' : ''}" data-ps="gi_tract">Eating &amp; GI</button>
+        <button class="chip-btn ${physioState.sub === 'digestive' && physioState.digestSub === 'liver_bile' ? 'active' : ''}" data-ps="liver_bile">Liver &amp; Bile</button>
+        <button class="chip-btn ${physioState.sub === 'digestive' && physioState.digestSub === 'renal_urinary' ? 'active' : ''}" data-ps="renal_urinary">Kidney</button>
+        <button class="chip-btn ${physioState.sub === 'digestive' && physioState.digestSub === 'villus_micro' ? 'active' : ''}" data-ps="villus_micro">Villus</button>
+        <span class="dock-cat-label" style="margin-left:5px">Systems</span>
+        <button class="chip-btn ${physioState.sub === 'endo_immune' && physioState.endoImmSub === 'endocrine' ? 'active' : ''}" data-ps="endocrine">Endocrine</button>
+        <button class="chip-btn ${physioState.sub === 'endo_immune' && physioState.endoImmSub === 'immune' ? 'active' : ''}" data-ps="immune">Immune</button>
+        <span class="dock-cat-label" style="margin-left:5px">MSK/Resp</span>
+        <button class="chip-btn ${physioState.sub === 'muscle' && physioState.region === 'arm' ? 'active' : ''}" data-ps="arm">Arm</button>
+        <button class="chip-btn ${physioState.sub === 'muscle' && physioState.region === 'knee' ? 'active' : ''}" data-ps="knee">Knee</button>
+        <button class="chip-btn ${physioState.sub === 'muscle' && physioState.region === 'ankle' ? 'active' : ''}" data-ps="ankle">Ankle Gait</button>
+        <button class="chip-btn ${physioState.sub === 'muscle' && physioState.region === 'breathing' ? 'active' : ''}" data-ps="breathing">Breathing</button>
+        <button class="chip-btn ${physioState.sub === 'chemical' && physioState.chemSub === 'gas_exchange' ? 'active' : ''}" data-ps="gas">Alveoli O₂</button>
+        <button class="chip-btn ${physioState.sub === 'chemical' && physioState.chemSub === 'muscle_atp' ? 'active' : ''}" data-ps="atp">Muscle ATP</button>
       </div>
       ${
         physioState.sub === 'endo_immune' && physioState.endoImmSub === 'endocrine'
@@ -2466,8 +2634,18 @@ function renderBottomDock() {
               <button class="chip-btn ${physioState.renalMode === 'voiding' ? 'active' : ''}" data-rmode="voiding">🚽 Void Bladder</button>
               <span class="telemetry-pill" id="telePhysio">GFR 125 mL/min</span>
             </div>`
+          : physioState.sub === 'muscle' && physioState.region === 'ankle'
+          ? `<div class="dock-row">
+               <button class="chip-btn ${physioState.gaitMode === 'cycle' ? 'active' : ''}" data-gait="cycle">Auto Gait</button>
+               <button class="chip-btn ${physioState.gaitMode === 'heel_strike' ? 'active' : ''}" data-gait="heel_strike">1. Heel</button>
+               <button class="chip-btn ${physioState.gaitMode === 'flat_foot' ? 'active' : ''}" data-gait="flat_foot">2. Flat</button>
+               <button class="chip-btn ${physioState.gaitMode === 'push_off' ? 'active' : ''}" data-gait="push_off">3. Push-Off</button>
+               <button class="chip-btn ${physioState.gaitMode === 'toe_off' ? 'active' : ''}" data-gait="toe_off">4. Toe-Off</button>
+               <button class="chip-btn ${physioState.gaitMode === 'heel_raise' ? 'active' : ''}" data-gait="heel_raise">32° Heel-Raise</button>
+               <span class="telemetry-pill" id="telePhysio">Ankle Gait Live</span>
+             </div>`
           : physioState.sub === 'muscle'
-          ? `<div class="slider-row" style="min-width:130px;margin-top:0;"><span>Move</span><input type="range" id="flexSlider" min="5" max="132" value="${physioState.flexionDeg}" /></div><span class="telemetry-pill" id="telePhysio">Active</span>`
+          ? `<div class="dock-row"><div class="slider-row" style="min-width:130px;margin-top:0;"><span>Move</span><input type="range" id="flexSlider" min="5" max="132" value="${physioState.flexionDeg}" /></div><span class="telemetry-pill" id="telePhysio">Active</span></div>`
           : physioState.chemSub === 'muscle_atp'
           ? `<button class="btn btn-primary" style="flex:0 0 auto;padding:5px 11px;" id="fireImpBtn">⚡ Fire Impulse</button><span class="telemetry-pill" id="telePhysio">Ready</span>`
           : `<span class="telemetry-pill" id="telePhysio">Hb + 4 O₂ ⇌ Hb(O₂)₄</span>`
@@ -2517,6 +2695,14 @@ function renderBottomDock() {
           engine.chemMod.setParams({ subMode: physioState.chemSub });
         }
         renderPhysioGuide();
+        renderBottomDock();
+      });
+    });
+    bottomDock.querySelectorAll('[data-gait]').forEach((b) => {
+      b.addEventListener('click', () => {
+        physioState.gaitMode = b.dataset.gait;
+        physioState.autoAnimate = physioState.gaitMode === 'cycle';
+        engine.muscleMod.setParams({ gaitMode: physioState.gaitMode });
         renderBottomDock();
       });
     });
@@ -2650,6 +2836,16 @@ function updateTelemetry(mode, data) {
         el.textContent = `${data.bicepsState}`;
         const sl = document.getElementById('flexSlider');
         if (sl && physioState.autoAnimate) sl.value = data.flexionDeg;
+        if (data.achillesLoadPct !== undefined) {
+          const av = document.getElementById('achLoadVal');
+          const ab = document.getElementById('achLoadBar');
+          const wv = document.getElementById('windLoadVal');
+          const wb = document.getElementById('windLoadBar');
+          if (av) av.textContent = `${data.achillesLoadPct}%`;
+          if (ab) ab.style.width = `${data.achillesLoadPct}%`;
+          if (wv) wv.textContent = `${data.windlassPct}%`;
+          if (wb) wb.style.width = `${data.windlassPct}%`;
+        }
       } else if (data.stepLabel) {
         el.textContent = data.stepLabel;
       }

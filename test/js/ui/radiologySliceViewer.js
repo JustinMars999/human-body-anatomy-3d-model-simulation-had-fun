@@ -348,11 +348,19 @@ export class RadiologySliceViewer {
     this.levelText.textContent = levelInfo.level;
     this.landmarksRow.style.display = axis === 'axial' ? 'flex' : 'none';
 
-    // Highlight active axial landmark chip
+    // Highlight ONLY the single closest axial landmark chip (prevents two adjacent chips highlighting together!)
+    let bestBtn = null;
+    let bestDist = 0.048;
     this.container.querySelectorAll('.rad-lm-btn').forEach((btn) => {
-      const by = parseFloat(btn.dataset.lmy);
-      btn.classList.toggle('active', axis === 'axial' && Math.abs(by - pos) < 0.055);
+      btn.classList.remove('active');
+      if (axis !== 'axial') return;
+      const dist = Math.abs(parseFloat(btn.dataset.lmy) - pos);
+      if (dist < bestDist) {
+        bestDist = dist;
+        bestBtn = btn;
+      }
     });
+    if (bestBtn) bestBtn.classList.add('active');
 
     // Slice every visible real NIH CT organ in activeOrganGroups!
     const slicedOrgans = [];

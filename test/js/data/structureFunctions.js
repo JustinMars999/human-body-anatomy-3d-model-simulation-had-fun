@@ -575,6 +575,18 @@ const STRUCTURE_KB = [
     fullFn: 'Myelin sheaths insulate axons for rapid saltatory conduction (~100 m/s). Spinal reflexes (like the knee-jerk reflex) loop directly in the spinal cord for split-second protection.'
   },
   {
+    match: /superior rectus|inferior rectus|medial rectus|lateral rectus|superior oblique|inferior oblique|trochlea|annulus of zinn|ptosis/i,
+    cat: 'Muscle & Tendon',
+    shortFn: 'Extraocular eye muscle (LR6 SO4, rest CN III) steering the eyeball precisely across all 6 cardinal directions of gaze.',
+    fullFn: 'Mnemonic "LR6 SO4, rest 3": Lateral Rectus = CN VI (Abduction), Superior Oblique via Trochlea pulley = CN IV (Depression in Adduction), SR/IR/MR/IO + Levator Palpebrae = CN III. CN III palsy causes a classic "Down & Out" eye with ptosis and dilated pupil!'
+  },
+  {
+    match: /plantar fascia|windlass/i,
+    cat: 'Muscle & Tendon',
+    shortFn: 'Tough plantar aponeurosis connecting heel to toes; tightens on toe extension (Windlass Mechanism) to lock & lift the foot arch!',
+    fullFn: 'During Push-Off and Toe-Off, dorsiflexion of the metatarsophalangeal joints winds the plantar fascia around the metatarsal heads like a winch, converting the flexible foot into a rigid propulsion lever. Micro-tears at the heel origin cause Plantar Fasciitis.'
+  },
+  {
     match: /cornea|iris|pupil|lens|retina|optic nerve|sclera|vitreous/i,
     cat: 'Organ',
     shortFn: 'Optical eye component focusing light (Cornea/Lens), tuning brightness (Iris/Pupil), or converting light to nerve signals (Retina).',

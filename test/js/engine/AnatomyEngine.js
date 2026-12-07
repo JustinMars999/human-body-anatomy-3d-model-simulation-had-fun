@@ -1,9 +1,10 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { CSS2DRenderer } from 'three/addons/renderers/CSS2DRenderer.js';
-import { buildRealBodyAtlas } from './builders/buildRealBodyAtlas.js?v=37';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { buildRealBodyAtlas } from './builders/buildRealBodyAtlas.js?v=41';
 import { buildBloodFlowLab } from './builders/buildBloodFlowLab.js?v=38';
-import { buildMuscleBoneLab } from './builders/buildMuscleBoneLab.js?v=25';
+import { buildMuscleBoneLab } from './builders/buildMuscleBoneLab.js?v=41';
 import { buildChemicalLab } from './builders/buildChemicalLab.js?v=37';
 import { buildDigestiveLab } from './builders/buildDigestiveLab.js?v=37';
 import { buildEndocrineImmuneLab } from './builders/buildEndocrineImmuneLab.js?v=37';
@@ -11,11 +12,11 @@ import { buildEmbryologyLab } from './builders/buildEmbryologyLab.js?v=37';
 import { buildSpermatogenesisLab } from './builders/buildSpermatogenesisLab.js?v=37';
 import { buildNailHairLab } from './builders/buildNailHairLab.js?v=37';
 import { buildSurgicalCircumcisionLab } from './builders/buildSurgicalCircumcisionLab.js?v=37';
-import { buildSkinHandLab } from './builders/buildSkinHandLab.js?v=37';
+import { buildSkinHandLab } from './builders/buildSkinHandLab.js?v=41';
 import { buildBoneSkeletonLab } from './builders/buildBoneSkeletonLab.js?v=25';
 import { buildNervousSystemLab } from './builders/buildNervousSystemLab.js?v=37';
 import { setLabelsVisible } from './labels.js?v=37';
-import { lookupStructureInfo } from '../data/structureFunctions.js?v=37';
+import { lookupStructureInfo } from '../data/structureFunctions.js?v=40';
 
 export class AnatomyEngine {
   constructor(container, callbacks = {}) {
@@ -44,17 +45,25 @@ export class AnatomyEngine {
     this.scene = new THREE.Scene();
 
     this.camera = new THREE.PerspectiveCamera(40, w / h, 0.02, 45);
-    this.camera.position.set(0.12, 0.3, 1.85);
+    this.camera.position.set(0.12, 0.24, 2.22);
 
     this.renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' });
     this.renderer.setSize(w, h);
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     this.renderer.localClippingEnabled = true;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.1;
+    this.renderer.toneMappingExposure = 1.04;
     this.renderer.domElement.style.touchAction = 'none'; // Smooth 360° touch/trackpad drag!
     this.renderer.domElement.style.display = 'block';
     this.container.appendChild(this.renderer.domElement);
+
+    // Procedural Medical Studio HDRI Environment (RoomEnvironment via PMREM — realistic wet-tissue, bone & glass reflections at 0 KB!)
+    try {
+      const pmrem = new THREE.PMREMGenerator(this.renderer);
+      this.scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+      this.scene.environmentIntensity = 0.52;
+      pmrem.dispose();
+    } catch (_) {}
 
     // Crisp Textbook SVG Leader-Line Overlay (connects margin-fanned labels to exact 3D organs!)
     this.leaderSvg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
@@ -93,36 +102,36 @@ export class AnatomyEngine {
     this.controls.maxDistance = 8.0;
     this.controls.autoRotate = false;
     this.controls.autoRotateSpeed = 2.0;
-    this.controls.target.set(-0.02, 0.16, -0.02);
+    this.controls.target.set(-0.02, 0.12, -0.02);
 
-    // Clinical Studio Lighting
-    this.hemiLight = new THREE.HemisphereLight(0xf8fafc, 0x64748b, 1.2);
+    // Refined Clinical Studio Lighting (balanced 3-point + HDRI environment for sculpted anatomical depth!)
+    this.hemiLight = new THREE.HemisphereLight(0xf8fafc, 0x64748b, 0.88);
     this.scene.add(this.hemiLight);
-    this.keyLight = new THREE.DirectionalLight(0xffffff, 1.45);
-    this.keyLight.position.set(2.8, 3.8, 3.6);
+    this.keyLight = new THREE.DirectionalLight(0xfffcf8, 1.28);
+    this.keyLight.position.set(2.8, 4.0, 3.6);
     this.scene.add(this.keyLight);
-    this.rimLight = new THREE.DirectionalLight(0x38bdf8, 0.85);
-    this.rimLight.position.set(-3.0, 2.2, -3.2);
+    this.rimLight = new THREE.DirectionalLight(0x7dd3fc, 0.62);
+    this.rimLight.position.set(-3.2, 2.4, -3.2);
     this.scene.add(this.rimLight);
-    this.fillLight = new THREE.DirectionalLight(0xfee2e2, 0.48);
-    this.fillLight.position.set(-2.2, -1.6, 2.0);
+    this.fillLight = new THREE.DirectionalLight(0xfef2f2, 0.36);
+    this.fillLight.position.set(-2.2, -1.6, 2.2);
     this.scene.add(this.fillLight);
 
-    // Illuminated Circular Medical Studio Stage
+    // Subtle Architectural Medical Studio Stage Plinth (clean, minimal, non-distracting!)
     this.stageGroup = new THREE.Group();
     const ringOuter = new THREE.Mesh(
-      new THREE.RingGeometry(0.46, 0.5, 64),
-      new THREE.MeshBasicMaterial({ color: 0x0ea5e9, transparent: true, opacity: 0.45, side: THREE.DoubleSide })
+      new THREE.RingGeometry(0.45, 0.468, 72),
+      new THREE.MeshBasicMaterial({ color: 0x64748b, transparent: true, opacity: 0.24, side: THREE.DoubleSide })
     );
     ringOuter.rotation.x = -Math.PI / 2;
     const ringInner = new THREE.Mesh(
-      new THREE.RingGeometry(0.32, 0.34, 64),
-      new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.32, side: THREE.DoubleSide })
+      new THREE.RingGeometry(0.30, 0.312, 72),
+      new THREE.MeshBasicMaterial({ color: 0x0284c7, transparent: true, opacity: 0.16, side: THREE.DoubleSide })
     );
     ringInner.rotation.x = -Math.PI / 2;
     const disc = new THREE.Mesh(
-      new THREE.CircleGeometry(0.46, 64),
-      new THREE.MeshBasicMaterial({ color: 0x0ea5e9, transparent: true, opacity: 0.08, side: THREE.DoubleSide })
+      new THREE.CircleGeometry(0.45, 72),
+      new THREE.MeshBasicMaterial({ color: 0x94a3b8, transparent: true, opacity: 0.06, side: THREE.DoubleSide })
     );
     disc.rotation.x = -Math.PI / 2;
     this.stageGroup.add(ringOuter, ringInner, disc);
@@ -581,6 +590,9 @@ export class AnatomyEngine {
   _syncCss2dVisibility() {
     const visibleItems = [];
     const activeElements = new Set();
+    const axialSliceOn = this.mode === 'atlas' && this.atlasMod?.state?.sliceEnabled?.axial;
+    const axialSliceY = axialSliceOn ? this.atlasMod.state.slicePos.axial : Infinity;
+    const tmpPinPos = new THREE.Vector3();
 
     this.scene.traverse((obj) => {
       if (obj.userData && obj.userData.isPinLabel && obj.element) {
@@ -589,6 +601,11 @@ export class AnatomyEngine {
         while (cur && vis) {
           if (!cur.visible) vis = false;
           cur = cur.parent;
+        }
+        // When Axial Slice is active in Atlas mode, hide 3D pins for organs clipped away ABOVE the slice plane!
+        if (vis && axialSliceOn) {
+          obj.getWorldPosition(tmpPinPos);
+          if (tmpPinPos.y > axialSliceY + 0.03) vis = false;
         }
         obj.element.style.display = vis ? '' : 'none';
         if (vis) {

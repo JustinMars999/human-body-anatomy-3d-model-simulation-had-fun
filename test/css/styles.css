@@ -1,35 +1,35 @@
-/* === LIGHT CLINICAL STUDIO THEME (DEFAULT — VisionVix / Hospital Grade) === */
+/* === LIGHT CLINICAL EDITORIAL STUDIO THEME (Apple / OSLA / Complete Anatomy Grade) === */
 :root {
-  --bg-top: #e8f1fb;
-  --bg-bottom: #f8fbff;
-  --panel-bg: rgba(255, 255, 255, 0.88);
-  --panel-card: rgba(241, 246, 253, 0.85);
-  --panel-border: rgba(15, 23, 42, 0.1);
+  --bg-top: #f1f5f9;
+  --bg-bottom: #e2e8f0;
+  --panel-bg: rgba(255, 255, 255, 0.86);
+  --panel-card: rgba(248, 250, 252, 0.92);
+  --panel-border: rgba(15, 23, 42, 0.085);
   --text-main: #0f172a;
-  --text-muted: #475569;
-  --accent: #0284c7;
-  --accent-soft: rgba(2, 132, 199, 0.12);
-  --accent-border: rgba(2, 132, 199, 0.34);
-  --shadow: 0 10px 30px rgba(15, 23, 42, 0.09);
-  --radius: 14px;
+  --text-muted: #52627a;
+  --accent: #0369a1;
+  --accent-soft: rgba(3, 105, 161, 0.09);
+  --accent-border: rgba(3, 105, 161, 0.26);
+  --shadow: 0 8px 28px rgba(15, 23, 42, 0.075), 0 1px 3px rgba(15, 23, 42, 0.05);
+  --radius: 15px;
   --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
   --font-display: 'Space Grotesk', 'Inter', sans-serif;
   --font-mono: 'JetBrains Mono', ui-monospace, monospace;
 }
 
-/* === DARK SURGICAL MODE === */
+/* === DARK SURGICAL PACS MODE === */
 body.dark-mode {
-  --bg-top: #0e1c33;
-  --bg-bottom: #050a14;
-  --panel-bg: rgba(11, 18, 32, 0.86);
-  --panel-card: rgba(18, 28, 48, 0.78);
-  --panel-border: rgba(148, 163, 184, 0.16);
-  --text-main: #f1f5f9;
+  --bg-top: #0f172a;
+  --bg-bottom: #060a14;
+  --panel-bg: rgba(15, 23, 42, 0.86);
+  --panel-card: rgba(30, 41, 59, 0.62);
+  --panel-border: rgba(148, 163, 184, 0.14);
+  --text-main: #f8fafc;
   --text-muted: #94a3b8;
   --accent: #38bdf8;
-  --accent-soft: rgba(56, 189, 248, 0.16);
-  --accent-border: rgba(56, 189, 248, 0.4);
-  --shadow: 0 14px 36px rgba(0, 0, 0, 0.45);
+  --accent-soft: rgba(56, 189, 248, 0.14);
+  --accent-border: rgba(56, 189, 248, 0.34);
+  --shadow: 0 14px 36px rgba(0, 0, 0, 0.5);
 }
 
 * {
@@ -48,7 +48,6 @@ body {
   font-family: var(--font-sans);
   -webkit-font-smoothing: antialiased;
   user-select: none;
-  transition: background 0.25s ease, color 0.2s ease;
 }
 
 #viewport {
@@ -123,14 +122,230 @@ body {
 }
 
 .staging-badge {
-  font-size: 9.5px;
-  font-weight: 800;
-  letter-spacing: 0.05em;
-  padding: 2px 6px;
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  padding: 2px 7px;
   border-radius: 999px;
-  background: linear-gradient(135deg, #f59e0b, #ea580c);
+  background: rgba(3, 105, 161, 0.12);
+  border: 1px solid rgba(3, 105, 161, 0.32);
+  color: var(--accent);
+}
+
+/* === EDITORIAL CLINICAL UI REFINEMENTS (CLEANER CARDS, OIIA TABLE, EYE GAZE PAD & GAIT METER) === */
+.mode-tabs {
+  background: var(--panel-card);
+  border: 1px solid var(--panel-border);
+  border-radius: 11px;
+  padding: 3px;
+  gap: 2px;
+}
+
+.info-box {
+  background: var(--panel-card) !important;
+  border: 1px solid var(--panel-border) !important;
+  border-left: 3px solid var(--accent) !important;
+  border-radius: 10px !important;
+}
+
+.info-box.clinical-box {
+  border-left-color: #0ea5e9 !important;
+}
+
+.info-box.mnemonic-box {
+  border-left-color: #d97706 !important;
+}
+
+/* Clean Muscle O·I·I·A Pocket Card + Instant Active-Recall Mini-Quiz */
+.oiia-card {
+  margin: 10px 0;
+  padding: 10px 12px;
+  border-radius: 11px;
+  background: var(--panel-card);
+  border: 1px solid var(--panel-border);
+  border-left: 3px solid #0284c7;
+}
+
+.oiia-title {
+  font-family: var(--font-display);
+  font-size: 12.6px;
+  font-weight: 700;
+  margin-bottom: 6px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.oiia-grid {
+  display: grid;
+  grid-template-columns: 74px 1fr;
+  gap: 4px 8px;
+  font-size: 11.4px;
+  line-height: 1.42;
+}
+
+.oiia-k {
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--text-muted);
+  padding-top: 1px;
+}
+
+.oiia-v {
+  color: var(--text-main);
+}
+
+.mini-quiz-box {
+  margin-top: 9px;
+  padding-top: 8px;
+  border-top: 1px dashed var(--panel-border);
+}
+
+.mini-quiz-q {
+  font-size: 11.4px;
+  font-weight: 600;
+  margin-bottom: 6px;
+  color: var(--text-main);
+}
+
+.mini-quiz-opts {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.mini-quiz-opt {
+  text-align: left;
+  padding: 5px 8px;
+  border-radius: 7px;
+  border: 1px solid var(--panel-border);
+  background: var(--panel-bg);
+  color: var(--text-main);
+  font-size: 11px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.14s;
+}
+
+.mini-quiz-opt:hover {
+  border-color: var(--accent);
+}
+
+.mini-quiz-opt.correct {
+  background: rgba(22, 163, 74, 0.16);
+  border-color: #16a34a;
+  color: #15803d;
+  font-weight: 700;
+}
+
+.mini-quiz-opt.wrong {
+  background: rgba(220, 38, 38, 0.14);
+  border-color: #dc2626;
+  color: #b91c1c;
+}
+
+body.dark-mode .mini-quiz-opt.correct { color: #86efac; }
+body.dark-mode .mini-quiz-opt.wrong { color: #fca5a5; }
+
+/* Eye 6-Cardinal-Gaze Interactive Pad */
+.gaze-pad {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 4px;
+  margin: 8px 0;
+}
+
+.gaze-btn {
+  padding: 6px 4px;
+  border-radius: 8px;
+  border: 1px solid var(--panel-border);
+  background: var(--panel-card);
+  color: var(--text-main);
+  font-size: 10.6px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.14s;
+  text-align: center;
+}
+
+.gaze-btn:hover {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.gaze-btn.active {
+  background: #0f172a;
+  border-color: #0f172a;
   color: #fff;
-  box-shadow: 0 2px 8px rgba(234, 88, 12, 0.35);
+}
+
+body.dark-mode .gaze-btn.active {
+  background: #0284c7;
+  border-color: #38bdf8;
+}
+
+/* Achilles Tendon Load & Plantar Fascia Windlass Live Meter */
+.load-meter-wrap {
+  margin: 8px 0;
+  padding: 9px 11px;
+  border-radius: 10px;
+  background: var(--panel-card);
+  border: 1px solid var(--panel-border);
+}
+
+.load-meter-row {
+  display: flex;
+  justify-content: space-between;
+  font-family: var(--font-mono);
+  font-size: 10.8px;
+  font-weight: 600;
+  margin-bottom: 4px;
+}
+
+.load-bar-track {
+  height: 7px;
+  border-radius: 999px;
+  background: rgba(148, 163, 184, 0.24);
+  overflow: hidden;
+  margin-bottom: 7px;
+}
+
+.load-bar-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #0284c7, #f59e0b, #dc2626);
+  transition: width 0.12s linear;
+}
+
+.load-bar-fill.windlass {
+  background: linear-gradient(90deg, #10b981, #eab308, #f97316);
+}
+
+/* Compact Segmented Bottom Dock Rows */
+.dock-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  width: 100%;
+}
+
+.dock-row + .dock-row {
+  padding-top: 5px;
+  border-top: 1px solid var(--panel-border);
+}
+
+.dock-cat-label {
+  font-size: 9.5px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--text-muted);
+  margin-right: 2px;
 }
 
 .brand-sub {
@@ -160,7 +375,7 @@ body {
   font-weight: 600;
   cursor: pointer;
   white-space: nowrap;
-  transition: all 0.16s ease;
+  transition: transform 0.14s ease, box-shadow 0.14s ease, border-color 0.14s ease;
 }
 
 .mode-btn:hover {
@@ -169,9 +384,15 @@ body {
 }
 
 .mode-btn.active {
-  color: #fff;
-  background: linear-gradient(135deg, #0284c7, #2563eb);
-  box-shadow: 0 4px 14px rgba(2, 132, 199, 0.28);
+  color: #ffffff;
+  background: #0f172a;
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.22);
+}
+
+body.dark-mode .mode-btn.active {
+  color: #ffffff;
+  background: #0284c7;
+  box-shadow: 0 3px 12px rgba(2, 132, 199, 0.36);
 }
 
 .top-actions {
@@ -318,7 +539,7 @@ body {
   background: var(--panel-card);
   color: var(--text-main);
   cursor: pointer;
-  transition: all 0.14s;
+  transition: transform 0.12s ease, border-color 0.12s ease;
 }
 
 .chip-btn:hover {
@@ -498,7 +719,7 @@ body.dark-mode .submesh-badge {
   font-size: 11.8px;
   font-weight: 600;
   cursor: pointer;
-  transition: all 0.14s;
+  transition: transform 0.12s ease, border-color 0.12s ease;
 }
 
 .btn:hover {
@@ -1508,7 +1729,7 @@ body.dark-mode .pin-sub {
   border-radius: 999px;
   cursor: pointer;
   white-space: nowrap;
-  transition: all 0.15s ease;
+  transition: transform 0.12s ease, border-color 0.12s ease;
 }
 
 .seg-btn:hover {
@@ -1517,9 +1738,14 @@ body.dark-mode .pin-sub {
 }
 
 .seg-btn.active {
-  background: linear-gradient(135deg, #0284c7, #2563eb);
+  background: #0f172a;
   color: #fff;
-  box-shadow: 0 3px 10px rgba(2, 132, 199, 0.28);
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.24);
+}
+
+body.dark-mode .seg-btn.active {
+  background: #0284c7;
+  color: #fff;
 }
 
 /* Collapsible Desktop Panels */
@@ -1795,7 +2021,7 @@ body.dark-mode .pin-sub {
   border: 1px solid var(--panel-border);
   margin-bottom: 7px;
   cursor: pointer;
-  transition: all 0.15s ease;
+  transition: transform 0.15s ease, box-shadow 0.15s ease, border-color 0.15s ease;
 }
 
 .unit-card:hover {

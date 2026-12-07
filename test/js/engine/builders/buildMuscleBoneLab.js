@@ -92,6 +92,7 @@ export function buildMuscleBoneLab(onLabelSelect = null) {
     showVectors: true,
     animTime: 0,
     zLoaded: false,
+    gaitMode: 'cycle',
   };
 
   const boneMat = new THREE.MeshStandardMaterial({ color: 0xeee4cc, map: textures.bone, roughness: 0.46, metalness: 0.04 });
@@ -101,7 +102,7 @@ export function buildMuscleBoneLab(onLabelSelect = null) {
     new THREE.MeshPhysicalMaterial({ color: c, map: textures.muscle, roughness: 0.42, clearcoat: 0.12, clearcoatRoughness: 0.55 });
 
   const addPin = (parent, text, pos, color, fn) => {
-    const p = makePinLabel(text, { color, onClick: () => onLabelSelect && onLabelSelect(text, fn) });
+    const p = makePinLabel(text, { color, fn, onClick: () => onLabelSelect && onLabelSelect(text, fn) });
     p.position.set(...pos);
     parent.add(p);
     return p;
@@ -241,13 +242,39 @@ export function buildMuscleBoneLab(onLabelSelect = null) {
   const calfMat = makeMMat(0xc43636);
   const soleusMat = makeMMat(0xa82e2e);
   const tibAntMat = makeMMat(0xb53939);
+  const achillesMat = new THREE.MeshPhysicalMaterial({
+    color: 0xece8df,
+    emissive: 0xd97706,
+    emissiveIntensity: 0.08,
+    roughness: 0.28,
+    clearcoat: 0.25,
+  });
+  const fasciaMat = new THREE.MeshPhysicalMaterial({
+    color: 0xfde68a,
+    emissive: 0xf59e0b,
+    emissiveIntensity: 0.14,
+    roughness: 0.34,
+    clearcoat: 0.2,
+  });
 
   const gastrocMed = makeFusiformMuscle(calfMat, 0.115, 1.0);
   const gastrocLat = makeFusiformMuscle(calfMat, 0.105, 1.0);
   const soleus = makeFusiformMuscle(soleusMat, 0.095, 1.0);
-  const achilles = new THREE.Mesh(new THREE.CylinderGeometry(0.044, 0.030, 1.0, 14), tendonMat);
+  const achilles = new THREE.Mesh(new THREE.CylinderGeometry(0.044, 0.030, 1.0, 14), achillesMat);
   const tibAnt = makeFusiformMuscle(tibAntMat, 0.072, 1.0);
   const tibAntTendon = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.016, 1.0, 10), tendonMat);
+
+  // Plantar Fascia (Windlass Arch Band beneath the 26-bone foot — glows bright amber under toe-off tension!)
+  const fasciaCurve = new THREE.CatmullRomCurve3([
+    new THREE.Vector3(-0.22, -0.27, 0.02),
+    new THREE.Vector3(0.05, -0.24, 0.03),
+    new THREE.Vector3(0.32, -0.28, 0.02),
+    new THREE.Vector3(0.50, -0.29, 0.01),
+  ]);
+  const plantarFascia = new THREE.Mesh(new THREE.TubeGeometry(fasciaCurve, 24, 0.022, 10, false), fasciaMat);
+  plantarFascia.scale.set(1.0, 0.55, 1.8);
+  plantarFascia.userData.anatomyLabel = 'Plantar Fascia (Windlass Mechanism — Lights Up Under Arch Tension!)';
+  footPivot.add(plantarFascia);
 
   gastrocMed.userData.anatomyLabel = 'Gastrocnemius — Medial Head (Powerful Plantarflexor)';
   gastrocLat.userData.anatomyLabel = 'Gastrocnemius — Lateral Head';
@@ -267,10 +294,10 @@ export function buildMuscleBoneLab(onLabelSelect = null) {
     midfootLoc: new THREE.Vector3(0.24, -0.16, 0.04), // Medial cuneiform / 1st MT base
   };
 
-  addPin(ankleGroup, 'Gastrocnemius & Soleus (Calf)', [-0.36, 0.56, 0.16], '#dc2626', 'Triceps Surae (Tibial nerve): plantarflexes ankle for walking/jumping push-off AND pumps deep leg venous blood back to the heart!');
-  addPin(ankleGroup, 'Achilles (Calcaneal) Tendon', [-0.32, -0.18, 0.16], '#f59e0b', 'Thickest, strongest tendon in the body inserting onto the Calcaneus; rupture tested clinically via Thompson calf-squeeze test!');
-  addPin(ankleGroup, 'Tibialis Anterior (Dorsiflexor)', [0.30, 0.34, 0.16], '#b91c1c', 'Lifts toes & forefoot upward during swing phase of gait — Deep/Common Fibular Nerve injury causes "Foot Drop"!');
-  addPin(footPivot, 'Real 26-Bone Foot (Class 2 Lever)', [0.32, -0.30, 0.18], '#94a3b8', 'Standing on tiptoes is a Class 2 Lever: Fulcrum = Metatarsal Heads, Load = Bodyweight at Talus, Effort = Achilles lifting Calcaneus heel!');
+  addPin(ankleGroup, 'Gastrocnemius & Soleus (Calf)', [-0.36, 0.56, 0.16], '#dc2626', 'Triceps Surae (Tibial nerve S1–S2): plantarflexes ankle for push-off, shortens & swells as Achilles lifts the heel!');
+  addPin(ankleGroup, 'Achilles (Calcaneal) Tendon', [-0.32, -0.18, 0.16], '#f59e0b', 'Thickest human tendon inserting onto Calcaneus; sustains up to 3–6× bodyweight load during Push-Off (Thompson test for rupture!).');
+  addPin(ankleGroup, 'Tibialis Anterior (Dorsiflexor)', [0.30, 0.34, 0.16], '#b91c1c', 'Lifts toes & forefoot upward during Heel Strike & Swing phase — Deep Fibular Nerve injury causes "Foot Drop"!');
+  addPin(footPivot, 'Plantar Fascia (Windlass Arch)', [0.16, -0.38, 0.18], '#d97706', 'Hicks’ Windlass Mechanism: toe extension during Push-Off / Heel-Raise tightens the plantar fascia to lock & elevate the medial arch!');
 
   // =========================================================================
   // REGION 4: CHEST & BREATHING (REAL Z-Anatomy Ribcage + REAL NIH CT Lungs & Trachea + Diaphragm!)
@@ -534,13 +561,32 @@ export function buildMuscleBoneLab(onLabelSelect = null) {
           ftWrap.position.copy(ankleCenter.clone().multiplyScalar(-sc));
           footPivot.add(ftWrap);
 
-          // Measure real Calcaneus posterior heel tuberosity for Achilles tendon insertion!
+          // Measure real Calcaneus posterior heel tuberosity & plantar arch in neutral (0°) footPivot local space!
+          const savedFootRot = footPivot.rotation.z;
+          footPivot.rotation.z = 0;
           footPivot.updateMatrixWorld(true);
           const calcMesh = footMeshes.find((m) => /^Calcaneus/i.test(m.name));
           if (calcMesh) {
             const cBox = new THREE.Box3().setFromObject(calcMesh);
-            ankleAnchors.heelLoc.set(cBox.min.x + 0.02, (cBox.min.y + cBox.max.y) * 0.5 - ankleTarget.y, 0);
+            const heelPtWorld = new THREE.Vector3(
+              cBox.min.x + (cBox.max.x - cBox.min.x) * 0.14,
+              cBox.min.y + (cBox.max.y - cBox.min.y) * 0.56,
+              (cBox.min.z + cBox.max.z) * 0.5
+            );
+            ankleAnchors.heelLoc.copy(footPivot.worldToLocal(heelPtWorld));
+
+            // Refit Plantar Fascia curve directly onto the real Calcaneus-to-Metatarsal underside arch!
+            const ftBox = new THREE.Box3().setFromObject(ftWrap);
+            const p0 = footPivot.worldToLocal(new THREE.Vector3(cBox.min.x + 0.05, cBox.min.y + 0.012, (cBox.min.z + cBox.max.z) * 0.5));
+            const p1 = footPivot.worldToLocal(new THREE.Vector3((cBox.max.x + ftBox.max.x) * 0.42, ftBox.min.y + 0.036, (ftBox.min.z + ftBox.max.z) * 0.5));
+            const p2 = footPivot.worldToLocal(new THREE.Vector3(ftBox.max.x - 0.14, ftBox.min.y + 0.018, (ftBox.min.z + ftBox.max.z) * 0.5));
+            const newCurve = new THREE.CatmullRomCurve3([p0, p1, p2]);
+            if (plantarFascia.geometry) plantarFascia.geometry.dispose();
+            plantarFascia.geometry = new THREE.TubeGeometry(newCurve, 24, 0.019, 10, false);
+            plantarFascia.scale.set(1.0, 0.65, 1.65);
           }
+          footPivot.rotation.z = savedFootRot;
+          footPivot.updateMatrixWorld(true);
           ankleShinHolder.updateMatrixWorld(true);
           const sFinal = new THREE.Box3().setFromObject(ankleShinHolder);
           ankleAnchors.gOrigM.set(-0.08, sFinal.max.y - 0.10, 0.045);
@@ -703,21 +749,35 @@ export function buildMuscleBoneLab(onLabelSelect = null) {
       spanBetween(semitend, kneeAnchors.hOrigMed, hEnd.clone().setZ(0.035), 1.0, hBulge * 0.92, hBulge * 0.92);
       spanBetween(hamTendon, hEnd, hamIns, 1.0, 1, 1);
     } else if (state.region === 'ankle') {
-      // Plantarflexion: toes point downward (-rotation.z) as Calf shortens & Achilles pulls Calcaneus heel UP!
-      footPivot.rotation.z = -ratio * 0.58;
+      // 5-Phase Gait Cycle + Heel-Raise (32°): ratio 0 = Dorsiflexion (+12° Heel Strike/Swing) -> ratio 1 = Plantarflexion (-32° Heel-Raise / Toe-Off)!
+      const ankleDeg = Math.round(12 - ratio * 44); // +12° dorsiflexion -> -32° plantarflexion
+      footPivot.rotation.z = THREE.MathUtils.degToRad(ankleDeg);
       footPivot.updateMatrixWorld(true);
+      ankleGroup.updateMatrixWorld(true);
 
-      const heelWorld = ankleAnchors.heelLoc.clone().applyMatrix4(footPivot.matrixWorld);
-      const midFootWorld = ankleAnchors.midfootLoc.clone().applyMatrix4(footPivot.matrixWorld);
+      const heelWorld = ankleGroup.worldToLocal(footPivot.localToWorld(ankleAnchors.heelLoc.clone()));
+      const midFootWorld = ankleGroup.worldToLocal(footPivot.localToWorld(ankleAnchors.midfootLoc.clone()));
 
-      const cBulge = 0.86 + ratio * 0.44;
-      const achTop = ankleAnchors.gOrigM.clone().lerp(heelWorld, 0.54).add(new THREE.Vector3(-0.075, 0.04 * ratio, 0));
+      // Gastrocnemius & Soleus visibly shorten & swell (bulge) as Achilles pulls the Calcaneus heel upward!
+      const plantarStrain = THREE.MathUtils.clamp((ratio - 0.25) / 0.75, 0, 1);
+      const cBulge = 0.84 + plantarStrain * 0.56;
+      const achTop = ankleAnchors.gOrigM.clone().lerp(heelWorld, 0.52).add(new THREE.Vector3(-0.072, 0.05 * plantarStrain, 0));
       spanBetween(gastrocMed, ankleAnchors.gOrigM, achTop.clone().setZ(0.03), 1.0, cBulge, cBulge);
       spanBetween(gastrocLat, ankleAnchors.gOrigL, achTop.clone().setZ(-0.035), 1.0, cBulge * 0.94, cBulge * 0.94);
       spanBetween(soleus, ankleAnchors.sOrig, achTop.clone().add(new THREE.Vector3(0.03, -0.14, 0)), 1.0, cBulge * 0.92, cBulge * 0.92);
-      spanBetween(achilles, achTop, heelWorld, 1.0, 1, 1);
+      spanBetween(achilles, achTop, heelWorld, 1.0, 1 + plantarStrain * 0.10, 1 + plantarStrain * 0.10);
 
-      const taBulge = 1.15 - ratio * 0.28;
+      // Live Achilles Tendon Load glow + Plantar Fascia Windlass illumination during Push-Off / Toe-Off / Heel-Raise!
+      achillesMat.emissiveIntensity = 0.06 + plantarStrain * 0.78;
+      calfMat.emissive.setHex(plantarStrain > 0.45 ? 0x991b1b : 0x000000);
+      calfMat.emissiveIntensity = plantarStrain * 0.42;
+
+      const windlassStrain = THREE.MathUtils.clamp((ratio - 0.45) / 0.55, 0, 1);
+      fasciaMat.emissive.setHex(windlassStrain > 0.15 ? 0xf59e0b : 0x92400e);
+      fasciaMat.emissiveIntensity = 0.10 + windlassStrain * 1.15;
+      plantarFascia.scale.set(1.0, 0.65 + windlassStrain * 0.22, 1.65 + windlassStrain * 0.30);
+
+      const taBulge = 1.22 - ratio * 0.34;
       const taEnd = ankleAnchors.taOrig.clone().lerp(midFootWorld, 0.65).add(new THREE.Vector3(0.03, 0, 0));
       spanBetween(tibAnt, ankleAnchors.taOrig, taEnd, 1.0, taBulge, taBulge);
       spanBetween(tibAntTendon, taEnd, midFootWorld, 1.0, 1, 1);
@@ -744,6 +804,23 @@ export function buildMuscleBoneLab(onLabelSelect = null) {
       state.flexionDeg = params.flexionDeg;
     }
     if (typeof params.autoAnimate === 'boolean') state.autoAnimate = params.autoAnimate;
+    if (params.gaitMode) {
+      state.gaitMode = params.gaitMode;
+      const gaitMap = {
+        heel_strike: 12,
+        flat_foot: 40,
+        push_off: 92,
+        toe_off: 118,
+        heel_raise: 132,
+        swing: 20,
+      };
+      if (state.gaitMode === 'cycle') {
+        state.autoAnimate = true;
+      } else if (gaitMap[state.gaitMode] !== undefined) {
+        state.autoAnimate = false;
+        state.flexionDeg = gaitMap[state.gaitMode];
+      }
+    }
     applyMotion(state.flexionDeg);
   };
 
@@ -775,9 +852,28 @@ export function buildMuscleBoneLab(onLabelSelect = null) {
 
   const getTelemetry = () => {
     const r = state.flexionDeg;
+    const ratio = THREE.MathUtils.clamp((r - 5) / 127, 0, 1);
     if (state.region === 'arm') return { flexionDeg: r, bicepsState: r > 65 ? 'Biceps Contracting (Flexion)' : 'Triceps Contracting (Extension)' };
     if (state.region === 'knee') return { flexionDeg: r, bicepsState: r > 65 ? 'Hamstrings Flexing Knee' : 'Quadriceps Extending Knee' };
-    if (state.region === 'ankle') return { flexionDeg: r, bicepsState: r > 65 ? 'Calf Plantarflexing (Tiptoe)' : 'Tibialis Anterior Dorsiflexing' };
+    if (state.region === 'ankle') {
+      const ankleDeg = Math.round(12 - ratio * 44);
+      const achillesLoadPct = Math.round(12 + THREE.MathUtils.clamp((ratio - 0.2) / 0.8, 0, 1) * 88);
+      const windlassPct = Math.round(THREE.MathUtils.clamp((ratio - 0.42) / 0.58, 0, 1) * 100);
+      const gaitPhaseLabel =
+        ratio < 0.16 ? 'Heel Strike (Dorsiflex)' :
+        ratio < 0.40 ? 'Whole Foot (Midstance)' :
+        ratio < 0.68 ? 'Ball Push-Off (Heel Rise)' :
+        ratio < 0.88 ? 'Toe-Off (Windlass Active!)' :
+        'Full Heel-Raise (32° Peak)';
+      return {
+        flexionDeg: r,
+        ankleDeg,
+        achillesLoadPct,
+        windlassPct,
+        gaitPhaseLabel,
+        bicepsState: `${ankleDeg >= 0 ? '+' : ''}${ankleDeg}° · ${gaitPhaseLabel} · Load ${achillesLoadPct}%`,
+      };
+    }
     return { flexionDeg: r, bicepsState: r > 65 ? 'Inhaling (Diaphragm Flattens)' : 'Exhaling (Diaphragm Relaxes)' };
   };
 

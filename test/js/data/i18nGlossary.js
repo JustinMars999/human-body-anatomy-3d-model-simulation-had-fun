@@ -397,6 +397,12 @@ export const MODULE_QUICK_NOTES = {
     enzymes: 'Myosin ATPase, Creatine Kinase (CK — spikes in Rhabdomyolysis!), SERCA Ca²⁺ pump & Lactate Dehydrogenase.',
     nhs: 'NHS Breathing / MSK Alert: Diaphragm paralysis (C3–C5 injury) causes paradoxical abdominal breathing & acute respiratory failure!',
   },
+  ankle_gait: {
+    unit: 'u4_bone',
+    job: 'Class 2 Lever plantarflexion via Triceps Surae & Achilles Tendon + Hicks’ Windlass arch stabilization via Plantar Fascia.',
+    enzymes: 'Myosin ATPase & Type I Collagen cross-linking (Achilles withstands 3–6× bodyweight during running push-off!).',
+    nhs: 'NHS Ortho Alert: Sudden "pop" behind the heel + Positive Simmonds–Thompson Test (no plantarflexion on calf squeeze) = Acute Achilles Tendon Rupture!',
+  },
   gas_exchange: {
     unit: 'u3_resp',
     job: 'Passive O₂ uptake & CO₂ elimination across the ultra-thin 0.5 μm alveolar–capillary membrane.',
