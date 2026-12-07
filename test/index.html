@@ -10,7 +10,7 @@
       href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Space+Grotesk:wght@600;700&display=swap"
       rel="stylesheet"
     />
-    <link rel="stylesheet" href="./css/styles.css?v=15" />
+    <link rel="stylesheet" href="./css/styles.css?v=16" />
     <script type="importmap">
       {
         "imports": {
@@ -31,14 +31,14 @@
       <span id="loadText">Streaming NIH Visible Human 3D models from cloud...</span>
     </div>
 
-    <!-- Floating Top-Center Pro Spatial HUD Bar (EasyAnat-Inspired: 3D View | Slice View | Compare | Quiz This View) -->
+    <!-- Floating Top-Center Pro Spatial HUD Bar (3D View | Slice View | Compare | Quiz This View) -->
     <div id="atlasFloatBar" class="atlas-float-bar">
       <div class="seg-group">
-        <button class="seg-btn active" id="view3dBtn">🧍 3D View</button>
-        <button class="seg-btn" id="viewSliceBtn">🩻 Slice View</button>
+        <button class="seg-btn active" id="view3dBtn">3D View</button>
+        <button class="seg-btn" id="viewSliceBtn">Slice View</button>
       </div>
-      <button class="seg-btn" id="compareToggleBtn">⚖️ Compare</button>
-      <button class="seg-btn" id="quizViewBtn">🎯 Quiz This View</button>
+      <button class="seg-btn" id="compareToggleBtn">Compare</button>
+      <button class="seg-btn" id="quizViewBtn">Quiz View</button>
     </div>
 
     <!-- Live Step Narration Banner (Surgical Walkthrough) -->
@@ -150,10 +150,10 @@
       </div>
     </section>
 
-    <!-- Left Panel: Real NIH Atlas Dissection, Ghost ◐ & Slicing Controls -->
+    <!-- Left Panel: Real NIH Atlas Dissection, Ghost & Slicing Controls -->
     <aside id="leftPanel" class="side-panel side-left mobile-closed">
       <div class="panel-header">
-        <div class="panel-title" id="leftPanelTitle">🧬 Clinical Atlas Controls</div>
+        <div class="panel-title" id="leftPanelTitle">Atlas Controls</div>
         <div style="display: flex; gap: 5px">
           <button class="chip-btn" id="resetAtlasBtn">Reset</button>
           <button class="chip-btn" id="collapseLeftBtn" title="Collapse Controls for Full 3D View">◂</button>
@@ -162,8 +162,8 @@
       <div class="panel-body">
         <div class="section-label">Anatomical Model (NIH Visible Human)</div>
         <div class="sex-switch" id="sexSwitch">
-          <button class="chip-btn active" data-sex="male">♂ Male Atlas</button>
-          <button class="chip-btn" data-sex="female">♀ Female Atlas</button>
+          <button class="chip-btn active" data-sex="male">Male Atlas</button>
+          <button class="chip-btn" data-sex="female">Female Atlas</button>
         </div>
 
         <div class="section-label">360° Rotation &amp; Camera Views</div>
@@ -178,8 +178,8 @@
           <button class="chip-btn" data-cam="left">Left Lat</button>
           <button class="chip-btn" data-cam="right">Right Lat</button>
           <button class="chip-btn" data-cam="top">Axial Top</button>
-          <button class="chip-btn" data-cam="pelvis">♀ Repro</button>
-          <button class="chip-btn" data-cam="full">Full Height</button>
+          <button class="chip-btn" data-cam="pelvis">Pelvis</button>
+          <button class="chip-btn" data-cam="full">Full Body</button>
         </div>
 
         <div class="section-label">Dissection Tools</div>
@@ -189,15 +189,15 @@
           <span id="explodeVal">0%</span>
         </div>
         <div class="chip-grid">
-          <button class="chip-btn" id="xrayBtn">🩻 X-Ray All</button>
-          <button class="chip-btn" id="loadVascBtn">🩸 + Vasculature</button>
-          <button class="chip-btn" id="loadSkinBtn">👤 + Skin Shell</button>
+          <button class="chip-btn" id="xrayBtn">X-Ray All</button>
+          <button class="chip-btn" id="loadVascBtn">+ Vasculature</button>
+          <button class="chip-btn" id="loadSkinBtn">+ Skin Shell</button>
         </div>
 
-        <div class="section-label">Organ Systems (Solid · ◐ Ghost · Off)</div>
+        <div class="section-label">Organ Systems (On · Ghost · Off)</div>
         <div id="systemList"></div>
 
-        <div class="section-label">Quick Slicing Planes (or use 🩻 Slice View)</div>
+        <div class="section-label">Quick Slicing Planes (or use Slice View)</div>
         <div class="layer-row">
           <div class="layer-top">
             <span class="layer-name-wrap">Axial Slice (Horizontal)</span>
@@ -255,6 +255,6 @@
       <button class="btn btn-primary" id="mobileInfoBtn">Clinical Guide</button>
     </div>
 
-    <script type="module" src="./js/main.js?v=41"></script>
+    <script type="module" src="./js/main.js?v=43"></script>
   </body>
 </html>

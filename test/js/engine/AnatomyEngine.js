@@ -2,8 +2,8 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { CSS2DRenderer } from 'three/addons/renderers/CSS2DRenderer.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { buildRealBodyAtlas } from './builders/buildRealBodyAtlas.js?v=41';
-import { buildBloodFlowLab } from './builders/buildBloodFlowLab.js?v=38';
+import { buildRealBodyAtlas } from './builders/buildRealBodyAtlas.js?v=43';
+import { buildBloodFlowLab } from './builders/buildBloodFlowLab.js?v=43';
 import { buildMuscleBoneLab } from './builders/buildMuscleBoneLab.js?v=41';
 import { buildChemicalLab } from './builders/buildChemicalLab.js?v=37';
 import { buildDigestiveLab } from './builders/buildDigestiveLab.js?v=37';
@@ -45,7 +45,7 @@ export class AnatomyEngine {
     this.scene = new THREE.Scene();
 
     this.camera = new THREE.PerspectiveCamera(40, w / h, 0.02, 45);
-    this.camera.position.set(0.12, 0.24, 2.22);
+    this.camera.position.set(0.12, 0.28, 2.75);
 
     this.renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' });
     this.renderer.setSize(w, h);
@@ -102,7 +102,7 @@ export class AnatomyEngine {
     this.controls.maxDistance = 8.0;
     this.controls.autoRotate = false;
     this.controls.autoRotateSpeed = 2.0;
-    this.controls.target.set(-0.02, 0.12, -0.02);
+    this.controls.target.set(-0.02, 0.04, -0.02);
 
     // Refined Clinical Studio Lighting (balanced 3-point + HDRI environment for sculpted anatomical depth!)
     this.hemiLight = new THREE.HemisphereLight(0xf8fafc, 0x64748b, 0.88);

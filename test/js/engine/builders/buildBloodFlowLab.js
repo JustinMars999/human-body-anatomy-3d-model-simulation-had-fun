@@ -541,6 +541,20 @@ export function buildBloodFlowLab(onLabelSelect = null) {
       const tW = 0.25 * g(vPh, 0.62, 0.055);
       return pW + qrs + tW;
     }
+    if (state.rhythm === 'stemi') {
+      // Acute STEMI: Classic convex "Tombstone" ST-Segment Elevation!
+      const pW = 0.17 * g(ph, 0.13, 0.030);
+      const qW = -0.22 * g(ph, 0.27, 0.014); // Pathological Q wave!
+      const rW = 1.02 * g(ph, 0.30, 0.016);
+      const stElev = 0.54 * g(ph, 0.42, 0.075); // Elevated ST dome merging into T wave!
+      const tW = 0.32 * g(ph, 0.54, 0.052);
+      return pW + qW + rW + stElev + tW;
+    }
+    if (state.rhythm === 'vtach') {
+      // Rapid Wide-Complex Monomorphic Ventricular Tachycardia (165 BPM)!
+      const wideQrs = 0.98 * g(vPh, 0.32, 0.085) - 0.58 * g(vPh, 0.60, 0.095);
+      return wideQrs;
+    }
     // Classic Normal Sinus P-QRS-T waveform!
     const pW = 0.18 * g(ph, 0.14, 0.032);
     const qW = -0.14 * g(ph, 0.29, 0.012);
@@ -562,16 +576,22 @@ export function buildBloodFlowLab(onLabelSelect = null) {
     }
     if (!state.playing) return;
 
-    const effBpm = state.rhythm === 'afib' ? 118 : state.bpm;
+    const effBpm =
+      state.rhythm === 'afib' ? 118
+      : state.rhythm === 'stemi' ? 98
+      : state.rhythm === 'vtach' ? 165
+      : state.bpm;
     const freq = effBpm / 60;
     state.phase = (state.phase + dt * freq) % 1.0;
 
-    // Ventricular phase (matches atrial in Sinus, irregular in AFib, slow 38 BPM escape in 3rd-Degree AV Block!)
+    // Ventricular phase (matches atrial in Sinus/STEMI, irregular in AFib, slow 38 BPM escape in 3rd-Degree AV Block, rapid 165 BPM in VTach!)
     if (state.rhythm === 'avblock') {
       state.ventPhase = (state.ventPhase + dt * (38 / 60)) % 1.0;
     } else if (state.rhythm === 'afib') {
       const jitter = 0.82 + 0.36 * Math.sin(time * 2.3);
       state.ventPhase = (state.ventPhase + dt * (95 / 60) * jitter) % 1.0;
+    } else if (state.rhythm === 'vtach') {
+      state.ventPhase = (state.ventPhase + dt * (165 / 60)) % 1.0;
     } else {
       state.ventPhase = state.phase;
     }
@@ -639,33 +659,55 @@ export function buildBloodFlowLab(onLabelSelect = null) {
 
   const getTelemetry = () => {
     const effBpm = state.viewMode === 'ecg_valves'
-      ? (state.rhythm === 'avblock' ? 38 : state.rhythm === 'afib' ? 118 : state.bpm)
+      ? (state.rhythm === 'avblock' ? 38 : state.rhythm === 'afib' ? 118 : state.rhythm === 'stemi' ? 98 : state.rhythm === 'vtach' ? 165 : state.bpm)
       : state.bpm;
-    const co = ((effBpm * 70) / 1000).toFixed(1);
+    const co = ((effBpm * (state.rhythm === 'vtach' ? 32 : 70)) / 1000).toFixed(1);
     const vPh = state.ventPhase;
+    const heartSound = vPh >= 0.28 && vPh <= 0.40 ? 'S1 LUB' : vPh >= 0.54 && vPh <= 0.66 ? 'S2 DUB' : 'DIASTOLE';
     const phase =
       state.viewMode === 'ecg_valves'
-        ? vPh < 0.22
+        ? state.rhythm === 'stemi' && vPh >= 0.34 && vPh <= 0.56
+          ? 'ST Elevation (Myocardial Injury!)'
+          : state.rhythm === 'vtach'
+          ? 'Wide-Complex VTach (Emergency!)'
+          : vPh < 0.22
           ? 'P Wave · Atrial Contraction'
           : vPh < 0.30
           ? 'PR Segment · AV Node Delay'
           : vPh < 0.48
-          ? 'QRS · Systole (S1 "Lub"!)'
+          ? 'QRS · Systole (S1 "Lub")'
           : vPh < 0.68
-          ? 'T Wave · Repolarize (S2 "Dub"!)'
+          ? 'T Wave · Repolarize (S2 "Dub")'
           : 'Diastolic Filling'
         : state.phase < 0.2
         ? 'Atrial Systole'
         : state.phase < 0.48
         ? 'Ventricular Systole'
         : 'Diastole';
+    // Build an instant full-width 160-point sliding 2.4s Lead II ECG strip synchronized to live phase!
+    const ecgStrip = [];
+    if (state.viewMode === 'ecg_valves') {
+      const aFreq = (state.rhythm === 'afib' ? 118 : state.rhythm === 'stemi' ? 98 : state.rhythm === 'vtach' ? 165 : state.bpm) / 60;
+      const vFreq = state.rhythm === 'avblock' ? 38 / 60 : state.rhythm === 'afib' ? 98 / 60 : state.rhythm === 'vtach' ? 165 / 60 : aFreq;
+      const spanSec = 2.4;
+      const N = 160;
+      for (let i = 0; i < N; i++) {
+        const dtBack = ((N - 1 - i) / (N - 1)) * spanSec;
+        const pSample = (((state.phase - dtBack * aFreq) % 1) + 1) % 1;
+        const vJitter = state.rhythm === 'afib' ? 0.06 * Math.sin(dtBack * 5.2) : 0;
+        const vSample = (((vPh - dtBack * vFreq + vJitter) % 1) + 1) % 1;
+        ecgStrip.push(computeEcgValue(pSample, vSample));
+      }
+    }
     return {
       bpm: effBpm,
       cardiacOutput: `${co} L/min`,
       cyclePhase: phase,
+      heartSound,
       viewMode: state.viewMode,
       rhythm: state.rhythm,
       ecgVal: computeEcgValue(state.phase, vPh),
+      ecgStrip,
     };
   };
 

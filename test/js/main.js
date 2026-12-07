@@ -1,11 +1,12 @@
-import { AnatomyEngine } from './engine/AnatomyEngine.js?v=41';
+import { AnatomyEngine } from './engine/AnatomyEngine.js?v=43';
 import { NIH_ORGANS, NIH_ORGAN_LIST, NIH_SYSTEMS } from './data/nihCatalog.js?v=14';
 import { MEDICAL_EXAM_60 } from './data/medicalExamBank.js?v=19';
 import { BM_SYSTEMS, BM_ORGANS, UI_LABELS, STUDY_UNITS, MEDICAL_RANKS, CLINICAL_QUICK_NOTES, MODULE_QUICK_NOTES } from './data/i18nGlossary.js?v=41';
 import { lookupStructureInfo } from './data/structureFunctions.js?v=40';
-import { MUSCLE_OIIA_BANK } from './data/muscleOiiaData.js?v=40';
+import { MUSCLE_OIIA_BANK } from './data/muscleOiiaData.js?v=42';
+import { CRANIAL_NERVES_12 } from './data/cranialNervesData.js?v=42';
 import { SurgicalVideoPlayer } from './ui/surgicalVideoPlayer.js?v=14';
-import { RadiologySliceViewer, RADIOLOGY_PROFILES } from './ui/radiologySliceViewer.js?v=40';
+import { RadiologySliceViewer, RADIOLOGY_PROFILES } from './ui/radiologySliceViewer.js?v=42';
 
 // === DOM ===
 const viewport = document.getElementById('viewport');
@@ -158,19 +159,22 @@ function renderOiiaPocketCard(muscleKey) {
 function bindOiiaQuiz(container) {
   container.querySelectorAll('.oiia-card').forEach((card) => {
     const m = MUSCLE_OIIA_BANK[card.dataset.oiia];
-    if (!m) return;
+    const qBox = card.querySelector('.mini-quiz-box');
+    const ans = m ? m.quiz.ans : (qBox && qBox.dataset.oiiaAns !== undefined ? parseInt(qBox.dataset.oiiaAns, 10) : null);
+    const exp = m ? m.quiz.exp : (qBox?.dataset.oiiaExp || '');
+    if (ans === null || Number.isNaN(ans)) return;
     const fb = card.querySelector('.mini-quiz-fb');
     card.querySelectorAll('.mini-quiz-opt').forEach((btn) => {
       btn.addEventListener('click', () => {
-        const chosen = parseInt(btn.dataset.mqIdx, 10);
+        const chosen = parseInt(btn.dataset.mqIdx ?? btn.dataset.mqidx, 10);
         card.querySelectorAll('.mini-quiz-opt').forEach((b, i) => {
           b.classList.remove('correct', 'wrong');
-          if (i === m.quiz.ans) b.classList.add('correct');
+          if (i === ans) b.classList.add('correct');
           else if (i === chosen) b.classList.add('wrong');
         });
         if (fb) {
           fb.style.display = 'block';
-          fb.innerHTML = `${chosen === m.quiz.ans ? '<strong>Correct!</strong> ' : '<strong>Review:</strong> '}${m.quiz.exp}`;
+          fb.innerHTML = `${chosen === ans ? '<strong>Correct!</strong> ' : '<strong>Review:</strong> '}${exp}`;
         }
       });
     });
@@ -767,6 +771,16 @@ const radiologyViewer = new RadiologySliceViewer(radiologyTray, engine.atlasMod,
     renderBottomDock();
     radiologyViewer.render('axial', y, engine.selectedOrganId);
   },
+  onStepSlice: (delta) => {
+    const ax = sliceActiveAxis || 'axial';
+    const bounds = { axial: [-0.85, 0.92], sagittal: [-0.3, 0.3], coronal: [-0.22, 0.22] };
+    const [mn, mx] = bounds[ax];
+    const next = Math.max(mn, Math.min(mx, (engine.atlasMod.state.slicePos[ax] || 0) + delta));
+    engine.atlasMod.setSlice(ax, true, next);
+    syncSliceCheckboxes();
+    renderBottomDock();
+    radiologyViewer.render(ax, next, engine.selectedOrganId);
+  },
   onHoverOrgan: (organId, x, y) => {
     if (!organId || !NIH_ORGANS[organId]) {
       hoverTooltip.style.display = 'none';
@@ -1337,55 +1351,94 @@ function renderBoneSkeletonGuide() {
   insertModuleQuickNote(boneState.subMode);
 }
 
+function renderCranialNerveCard(cnId) {
+  const cn = CRANIAL_NERVES_12.find((c) => c.id === cnId) || CRANIAL_NERVES_12[2];
+  const letters = ['A', 'B', 'C'];
+  return `
+    <div class="section-label">Cranial Nerves I–XII &amp; Skull Foramina</div>
+    <div class="cn-grid">
+      ${CRANIAL_NERVES_12.map((c) => `<button class="cn-chip ${c.id === cn.id ? 'active' : ''}" data-cnid="${c.id}">${c.num}</button>`).join('')}
+    </div>
+    <div class="oiia-card" style="border-left-color:#7c3aed">
+      <div class="oiia-title">
+        <span>${cn.num} · ${cn.name}</span>
+        <span class="badge" style="margin:0;font-size:9.5px">${cn.modality}</span>
+      </div>
+      <div class="oiia-grid">
+        <span class="oiia-k">Foramen</span><span class="oiia-v">${cn.foramen}</span>
+        <span class="oiia-k">Function</span><span class="oiia-v">${cn.function}</span>
+        <span class="oiia-k">Lesion</span><span class="oiia-v"><strong>${cn.lesion}</strong></span>
+      </div>
+      <div class="mini-quiz-box" data-oiia-ans="${cn.quiz.ans}" data-oiia-exp="${cn.quiz.exp.replace(/"/g, '&quot;')}">
+        <div class="mini-quiz-q">Quick Recall: ${cn.quiz.q}</div>
+        <div class="mini-quiz-opts">
+          ${cn.quiz.opts.map((opt, idx) => `<button class="mini-quiz-opt" data-mqidx="${idx}">${letters[idx]}. ${opt}</button>`).join('')}
+        </div>
+        <div class="mini-quiz-fb" style="font-size:11px;margin-top:5px;line-height:1.4;display:none;"></div>
+      </div>
+    </div>
+  `;
+}
+
 function renderNervousGuide() {
+  if (!nervousState.cnId) nervousState.cnId = 'cn3';
   if (nervousState.subMode === 'brain_3d') {
-    rightPanelTitle.textContent = '🧠 Allen 3D Human Brain (141 Regions)';
+    rightPanelTitle.textContent = 'Allen 3D Brain & Cranial Nerves';
     rightPanelBody.innerHTML = `
       ${pinFocusHtml()}
-      <span class="badge">ALLEN INSTITUTE 3D BRAIN · MRI / CT MESH</span>
-      <p class="inspect-summary">Hover or click any cortical gyrus directly on the real <strong>Allen Institute 3D Human Brain</strong>! Toggle <strong>🔮 Glass Cortex</strong> below to reveal the glowing deep <strong>Thalamus, Hippocampus, Amygdala &amp; Brainstem</strong>.</p>
+      <span class="badge">ALLEN INSTITUTE 3D BRAIN · 141 REGIONS · CN I–XII</span>
+      <p class="inspect-summary">Hover or click any cortical gyrus on the real <strong>Allen Institute 3D Human Brain</strong>. Toggle <strong>Glass Cortex</strong> below to reveal the deep <strong>Thalamus, Hippocampus, Amygdala &amp; Brainstem</strong>.</p>
+      ${renderCranialNerveCard(nervousState.cnId)}
       <div class="info-box clinical-box">
-        <h4>🩺 High-Yield Neuroanatomy Localization</h4>
+        <h4>High-Yield Neuroanatomy Localization</h4>
         <ul>
-          <li><strong>Frontal Lobe:</strong> Primary Motor Cortex (precentral gyrus) &amp; <strong>Broca's Area</strong> (expressive non-fluent aphasia!).</li>
+          <li><strong>Frontal Lobe:</strong> Primary Motor Cortex (precentral gyrus) &amp; <strong>Broca's Area</strong> (expressive non-fluent aphasia).</li>
           <li><strong>Temporal Lobe:</strong> <strong>Wernicke's Area</strong> (receptive fluent aphasia) + medial <strong>Hippocampus</strong> (memory).</li>
           <li><strong>Cerebellum ("DANISH"):</strong> Dysdiadochokinesia, Ataxia, Nystagmus, Intention tremor, Slurred speech, Hypotonia.</li>
-          <li><strong>Circle of Willis:</strong> Anterior/Middle/Posterior Cerebral Arteries — MCA stroke causes contralateral face/arm weakness + aphasia!</li>
+          <li><strong>Circle of Willis:</strong> MCA stroke causes contralateral face/arm weakness + aphasia.</li>
         </ul>
       </div>
     `;
   } else if (nervousState.subMode === 'cns_pns') {
-    rightPanelTitle.textContent = '⚡ Full-Body CNS & PNS Pathways';
+    rightPanelTitle.textContent = 'Full-Body CNS & PNS Pathways';
     rightPanelBody.innerHTML = `
       ${pinFocusHtml()}
       <span class="badge">GOLD = MOTOR (EFFERENT) · CYAN = SENSORY (AFFERENT)</span>
-      <p class="inspect-summary">Real <strong>Allen Brain + NIH CT Spinal Cord</strong> inside a translucent body shell showing live <strong>Motor (Gold)</strong> &amp; <strong>Sensory (Cyan)</strong> action potentials flowing through the Brachial, Vagus &amp; Lumbosacral plexuses!</p>
+      <p class="inspect-summary">Real <strong>Allen Brain + NIH CT Spinal Cord</strong> inside a translucent body shell showing live <strong>Motor (Gold)</strong> &amp; <strong>Sensory (Cyan)</strong> action potentials flowing through the Brachial, Vagus &amp; Lumbosacral plexuses.</p>
+      ${renderCranialNerveCard(nervousState.cnId)}
       <div class="info-box mnemonic-box">
-        <h4>💡 Classic Neuro Exam Mnemonics</h4>
+        <h4>Classic Neuro Exam Mnemonics</h4>
         <ul>
-          <li><strong>"SAME DAVE":</strong> <strong>S</strong>ensory <strong>A</strong>fferent (Dorsal root) · <strong>M</strong>otor <strong>E</strong>fferent (Ventral root)!</li>
+          <li><strong>"SAME DAVE":</strong> <strong>S</strong>ensory <strong>A</strong>fferent (Dorsal root) · <strong>M</strong>otor <strong>E</strong>fferent (Ventral root).</li>
           <li><strong>Brachial Plexus (C5–T1):</strong> <em>"Randy Travis Drinks Cold Beer"</em> (Roots → Trunks → Divisions → Cords → Branches).</li>
-          <li><strong>Lumbar Puncture Safety:</strong> Adult spinal cord ends at <strong>L1–L2</strong> (Conus Medullaris) → insert needle safely at <strong>L3/L4 or L4/L5</strong>!</li>
+          <li><strong>Lumbar Puncture Safety:</strong> Adult spinal cord ends at <strong>L1–L2</strong> (Conus Medullaris) → insert needle safely at <strong>L3/L4 or L4/L5</strong>.</li>
         </ul>
       </div>
     `;
   } else {
-    rightPanelTitle.textContent = '🔬 Motor Neuron & Synaptic Cleft';
+    rightPanelTitle.textContent = 'Motor Neuron & Synaptic Cleft';
     rightPanelBody.innerHTML = `
       ${pinFocusHtml()}
-      <span class="badge">${nervousState.demyelinated ? '⚠️ MULTIPLE SCLEROSIS DEMYELINATION (12 m/s)' : '⚡ SALTATORY CONDUCTION (120 m/s)'}</span>
-      <p class="inspect-summary">Watch the electrical <strong>Action Potential</strong> leap between <strong>Nodes of Ranvier</strong> and trigger neurotransmitter vesicle release across the <strong>Synaptic Cleft</strong>. Toggle <strong>Demyelination (MS)</strong> below to compare conduction speed!</p>
+      <span class="badge">${nervousState.demyelinated ? 'MULTIPLE SCLEROSIS DEMYELINATION (12 m/s)' : 'SALTATORY CONDUCTION (120 m/s)'}</span>
+      <p class="inspect-summary">Watch the electrical <strong>Action Potential</strong> leap between <strong>Nodes of Ranvier</strong> and trigger neurotransmitter vesicle release across the <strong>Synaptic Cleft</strong>. Toggle <strong>Demyelination (MS)</strong> below to compare conduction speed.</p>
       <div class="info-box clinical-box">
-        <h4>⚡ Action Potential Ion Phases (OSCE Classic!)</h4>
+        <h4>Action Potential Ion Phases (OSCE Classic)</h4>
         <ul>
           <li><strong>Resting Potential (-70 mV):</strong> Maintained by <strong>Na⁺/K⁺-ATPase</strong> (3 Na⁺ out, 2 K⁺ in).</li>
           <li><strong>Depolarization (-55 mV → +30 mV):</strong> Voltage-gated <strong>Na⁺ channels</strong> open rapidly at the Axon Hillock.</li>
           <li><strong>Repolarization:</strong> Na⁺ channels inactivate &amp; voltage-gated <strong>K⁺ channels</strong> open.</li>
-          <li><strong>Myelin &amp; Disease:</strong> CNS = <strong>Oligodendrocytes</strong> (damaged in Multiple Sclerosis); PNS = <strong>Schwann Cells</strong> (damaged in Guillain-Barré Syndrome!).</li>
+          <li><strong>Myelin &amp; Disease:</strong> CNS = <strong>Oligodendrocytes</strong> (damaged in Multiple Sclerosis); PNS = <strong>Schwann Cells</strong> (damaged in Guillain-Barré Syndrome).</li>
         </ul>
       </div>
     `;
   }
+  rightPanelBody.querySelectorAll('[data-cnid]').forEach((b) => {
+    b.addEventListener('click', () => {
+      nervousState.cnId = b.dataset.cnid;
+      renderNervousGuide();
+    });
+  });
+  bindOiiaQuiz(rightPanelBody);
   insertModuleQuickNote(nervousState.subMode);
 }
 
@@ -1776,54 +1829,85 @@ function renderSkinHandGuide() {
 
 function renderBloodGuide() {
   if (bloodState.viewMode === 'ecg_valves') {
-    rightPanelTitle.textContent = '⚡ Heart Conduction, 4 Valves & ECG';
-    const rBadge =
-      bloodState.rhythm === 'afib'
-        ? '⚡ ATRIAL FIBRILLATION · NO P WAVES · IRREGULAR QRS!'
-        : bloodState.rhythm === 'avblock'
-        ? '🚫 3RD-DEGREE AV BLOCK · COMPLETE DISSOCIATION (38 BPM)'
-        : '💓 NORMAL SINUS RHYTHM · SA → AV → HIS → PURKINJE';
+    rightPanelTitle.textContent = 'Heart Conduction, Valves & ECG';
+    const rhythmMeta = {
+      sinus: {
+        badge: 'NORMAL SINUS RHYTHM · SA → AV → HIS → PURKINJE',
+        bpm: bloodState.bpm,
+        color: '#34d399',
+        pearl: '<strong>Normal Sinus:</strong> Upright P before every narrow QRS; PR 120–200 ms; regular R-R intervals.',
+      },
+      afib: {
+        badge: 'ATRIAL FIBRILLATION · ABSENT P WAVES · IRREGULAR QRS',
+        bpm: 118,
+        color: '#fbbf24',
+        pearl: '<strong>AFib Management:</strong> Rate control (β-blocker/diltiazem) + calculate <strong>CHA₂DS₂-VASc</strong> score for anticoagulation (DOAC) to prevent embolic stroke!',
+      },
+      avblock: {
+        badge: '3RD-DEGREE AV BLOCK · COMPLETE DISSOCIATION (38 BPM)',
+        bpm: 38,
+        color: '#fbbf24',
+        pearl: '<strong>Complete Heart Block:</strong> P waves and QRS march completely independently — urgent <strong>Atropine / Transcutaneous Pacing → Permanent Pacemaker</strong>!',
+      },
+      stemi: {
+        badge: 'ACUTE STEMI · CONVEX TOMBSTONE ST ELEVATION',
+        bpm: 98,
+        color: '#f87171',
+        pearl: '<strong>Acute STEMI Emergency:</strong> Transmural coronary occlusion — <strong>Aspirin 300mg + P2Y12 + Urgent Primary PCI (&lt;90 min door-to-balloon!)</strong>.',
+      },
+      vtach: {
+        badge: 'VENTRICULAR TACHYCARDIA · WIDE COMPLEX (165 BPM)',
+        bpm: 165,
+        color: '#f87171',
+        pearl: '<strong>VTach Emergency (ALS):</strong> Check pulse! Pulseless VT = <strong>Immediate Defibrillation + CPR</strong>; unstable with pulse = Synchronized DC Cardioversion.',
+      },
+    };
+    const rm = rhythmMeta[bloodState.rhythm] || rhythmMeta.sinus;
     rightPanelBody.innerHTML = `
       ${pinFocusHtml()}
-      <span class="badge">${rBadge}</span>
-      <div style="background:#06120e;border:1px solid #065f46;border-radius:10px;padding:6px;margin:7px 0 9px;">
-        <div style="display:flex;justify-content:space-between;font-size:10px;color:#34d399;font-family:var(--font-mono);margin-bottom:3px;">
-          <span>LEAD II · LIVE ECG MONITOR</span>
-          <span id="ecgBpmReadout">${bloodState.rhythm === 'avblock' ? 38 : bloodState.rhythm === 'afib' ? 118 : bloodState.bpm} BPM</span>
+      <span class="badge">${rm.badge}</span>
+      <div class="icu-monitor">
+        <div class="icu-monitor-head" style="color:${rm.color}">
+          <span>LEAD II · 25 mm/s</span>
+          <span class="icu-sound-pill" id="ecgSoundBadge">S1 LUB</span>
+          <span id="ecgBpmReadout" style="font-size:12.5px;font-weight:800">${rm.bpm} BPM</span>
         </div>
-        <canvas id="liveEcgCanvas" width="300" height="72" style="width:100%;height:72px;display:block;border-radius:6px;"></canvas>
+        <canvas id="liveEcgCanvas" width="320" height="86" style="width:100%;height:86px;display:block;border-radius:6px;"></canvas>
       </div>
-      <p class="inspect-summary">Watch live white electrical sparks race down the <strong>SA Node → AV Node → Bundle of His → Purkinje Fibers</strong> in sync with the <strong>4 animated Heart Valves</strong> &amp; live ECG above!</p>
+      <div class="info-box ${bloodState.rhythm === 'stemi' || bloodState.rhythm === 'vtach' ? 'warn-box' : 'clinical-box'}">
+        <h4>Clinical Telemetry Interpretation</h4>
+        <p>${rm.pearl}</p>
+      </div>
       <div class="info-box mnemonic-box">
-        <h4>🩺 Step-by-Step ECG &amp; Heart Sounds (OSCE #1!)</h4>
+        <h4>Step-by-Step ECG &amp; Heart Sounds (OSCE #1)</h4>
         <ul>
-          <li><strong>P Wave (SA Node):</strong> Right Atrium pacemaker fires → both Atria contract. Lost in <strong>Atrial Fibrillation</strong>!</li>
-          <li><strong>PR Interval (AV Node):</strong> 0.12–0.20s delay lets Ventricles fill. Broken in <strong>3rd-Degree AV Block</strong>!</li>
-          <li><strong>QRS Complex · S1 ("Lub"):</strong> Bundle of His &amp; Purkinje fibers fire both Ventricles → <strong>Mitral &amp; Tricuspid Valves</strong> snap shut!</li>
-          <li><strong>T Wave · S2 ("Dub"):</strong> Ventricles repolarize → <strong>Aortic &amp; Pulmonary Valves</strong> snap shut!</li>
+          <li><strong>P Wave (SA Node):</strong> Right Atrium pacemaker fires → both Atria contract. Lost in <strong>Atrial Fibrillation</strong>.</li>
+          <li><strong>PR Interval (AV Node):</strong> 0.12–0.20s delay lets Ventricles fill. Broken in <strong>3rd-Degree AV Block</strong>.</li>
+          <li><strong>QRS Complex · S1 ("Lub"):</strong> Bundle of His &amp; Purkinje fibers fire Ventricles → <strong>Mitral &amp; Tricuspid Valves</strong> snap shut.</li>
+          <li><strong>ST Segment &amp; T Wave · S2 ("Dub"):</strong> ST elevation = acute transmural ischemia (<strong>STEMI</strong>); T-wave end = <strong>Aortic &amp; Pulmonary Valves</strong> snap shut.</li>
         </ul>
       </div>
     `;
     insertModuleQuickNote('blood');
     return;
   }
-  rightPanelTitle.textContent = '❤️ Full-Body Circulation';
+  rightPanelTitle.textContent = 'Full-Body Circulation & Hemodynamics';
   rightPanelBody.innerHTML = `
     ${pinFocusHtml()}
-    <span class="badge">HEAD · ARMS/HANDS · HEART/LUNGS · LEGS/FEET</span>
-    <p class="inspect-summary">Now shows glowing <strong>RED (oxygenated arteries)</strong> and <strong>BLUE (deoxygenated veins)</strong> flowing across the <strong>entire human body</strong> — or click <strong>⚡ ECG &amp; 4 Valves</strong> below to inspect the heart's electrical wiring &amp; live ECG monitor!</p>
+    <span class="badge">ARTERIAL (RED) · VENOUS (BLUE) · FULL-BODY</span>
+    <p class="inspect-summary">Glowing <strong>oxygenated arteries (red)</strong> and <strong>deoxygenated veins (blue)</strong> flow across the entire human body. Click <strong>Heart ECG &amp; Valves</strong> below to inspect live electrical conduction, STEMI/VTach/AFib waveforms, and animated 4-valve mechanics.</p>
     <div class="info-box clinical-box">
-      <h4>🩺 Clinical Pulse Points Shown</h4>
+      <h4>Clinical Pulse Points Shown</h4>
       <ul>
-        <li><strong>Carotid Artery (Neck)</strong> — emergency central pulse</li>
-        <li><strong>Brachial Artery (Arm)</strong> — blood pressure cuff site</li>
-        <li><strong>Radial Artery (Wrist/Hand)</strong> — routine pulse rate</li>
-        <li><strong>Femoral &amp; Dorsalis Pedis (Leg/Foot)</strong> — peripheral vascular assessment</li>
+        <li><strong>Carotid Artery (Neck)</strong> — emergency central pulse check</li>
+        <li><strong>Brachial Artery (Arm)</strong> — blood pressure cuff auscultation site</li>
+        <li><strong>Radial Artery (Wrist/Hand)</strong> — routine peripheral pulse rate</li>
+        <li><strong>Femoral &amp; Dorsalis Pedis (Leg/Foot)</strong> — peripheral vascular exam</li>
       </ul>
     </div>
     <div class="info-box">
-      <h4>📐 Hemodynamics Formula</h4>
-      <p><strong>CO = Heart Rate (HR) × Stroke Volume (SV)</strong>. Slide BPM from Sleep (55) to Exercise (140) to watch full-body blood velocity surge!</p>
+      <h4>Hemodynamics Formula</h4>
+      <p><strong>CO = Heart Rate (HR) × Stroke Volume (SV)</strong>. Slide BPM from Sleep (55) to Exercise (140) to watch full-body blood velocity surge.</p>
     </div>
   `;
   insertModuleQuickNote('blood');
@@ -1948,33 +2032,63 @@ function renderPhysioGuide() {
     return;
   }
   if (physioState.sub === 'muscle') {
-    const isAnkle = physioState.region === 'ankle';
-    const defaultOiia = physioState.region === 'arm' ? 'biceps_brachii' : physioState.region === 'knee' ? 'quadriceps' : (physioState.muscleOiiaKey || 'gastroc_soleus');
-    rightPanelTitle.textContent = isAnkle ? 'Ankle Gait, Achilles & Windlass' : 'Multi-Region Biomechanics';
+    const reg = physioState.region;
+    const isAnkle = reg === 'ankle';
+    const isArm = reg === 'arm';
+    const isKnee = reg === 'knee';
+    const isBreath = reg === 'breathing';
+    const defaultOiia = isArm ? 'biceps_brachii' : isKnee ? 'quadriceps' : isBreath ? 'diaphragm' : (physioState.muscleOiiaKey || 'gastroc_soleus');
+    rightPanelTitle.textContent = isAnkle
+      ? 'Ankle Gait, Achilles & Windlass'
+      : isArm
+      ? 'Arm & Elbow Biomechanics (Class 3)'
+      : isKnee
+      ? 'Knee Joint & Patella Tracking'
+      : 'Thoracic Diaphragm & Breathing';
+    const meterHtml = isAnkle
+      ? `<div class="load-meter-wrap">
+           <div class="load-meter-row"><span>ACHILLES TENDON LOAD</span><span id="achLoadVal">45%</span></div>
+           <div class="load-bar-track"><div class="load-bar-fill" id="achLoadBar" style="width:45%"></div></div>
+           <div class="load-meter-row"><span>PLANTAR FASCIA (WINDLASS)</span><span id="windLoadVal">15%</span></div>
+           <div class="load-bar-track" style="margin-bottom:0"><div class="load-bar-fill windlass" id="windLoadBar" style="width:15%"></div></div>
+         </div>
+         <div class="chip-grid" style="margin-bottom:4px">
+           <button class="chip-btn ${defaultOiia === 'gastroc_soleus' ? 'active' : ''}" data-moiia="gastroc_soleus">Calf &amp; Achilles</button>
+           <button class="chip-btn ${defaultOiia === 'plantar_fascia' ? 'active' : ''}" data-moiia="plantar_fascia">Plantar Fascia</button>
+         </div>`
+      : isArm
+      ? `<div class="load-meter-wrap">
+           <div class="load-meter-row"><span>BICEPS FLEXION LOAD</span><span id="agLoadVal">50%</span></div>
+           <div class="load-bar-track"><div class="load-bar-fill" id="agLoadBar" style="width:50%"></div></div>
+           <div class="load-meter-row"><span>TRICEPS ANTAGONIST</span><span id="antLoadVal">50%</span></div>
+           <div class="load-bar-track" style="margin-bottom:0"><div class="load-bar-fill windlass" id="antLoadBar" style="width:50%"></div></div>
+         </div>`
+      : isKnee
+      ? `<div class="load-meter-wrap">
+           <div class="load-meter-row"><span>QUADRICEPS EXTENSION</span><span id="agLoadVal">50%</span></div>
+           <div class="load-bar-track"><div class="load-bar-fill" id="agLoadBar" style="width:50%"></div></div>
+           <div class="load-meter-row"><span>HAMSTRING FLEXION</span><span id="antLoadVal">50%</span></div>
+           <div class="load-bar-track" style="margin-bottom:0"><div class="load-bar-fill windlass" id="antLoadBar" style="width:50%"></div></div>
+         </div>`
+      : `<div class="load-meter-wrap">
+           <div class="load-meter-row"><span>DIAPHRAGM INSPIRATION</span><span id="agLoadVal">50%</span></div>
+           <div class="load-bar-track"><div class="load-bar-fill" id="agLoadBar" style="width:50%"></div></div>
+           <div class="load-meter-row"><span>TIDAL LUNG EXPANSION</span><span id="antLoadVal">50%</span></div>
+           <div class="load-bar-track" style="margin-bottom:0"><div class="load-bar-fill windlass" id="antLoadBar" style="width:50%"></div></div>
+         </div>`;
+
     rightPanelBody.innerHTML = `
       ${pinFocusHtml()}
-      <span class="badge">${isAnkle ? '5-PHASE GAIT · CLASS 2 LEVER · WINDLASS' : 'REAL Z-ANATOMY BONES & DYNAMIC MUSCLES'}</span>
+      <span class="badge">${isAnkle ? '5-PHASE GAIT · CLASS 2 LEVER · WINDLASS' : isBreath ? 'BOYLE’S LAW · REAL NIH LUNGS & RIBCAGE' : 'REAL Z-ANATOMY BONES & DYNAMIC MUSCLES'}</span>
       <p class="inspect-summary">${
         isAnkle
-          ? 'Step through the <strong>5-Phase Gait Cycle</strong> or trigger <strong>32° Heel-Raise</strong> below! Watch the <strong>Gastrocnemius/Soleus</strong> shorten &amp; bulge, the <strong>Achilles Tendon</strong> load surge, and the <strong>Plantar Fascia</strong> glow under Windlass arch tension.'
-          : 'Switch between <strong>Arm/Elbow</strong>, <strong>Leg/Knee</strong>, <strong>Ankle/Foot</strong>, and <strong>Breathing</strong> below. Every bone, tendon, and muscle belly is interactive in 3D.'
+          ? 'Step through the <strong>5-Phase Gait Cycle</strong> or trigger <strong>32° Heel-Raise</strong> below to watch the <strong>Gastrocnemius/Soleus</strong> bulge, <strong>Achilles Tendon</strong> load surge, and <strong>Plantar Fascia</strong> glow under Windlass arch tension.'
+          : isBreath
+          ? 'Watch the <strong>Thoracic Diaphragm</strong> flatten downward while the real Z-Anatomy ribcage lifts outward and real NIH CT lungs inflate via Boyle’s Law.'
+          : 'Switch between <strong>Arm</strong>, <strong>Knee</strong>, <strong>Ankle Gait</strong>, and <strong>Breathing</strong> below. Every bone, tendon, and muscle belly animates live in 3D.'
       }</p>
-
-      ${
-        isAnkle
-          ? `<div class="load-meter-wrap">
-               <div class="load-meter-row"><span>ACHILLES TENDON LOAD</span><span id="achLoadVal">45%</span></div>
-               <div class="load-bar-track"><div class="load-bar-fill" id="achLoadBar" style="width:45%"></div></div>
-               <div class="load-meter-row"><span>PLANTAR FASCIA (WINDLASS)</span><span id="windLoadVal">15%</span></div>
-               <div class="load-bar-track" style="margin-bottom:0"><div class="load-bar-fill windlass" id="windLoadBar" style="width:15%"></div></div>
-             </div>
-             <div class="chip-grid" style="margin-bottom:4px">
-               <button class="chip-btn ${defaultOiia === 'gastroc_soleus' ? 'active' : ''}" data-moiia="gastroc_soleus">Calf &amp; Achilles</button>
-               <button class="chip-btn ${defaultOiia === 'plantar_fascia' ? 'active' : ''}" data-moiia="plantar_fascia">Plantar Fascia</button>
-             </div>`
-          : ''
-      }
-      ${physioState.region !== 'breathing' ? renderOiiaPocketCard(defaultOiia) : ''}
+      ${meterHtml}
+      ${renderOiiaPocketCard(defaultOiia)}
       <div class="info-box">
         <h4>Key Biomechanical Levers</h4>
         <ul>
@@ -2516,28 +2630,31 @@ function renderBottomDock() {
     }
   } else if (currentMode === 'blood') {
     bottomDock.innerHTML = `
-      <div class="chip-grid">
-        <button class="chip-btn ${bloodState.viewMode === 'circulation' ? 'active' : ''}" id="bloodCircTab">🧍 Full-Body Flow</button>
-        <button class="chip-btn ${bloodState.viewMode === 'ecg_valves' ? 'active' : ''}" id="bloodEcgTab">⚡ Heart ECG &amp; 4 Valves</button>
+      <div class="dock-row">
+        <button class="chip-btn ${bloodState.viewMode === 'circulation' ? 'active' : ''}" id="bloodCircTab">Full-Body Flow</button>
+        <button class="chip-btn ${bloodState.viewMode === 'ecg_valves' ? 'active' : ''}" id="bloodEcgTab">Heart ECG &amp; Valves</button>
       </div>
       ${
         bloodState.viewMode === 'ecg_valves'
-          ? `<div class="chip-grid">
-              <button class="chip-btn ${bloodState.rhythm === 'sinus' ? 'active' : ''}" data-rh="sinus">💓 Normal Sinus</button>
-              <button class="chip-btn ${bloodState.rhythm === 'afib' ? 'active' : ''}" data-rh="afib">⚡ Atrial Fib (AFib)</button>
-              <button class="chip-btn ${bloodState.rhythm === 'avblock' ? 'active' : ''}" data-rh="avblock">🚫 3rd° AV Block</button>
-            </div>
-            <span class="telemetry-pill" id="teleBlood">72 BPM · Normal Sinus</span>`
-          : `<span class="telemetry-pill" id="teleBlood">72 BPM · CO: 5.0 L/min</span>
-            <div class="slider-row" style="min-width:125px;margin-top:0;">
-              <span>BPM</span>
-              <input type="range" id="bpmSlider" min="45" max="180" value="${bloodState.bpm}" />
-            </div>
-            <div class="chip-grid">
+          ? `<div class="dock-row">
+              <span class="dock-cat-label">Rhythm</span>
+              <button class="chip-btn ${bloodState.rhythm === 'sinus' ? 'active' : ''}" data-rh="sinus">Normal Sinus</button>
+              <button class="chip-btn ${bloodState.rhythm === 'afib' ? 'active' : ''}" data-rh="afib">AFib</button>
+              <button class="chip-btn ${bloodState.rhythm === 'avblock' ? 'active' : ''}" data-rh="avblock">3rd° AV Block</button>
+              <button class="chip-btn ${bloodState.rhythm === 'stemi' ? 'active' : ''}" data-rh="stemi">Acute STEMI</button>
+              <button class="chip-btn ${bloodState.rhythm === 'vtach' ? 'active' : ''}" data-rh="vtach">VTach (165)</button>
+              <span class="telemetry-pill" id="teleBlood">72 BPM · Normal Sinus</span>
+            </div>`
+          : `<div class="dock-row">
+              <span class="telemetry-pill" id="teleBlood">72 BPM · CO: 5.0 L/min</span>
+              <div class="slider-row" style="min-width:125px;margin-top:0;">
+                <span>BPM</span>
+                <input type="range" id="bpmSlider" min="45" max="180" value="${bloodState.bpm}" />
+              </div>
               <button class="chip-btn" data-bpm="55">Sleep 55</button>
               <button class="chip-btn" data-bpm="72">Rest 72</button>
               <button class="chip-btn" data-bpm="140">Run 140</button>
-              <button class="chip-btn" id="bloodHeartBtn">🔍 Heart Zoom</button>
+              <button class="chip-btn" id="bloodHeartBtn">Heart Zoom</button>
             </div>`
       }
     `;
@@ -2800,29 +2917,56 @@ function updateTelemetry(mode, data) {
   } else if (mode === 'blood') {
     const el = document.getElementById('teleBlood');
     if (el) el.textContent = data.viewMode === 'ecg_valves' ? `${data.bpm} BPM · ${data.cyclePhase}` : `${data.bpm} BPM · CO: ${data.cardiacOutput} · ${data.cyclePhase}`;
-    if (data.viewMode === 'ecg_valves' && typeof data.ecgVal === 'number') {
-      ecgHistory.push(data.ecgVal);
-      if (ecgHistory.length > 80) ecgHistory.shift();
+    if (data.viewMode === 'ecg_valves' && (Array.isArray(data.ecgStrip) && data.ecgStrip.length > 4)) {
+      const strip = data.ecgStrip;
+      const sndEl = document.getElementById('ecgSoundBadge');
+      if (sndEl && data.heartSound) {
+        sndEl.textContent = data.heartSound;
+        sndEl.classList.toggle('pulse', data.heartSound !== 'DIASTOLE');
+      }
       const cv = document.getElementById('liveEcgCanvas');
       if (cv) {
         const ctx = cv.getContext('2d');
         const W = cv.width, H = cv.height;
-        ctx.fillStyle = '#06120e';
+        const isDanger = data.rhythm === 'stemi' || data.rhythm === 'vtach';
+        const isWarn = data.rhythm === 'afib' || data.rhythm === 'avblock';
+        const traceCol = isDanger ? '#f87171' : isWarn ? '#fbbf24' : '#34d399';
+        ctx.fillStyle = '#050d0c';
         ctx.fillRect(0, 0, W, H);
-        ctx.strokeStyle = 'rgba(16,185,129,0.16)';
+        // Minor + Major ECG calibration grid (1mm / 5mm hospital paper style)
+        ctx.strokeStyle = isDanger ? 'rgba(248,113,113,0.10)' : 'rgba(16,185,129,0.12)';
         ctx.lineWidth = 1;
-        for (let gx = 0; gx < W; gx += 20) { ctx.beginPath(); ctx.moveTo(gx, 0); ctx.lineTo(gx, H); ctx.stroke(); }
-        for (let gy = 0; gy < H; gy += 18) { ctx.beginPath(); ctx.moveTo(0, gy); ctx.lineTo(W, gy); ctx.stroke(); }
-        ctx.strokeStyle = '#34d399';
-        ctx.lineWidth = 2;
+        for (let gx = 0; gx < W; gx += 16) { ctx.beginPath(); ctx.moveTo(gx, 0); ctx.lineTo(gx, H); ctx.stroke(); }
+        for (let gy = 0; gy < H; gy += 16) { ctx.beginPath(); ctx.moveTo(0, gy); ctx.lineTo(W, gy); ctx.stroke(); }
+        ctx.strokeStyle = isDanger ? 'rgba(248,113,113,0.22)' : 'rgba(16,185,129,0.24)';
+        for (let gx = 0; gx < W; gx += 80) { ctx.beginPath(); ctx.moveTo(gx, 0); ctx.lineTo(gx, H); ctx.stroke(); }
+        // Baseline reference
+        const baseY = H * 0.68;
+        ctx.strokeStyle = 'rgba(148,163,184,0.18)';
+        ctx.beginPath(); ctx.moveTo(0, baseY); ctx.lineTo(W, baseY); ctx.stroke();
+        // Glowing phosphor ECG trace (full 2.4s sliding Lead II strip!)
+        ctx.save();
+        ctx.shadowColor = traceCol;
+        ctx.shadowBlur = 7;
+        ctx.strokeStyle = traceCol;
+        ctx.lineWidth = 2.1;
+        ctx.lineJoin = 'round';
         ctx.beginPath();
-        for (let i = 0; i < ecgHistory.length; i++) {
-          const x = (i / (ecgHistory.length - 1)) * W;
-          const y = H * 0.72 - ecgHistory[i] * (H * 0.52);
+        let lastX = 0, lastY = baseY;
+        for (let i = 0; i < strip.length; i++) {
+          const x = (i / (strip.length - 1)) * (W - 8) + 2;
+          const y = baseY - strip[i] * (H * 0.46);
           if (i === 0) ctx.moveTo(x, y);
           else ctx.lineTo(x, y);
+          lastX = x; lastY = y;
         }
         ctx.stroke();
+        // Leading phosphor beam dot
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.arc(lastX, lastY, 2.8, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
       }
     }
   } else if (mode === 'physio') {
@@ -2845,6 +2989,19 @@ function updateTelemetry(mode, data) {
           if (ab) ab.style.width = `${data.achillesLoadPct}%`;
           if (wv) wv.textContent = `${data.windlassPct}%`;
           if (wb) wb.style.width = `${data.windlassPct}%`;
+        }
+        const pct = Math.max(0, Math.min(100, Math.round(((data.flexionDeg - 5) / 127) * 100)));
+        const agV = document.getElementById('agLoadVal');
+        const agB = document.getElementById('agLoadBar');
+        const anV = document.getElementById('antLoadVal');
+        const anB = document.getElementById('antLoadBar');
+        if (agV && agB && anV && anB) {
+          const agPct = physioState.region === 'knee' ? 100 - pct : pct;
+          const anPct = physioState.region === 'breathing' ? pct : 100 - agPct;
+          agV.textContent = `${agPct}%`;
+          agB.style.width = `${agPct}%`;
+          anV.textContent = `${anPct}%`;
+          anB.style.width = `${anPct}%`;
         }
       } else if (data.stepLabel) {
         el.textContent = data.stepLabel;

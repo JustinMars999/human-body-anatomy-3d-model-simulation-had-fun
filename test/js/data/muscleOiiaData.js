@@ -145,5 +145,19 @@ export const MUSCLE_OIIA_BANK = {
       ans: 1,
       exp: 'Hicks’ Windlass Mechanism turns the flexible shock-absorbing foot into a rigid propulsion lever for push-off.'
     }
+  },
+  diaphragm: {
+    name: 'Thoracic Diaphragm',
+    nerveBadge: 'Phrenic Nerve (C3–C5)',
+    origin: 'Xiphoid process, lower 6 ribs/costal cartilages & L1–L3 lumbar crura',
+    insertion: 'Central Tendon of the Diaphragm (Caval hiatus at T8!)',
+    innervation: 'Phrenic Nerve (C3, C4, C5 — "keeps the diaphragm alive!")',
+    action: 'Contracts & flattens downward during inspiration (~75% of quiet tidal volume via Boyle’s Law)',
+    quiz: {
+      q: 'At which vertebral level does the Inferior Vena Cava pierce the Central Tendon of the Diaphragm?',
+      opts: ['T8 (I Ate 10 Eggs At 12)', 'T10', 'T12'],
+      ans: 0,
+      exp: 'Mnemonic "I Ate (8) 10 Eggs At 12": IVC at T8 (Central Tendon), Esophagus/Vagus at T10, Aorta/Thoracic Duct/Azygos at T12.'
+    }
   }
 };

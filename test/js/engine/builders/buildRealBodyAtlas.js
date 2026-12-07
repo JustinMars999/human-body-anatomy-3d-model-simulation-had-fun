@@ -638,6 +638,6 @@ export function buildRealBodyAtlas(callbacks = {}) {
     getOrganCenter,
     showSubLabelsForOrgan,
     update,
-    defaultCamera: { pos: [0.12, 0.24, 2.22], target: [-0.02, 0.12, -0.02] },
+    defaultCamera: { pos: [0.12, 0.28, 2.75], target: [-0.02, 0.04, -0.02] },
   };
 }

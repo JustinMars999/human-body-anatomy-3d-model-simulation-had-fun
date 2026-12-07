@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { NIH_ORGANS } from '../data/nihCatalog.js?v=14';
-import { lookupStructureInfo } from '../data/structureFunctions.js?v=37';
+import { lookupStructureInfo } from '../data/structureFunctions.js?v=40';
 
 /**
  * Authentic Hospital CT (Hounsfield Units) & T2-Weighted MRI Tissue Contrast Profiles
@@ -52,6 +52,7 @@ export class RadiologySliceViewer {
     this.hoveredOrganId = null;
     this.selectedOrganId = null;
     this.showSliceLabels = true;
+    this.viewModality = 'split'; // 'split' | 'ct' | 'mri'
     this.minimized = false;
     this.axis = 'axial';
     this.pos = 0.475;
@@ -69,7 +70,10 @@ export class RadiologySliceViewer {
           <span class="rad-level-text" id="radLevelText">T5–T8 · Mid-Thorax</span>
         </div>
         <div class="rad-head-right">
-          <button class="chip-btn active" id="radLabelsBtn" title="Toggle organ labels on CT & MRI">🏷️ Labels</button>
+          <button class="chip-btn active" data-radmode="split" title="Split CT + T2-MRI">Split</button>
+          <button class="chip-btn" data-radmode="ct" title="CT Hounsfield Only">CT</button>
+          <button class="chip-btn" data-radmode="mri" title="T2-MRI Only">MRI</button>
+          <button class="chip-btn active" id="radLabelsBtn" title="Toggle organ labels on CT & MRI (hide for self-quiz!)">Labels</button>
           <button class="chip-btn" id="radMinBtn" title="Minimize / Expand Radiology Split">▾</button>
         </div>
       </div>
@@ -79,25 +83,28 @@ export class RadiologySliceViewer {
           ${AXIAL_LANDMARKS.map((lm) => `<button class="rad-lm-btn" data-lmy="${lm.y}">${lm.label}</button>`).join('')}
         </div>
 
-        <div class="rad-canvases">
-          <div class="rad-panel">
+        <div class="rad-canvases" id="radCanvases">
+          <div class="rad-panel" id="radCtPanel">
             <div class="rad-panel-tag">CT SCAN · HOUNSFIELD (HU)</div>
             <canvas id="radCtCanvas" width="268" height="204"></canvas>
           </div>
-          <div class="rad-panel">
+          <div class="rad-panel" id="radMriPanel">
             <div class="rad-panel-tag rad-mri-tag">T2-WEIGHTED MRI</div>
             <canvas id="radMriCanvas" width="268" height="204"></canvas>
           </div>
         </div>
 
         <div class="rad-footer" id="radFooter">
-          <span class="rad-foot-hint">💡 Hover or click any organ in 3D or inside the CT / MRI scan to zoom in &amp; open its close-up lab!</span>
+          <span class="rad-foot-hint">Scroll mouse wheel over scan to step slices · Click any organ to zoom &amp; open its close-up lab.</span>
         </div>
       </div>
     `;
 
     this.ctCanvas = this.container.querySelector('#radCtCanvas');
     this.mriCanvas = this.container.querySelector('#radMriCanvas');
+    this.ctPanel = this.container.querySelector('#radCtPanel');
+    this.mriPanel = this.container.querySelector('#radMriPanel');
+    this.canvasesWrap = this.container.querySelector('#radCanvases');
     this.ctCtx = this.ctCanvas.getContext('2d');
     this.mriCtx = this.mriCanvas.getContext('2d');
     this.mmBadge = this.container.querySelector('#radMmBadge');
@@ -105,6 +112,17 @@ export class RadiologySliceViewer {
     this.footer = this.container.querySelector('#radFooter');
     this.radBody = this.container.querySelector('#radBody');
     this.landmarksRow = this.container.querySelector('#radLandmarksRow');
+
+    this.container.querySelectorAll('[data-radmode]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        this.viewModality = btn.dataset.radmode;
+        this.container.querySelectorAll('[data-radmode]').forEach((b) => b.classList.toggle('active', b === btn));
+        this.ctPanel.style.display = this.viewModality === 'mri' ? 'none' : '';
+        this.mriPanel.style.display = this.viewModality === 'ct' ? 'none' : '';
+        this.canvasesWrap.style.gridTemplateColumns = this.viewModality === 'split' ? '1fr 1fr' : '1fr';
+        this.render(this.axis, this.pos, this.selectedOrganId);
+      });
+    });
 
     this.container.querySelector('#radLabelsBtn').addEventListener('click', (e) => {
       this.showSliceLabels = !this.showSliceLabels;
@@ -126,6 +144,11 @@ export class RadiologySliceViewer {
     });
 
     const bindCanvasEvents = (canvas) => {
+      canvas.addEventListener('wheel', (e) => {
+        e.preventDefault();
+        const step = e.deltaY < 0 ? 0.025 : -0.025;
+        if (this.callbacks.onStepSlice) this.callbacks.onStepSlice(step);
+      }, { passive: false });
       canvas.addEventListener('pointermove', (e) => {
         const hit = this._pickOrganAt(canvas, e.clientX, e.clientY);
         if (hit !== this.hoveredOrganId) {
