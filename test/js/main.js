@@ -1,9 +1,9 @@
-import { AnatomyEngine } from './engine/AnatomyEngine.js?v=45';
+import { AnatomyEngine } from './engine/AnatomyEngine.js?v=48';
 import { NIH_ORGANS, NIH_ORGAN_LIST, NIH_SYSTEMS } from './data/nihCatalog.js?v=14';
 import { MEDICAL_EXAM_60 } from './data/medicalExamBank.js?v=19';
-import { BM_SYSTEMS, BM_ORGANS, UI_LABELS, STUDY_UNITS, MEDICAL_RANKS, CLINICAL_QUICK_NOTES, MODULE_QUICK_NOTES } from './data/i18nGlossary.js?v=41';
+import { BM_SYSTEMS, BM_ORGANS, UI_LABELS, STUDY_UNITS, MEDICAL_RANKS, CLINICAL_QUICK_NOTES, MODULE_QUICK_NOTES } from './data/i18nGlossary.js?v=48';
 import { lookupStructureInfo } from './data/structureFunctions.js?v=40';
-import { MUSCLE_OIIA_BANK } from './data/muscleOiiaData.js?v=42';
+import { MUSCLE_OIIA_BANK } from './data/muscleOiiaData.js?v=48';
 import { CRANIAL_NERVES_12 } from './data/cranialNervesData.js?v=42';
 import { ORTHO_FRACTURES, HAND_NERVES, SKIN_BURNS, NAIL_SIGNS, ABG_CASES, GI_QUADRANTS, DERMATOME_REFLEXES } from './data/clinicalLabsData.js?v=47';
 import { SurgicalVideoPlayer } from './ui/surgicalVideoPlayer.js?v=14';
@@ -2359,13 +2359,36 @@ function renderPhysioGuide() {
     const isArm = reg === 'arm';
     const isKnee = reg === 'knee';
     const isBreath = reg === 'breathing';
-    const defaultOiia = isArm ? 'biceps_brachii' : isKnee ? 'quadriceps' : isBreath ? 'diaphragm' : (physioState.muscleOiiaKey || 'gastroc_soleus');
+    const isJaw = reg === 'jaw';
+    const isHip = reg === 'hip';
+    const allowedOiia = isJaw
+      ? ['masseter', 'temporalis', 'lateral_pterygoid']
+      : isHip
+      ? ['iliopsoas', 'gluteus_medius']
+      : isAnkle
+      ? ['gastroc_soleus', 'plantar_fascia']
+      : null;
+    const defaultOiia = isArm
+      ? 'biceps_brachii'
+      : isKnee
+      ? 'quadriceps'
+      : isBreath
+      ? 'diaphragm'
+      : allowedOiia && allowedOiia.includes(physioState.muscleOiiaKey)
+      ? physioState.muscleOiiaKey
+      : allowedOiia
+      ? allowedOiia[0]
+      : 'gastroc_soleus';
     rightPanelTitle.textContent = isAnkle
       ? 'Ankle Gait, Achilles & Windlass'
       : isArm
       ? 'Arm & Elbow Biomechanics (Class 3)'
       : isKnee
       ? 'Knee Joint & Patella Tracking'
+      : isJaw
+      ? 'Jaw & TMJ Mastication (CN V3)'
+      : isHip
+      ? 'Hip Flexion & Pelvic Stability'
       : 'Thoracic Diaphragm & Breathing';
     const meterHtml = isAnkle
       ? `<div class="load-meter-wrap">
@@ -2377,6 +2400,29 @@ function renderPhysioGuide() {
          <div class="chip-grid" style="margin-bottom:4px">
            <button class="chip-btn ${defaultOiia === 'gastroc_soleus' ? 'active' : ''}" data-moiia="gastroc_soleus">Calf &amp; Achilles</button>
            <button class="chip-btn ${defaultOiia === 'plantar_fascia' ? 'active' : ''}" data-moiia="plantar_fascia">Plantar Fascia</button>
+         </div>`
+      : isJaw
+      ? `<div class="load-meter-wrap">
+           <div class="load-meter-row"><span>BITE CLOSURE (MASSETER/TEMP)</span><span id="agLoadVal">70%</span></div>
+           <div class="load-bar-track"><div class="load-bar-fill" id="agLoadBar" style="width:70%"></div></div>
+           <div class="load-meter-row"><span>JAW OPENING (LAT. PTERYGOID)</span><span id="antLoadVal">30%</span></div>
+           <div class="load-bar-track" style="margin-bottom:0"><div class="load-bar-fill windlass" id="antLoadBar" style="width:30%"></div></div>
+         </div>
+         <div class="chip-grid" style="margin-bottom:4px">
+           <button class="chip-btn ${defaultOiia === 'masseter' ? 'active' : ''}" data-moiia="masseter">Masseter</button>
+           <button class="chip-btn ${defaultOiia === 'temporalis' ? 'active' : ''}" data-moiia="temporalis">Temporalis</button>
+           <button class="chip-btn ${defaultOiia === 'lateral_pterygoid' ? 'active' : ''}" data-moiia="lateral_pterygoid">Lat. Pterygoid</button>
+         </div>`
+      : isHip
+      ? `<div class="load-meter-wrap">
+           <div class="load-meter-row"><span>HIP FLEXION (ILIOPSOAS)</span><span id="agLoadVal">50%</span></div>
+           <div class="load-bar-track"><div class="load-bar-fill" id="agLoadBar" style="width:50%"></div></div>
+           <div class="load-meter-row"><span>HIP EXTENSION (GLUTEUS MAX)</span><span id="antLoadVal">50%</span></div>
+           <div class="load-bar-track" style="margin-bottom:0"><div class="load-bar-fill windlass" id="antLoadBar" style="width:50%"></div></div>
+         </div>
+         <div class="chip-grid" style="margin-bottom:4px">
+           <button class="chip-btn ${defaultOiia === 'iliopsoas' ? 'active' : ''}" data-moiia="iliopsoas">Iliopsoas</button>
+           <button class="chip-btn ${defaultOiia === 'gluteus_medius' ? 'active' : ''}" data-moiia="gluteus_medius">Gluteus Medius</button>
          </div>`
       : isArm
       ? `<div class="load-meter-wrap">
@@ -2401,23 +2447,37 @@ function renderPhysioGuide() {
 
     rightPanelBody.innerHTML = `
       ${pinFocusHtml()}
-      <span class="badge">${isAnkle ? '5-PHASE GAIT · CLASS 2 LEVER · WINDLASS' : isBreath ? 'BOYLE’S LAW · REAL NIH LUNGS & RIBCAGE' : 'REAL Z-ANATOMY BONES & DYNAMIC MUSCLES'}</span>
+      <span class="badge">${
+        isAnkle
+          ? '5-PHASE GAIT · CLASS 2 LEVER · WINDLASS'
+          : isJaw
+          ? 'CN V3 MANDIBULAR · TMJ HINGE & GLIDE'
+          : isHip
+          ? 'BALL-AND-SOCKET · TRENDELENBURG SIGN'
+          : isBreath
+          ? 'BOYLE’S LAW · REAL NIH LUNGS & RIBCAGE'
+          : 'REAL Z-ANATOMY BONES & DYNAMIC MUSCLES'
+      }</span>
       <p class="inspect-summary">${
         isAnkle
           ? 'Step through the <strong>5-Phase Gait Cycle</strong> or trigger <strong>32° Heel-Raise</strong> below to watch the <strong>Gastrocnemius/Soleus</strong> bulge, <strong>Achilles Tendon</strong> load surge, and <strong>Plantar Fascia</strong> glow under Windlass arch tension.'
+          : isJaw
+          ? 'Watch the real Z-Anatomy <strong>Mandible</strong> hinge at the glowing <strong>TMJ Articular Disc</strong>: amber <strong>Lateral Pterygoid</strong> pulls the condyle forward to OPEN, while <strong>Masseter</strong> &amp; fan-shaped <strong>Temporalis</strong> bulge to clamp the jaw shut.'
+          : isHip
+          ? 'Watch the real Z-Anatomy <strong>Femur</strong> flex 0°→105° in the acetabulum as <strong>Psoas Major &amp; Iliacus</strong> shorten and bulge, opposed by <strong>Gluteus Maximus</strong>, while <strong>Gluteus Medius</strong> stabilizes the pelvis.'
           : isBreath
           ? 'Watch the <strong>Thoracic Diaphragm</strong> flatten downward while the real Z-Anatomy ribcage lifts outward and real NIH CT lungs inflate via Boyle’s Law.'
-          : 'Switch between <strong>Arm</strong>, <strong>Knee</strong>, <strong>Ankle Gait</strong>, and <strong>Breathing</strong> below. Every bone, tendon, and muscle belly animates live in 3D.'
+          : 'Switch between <strong>Arm</strong>, <strong>Knee</strong>, <strong>Ankle Gait</strong>, <strong>Jaw/TMJ</strong>, <strong>Hip</strong>, and <strong>Breathing</strong> below. Every bone, tendon, and muscle belly animates live in 3D.'
       }</p>
       ${meterHtml}
       ${renderOiiaPocketCard(defaultOiia)}
       <div class="info-box">
         <h4>Key Biomechanical Levers</h4>
         <ul>
+          <li><strong>Jaw / TMJ (CN V3):</strong> Masseter &amp; Temporalis elevate; <em>Lateral Pterygoid is the ONLY opener!</em></li>
+          <li><strong>Hip Joint:</strong> Iliopsoas flexes (L1–L3); Gluteus Medius prevents Trendelenburg pelvic drop (Sup. Gluteal n.).</li>
           <li><strong>Arm/Elbow (Class 3):</strong> Biceps flexes &amp; supinates; Triceps extends.</li>
-          <li><strong>Leg/Knee:</strong> Quadriceps extends via Patella; Hamstrings flex.</li>
-          <li><strong>Ankle/Foot (Class 2):</strong> Achilles lifts full bodyweight on the metatarsal fulcrum while Windlass fascia locks the arch.</li>
-          <li><strong>Breathing:</strong> Diaphragm flattens + ribs elevate (Boyle's Law).</li>
+          <li><strong>Leg/Knee &amp; Ankle (Class 2):</strong> Quads extend via Patella; Achilles + Windlass fascia power push-off.</li>
         </ul>
       </div>
     `;
@@ -2472,7 +2532,17 @@ function renderPhysioGuide() {
       </div>
     `;
   }
-  insertModuleQuickNote(physioState.sub === 'muscle' ? (physioState.region === 'ankle' ? 'ankle_gait' : 'muscle') : physioState.chemSub);
+  insertModuleQuickNote(
+    physioState.sub === 'muscle'
+      ? physioState.region === 'ankle'
+        ? 'ankle_gait'
+        : physioState.region === 'jaw'
+        ? 'jaw_tmj'
+        : physioState.region === 'hip'
+        ? 'hip_flexion'
+        : 'muscle'
+      : physioState.chemSub
+  );
 }
 
 // =========================================================================
@@ -3082,6 +3152,8 @@ function renderBottomDock() {
         <button class="chip-btn ${physioState.sub === 'muscle' && physioState.region === 'arm' ? 'active' : ''}" data-ps="arm">Arm</button>
         <button class="chip-btn ${physioState.sub === 'muscle' && physioState.region === 'knee' ? 'active' : ''}" data-ps="knee">Knee</button>
         <button class="chip-btn ${physioState.sub === 'muscle' && physioState.region === 'ankle' ? 'active' : ''}" data-ps="ankle">Ankle Gait</button>
+        <button class="chip-btn ${physioState.sub === 'muscle' && physioState.region === 'jaw' ? 'active' : ''}" data-ps="jaw">Jaw / TMJ</button>
+        <button class="chip-btn ${physioState.sub === 'muscle' && physioState.region === 'hip' ? 'active' : ''}" data-ps="hip">Hip</button>
         <button class="chip-btn ${physioState.sub === 'muscle' && physioState.region === 'breathing' ? 'active' : ''}" data-ps="breathing">Breathing</button>
         <button class="chip-btn ${physioState.sub === 'chemical' && physioState.chemSub === 'gas_exchange' ? 'active' : ''}" data-ps="gas">Alveoli O₂</button>
         <button class="chip-btn ${physioState.sub === 'chemical' && physioState.chemSub === 'muscle_atp' ? 'active' : ''}" data-ps="atp">Muscle ATP</button>
@@ -3168,9 +3240,10 @@ function renderBottomDock() {
           });
           const cam = engine.digestMod.getCameraForSubMode(v);
           if (cam) engine.flyTo(cam.pos, cam.target, 0.45);
-        } else if (['arm', 'knee', 'ankle', 'breathing'].includes(v)) {
+        } else if (['arm', 'knee', 'ankle', 'jaw', 'hip', 'breathing'].includes(v)) {
           physioState.sub = 'muscle';
           physioState.region = v;
+          physioState.muscleOiiaKey = null;
           physioState.autoAnimate = true;
           engine.setPhysioSub('muscle');
           engine.muscleMod.setParams({ region: v, autoAnimate: true });
@@ -3367,7 +3440,7 @@ function updateTelemetry(mode, data) {
         const anV = document.getElementById('antLoadVal');
         const anB = document.getElementById('antLoadBar');
         if (agV && agB && anV && anB) {
-          const agPct = physioState.region === 'knee' ? 100 - pct : pct;
+          const agPct = (physioState.region === 'knee' || physioState.region === 'jaw') ? 100 - pct : pct;
           const anPct = physioState.region === 'breathing' ? pct : 100 - agPct;
           agV.textContent = `${agPct}%`;
           agB.style.width = `${agPct}%`;

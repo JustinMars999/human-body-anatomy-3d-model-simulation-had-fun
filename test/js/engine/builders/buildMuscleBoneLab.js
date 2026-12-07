@@ -10,6 +10,11 @@ const FOOT_BONES_RX =
   /^(Talus|Calcaneus|Navicular|Cuboid|Intermediate cuneiform|Lateral cuneiform|Medial cuneiform)|metatarsal bone|phalanx of .* finger of foot|^Sesamoid bones of foot/i;
 const RIBCAGE_RX =
   /^(First|Second|Third|Fourth|Fifth|Sixth|Seventh|Eighth|Ninth|Tenth|Eleventh|Twelfth) rib|^Costal cartilage|^(Manubrium|Body of sternum|Xiphoid process|Clavicle|Scapula)|^Vertebra T\d+/i;
+const CRANIUM_RX =
+  /^(Frontal bone|Parietal bone|Occipital bone|Temporal bone|Sphenoid bone|Ethmoid bone|Zygomatic bone|Maxilla|Nasal bone|Lacrimal bone|Palatine bone|Vomer|Inferior nasal concha)|^(Upper|Maxillary).*tooth/i;
+const NOT_BONE_RX = /muscle|artery|vein|nerve|fascia|ligament|gland|cartilage|tendon|skin|fat/i;
+const PELVIS_RX =
+  /^(Hip bone|Ilium|Ischium|Pubis|Sacrum|Coccyx|Vertebra L[345])/i;
 
 /**
  * Creates an organic, tapered fusiform anatomical muscle belly (LatheGeometry)
@@ -355,6 +360,110 @@ export function buildMuscleBoneLab(onLabelSelect = null) {
   addPin(breathGroup, 'Thoracic Diaphragm (Phrenic C3–C5)', [0.02, -0.24, 0.46], '#dc2626', 'Primary muscle of respiration (~75% of quiet breathing): dome contracts & flattens downward during inhalation ("C3, 4, 5 keeps the diaphragm alive!").');
 
   // =========================================================================
+  // REGION 5: CHEWING & TMJ MASTICATION (REAL Z-Anatomy Skull + Articulated Mandible!)
+  // Sagittal View: +X = Anterior (Face/Chin), -X = Posterior (Occiput/TMJ), +Z = Lateral Left!
+  // =========================================================================
+  const jawGroup = new THREE.Group();
+  jawGroup.visible = false;
+  root.add(jawGroup);
+
+  const craniumHolder = new THREE.Group();
+  const mandiblePivot = new THREE.Group();
+  mandiblePivot.position.set(0.0, -0.05, 0.0);
+  jawGroup.add(craniumHolder, mandiblePivot);
+
+  // Subtle glowing TMJ Articular Disc cushion right at the condylar hinge!
+  const tmjDisc = new THREE.Mesh(
+    new THREE.SphereGeometry(0.068, 16, 12),
+    new THREE.MeshPhysicalMaterial({ color: 0x38bdf8, emissive: 0x0284c7, emissiveIntensity: 0.32, roughness: 0.22, transparent: true, opacity: 0.72 })
+  );
+  tmjDisc.scale.set(1.2, 0.45, 1.0);
+  tmjDisc.position.set(0.0, -0.04, 0.36);
+  tmjDisc.userData.anatomyLabel = 'TMJ Articular Disc (Fibrocartilage Cushion — Hinge & Glide Joint!)';
+  jawGroup.add(tmjDisc);
+
+  const masseterMat = makeMMat(0xc43636);
+  const tempMat = makeMMat(0xb93434);
+  const pteryMat = makeMMat(0xd97706);
+
+  const masseterSup = makeFusiformMuscle(masseterMat, 0.115, 1.0);
+  const masseterDeep = makeFusiformMuscle(masseterMat, 0.088, 1.0);
+  // 3-band Fan-Shaped Temporalis spreading across the Temporal Fossa -> Coronoid Process!
+  const tempAnt = makeFusiformMuscle(tempMat, 0.082, 1.0);
+  const tempMid = makeFusiformMuscle(tempMat, 0.088, 1.0);
+  const tempPost = makeFusiformMuscle(tempMat, 0.075, 1.0);
+  // Lateral Pterygoid (ONLY muscle that OPENS/depresses & protrudes jaw!)
+  const latPterygoid = makeFusiformMuscle(pteryMat, 0.062, 1.0);
+
+  masseterSup.userData.anatomyLabel = 'Masseter Muscle (Prime Jaw Closer — CN V3 · ~200 lb Bite Force!)';
+  masseterDeep.userData.anatomyLabel = 'Masseter — Deep Head (Zygomatic Arch -> Mandibular Ramus)';
+  tempAnt.userData.anatomyLabel = 'Temporalis — Anterior Fan (Elevates Mandible — CN V3)';
+  tempMid.userData.anatomyLabel = 'Temporalis — Middle Fan (Inserts on Coronoid Process)';
+  tempPost.userData.anatomyLabel = 'Temporalis — Posterior Fibers (Retracts Mandible)';
+  latPterygoid.userData.anatomyLabel = 'Lateral Pterygoid (ONLY Muscle that OPENS & Protrudes Jaw — CN V3!)';
+  jawGroup.add(masseterSup, masseterDeep, tempAnt, tempMid, tempPost, latPterygoid);
+
+  const jawAnchors = {
+    zygAnt: new THREE.Vector3(0.32, 0.04, 0.48),
+    zygPost: new THREE.Vector3(0.14, 0.05, 0.46),
+    tempOrigAnt: new THREE.Vector3(0.26, 0.62, 0.42),
+    tempOrigMid: new THREE.Vector3(-0.04, 0.68, 0.43),
+    tempOrigPost: new THREE.Vector3(-0.34, 0.48, 0.42),
+    pteryOrig: new THREE.Vector3(0.34, -0.02, 0.24),
+    angleLoc: new THREE.Vector3(0.08, -0.44, 0.46),     // Mandibular Angle in mandiblePivot space
+    coronoidLoc: new THREE.Vector3(0.24, -0.06, 0.42),  // Coronoid Process in mandiblePivot space
+    condyleLoc: new THREE.Vector3(0.02, -0.04, 0.36),   // Neck of Condyle in mandiblePivot space
+  };
+
+  addPin(jawGroup, 'Temporalis Fan (CN V3 · Elevates/Retracts)', [-0.14, 0.72, 0.50], '#dc2626', 'Fan-shaped muscle on Temporal Fossa inserting onto Coronoid Process; closes & retracts the mandible.');
+  addPin(jawGroup, 'Masseter (CN V3 · Prime Bite Closer)', [0.22, -0.26, 0.58], '#b91c1c', 'Thick quadrilateral muscle from Zygomatic Arch to Angle of Mandible — generates peak bite closure force!');
+  addPin(jawGroup, 'TMJ Joint & Articular Disc', [-0.04, 0.02, 0.52], '#0284c7', 'Temporomandibular Joint (ginglymoarthrodial): hinges AND glides forward as Lateral Pterygoid opens the jaw.');
+  addPin(jawGroup, 'Lateral Pterygoid (ONLY Jaw Opener!)', [0.42, -0.02, 0.30], '#d97706', 'ONLY muscle of mastication that DEPRESSES (opens) & protrudes the mandible; CN V3 lesion deviates chin TOWARD lesion!');
+
+  // =========================================================================
+  // REGION 6: HIP FLEXION & TRENDELENBURG (REAL Z-Anatomy Pelvis + Hinged Femur!)
+  // Sagittal View: +X = Anterior (Iliopsoas & Forward Hip Flexion!), -X = Posterior (Gluteus Maximus!)
+  // =========================================================================
+  const hipGroup = new THREE.Group();
+  hipGroup.visible = false;
+  root.add(hipGroup);
+
+  const pelvisHolder = new THREE.Group();
+  const femurPivot = new THREE.Group();
+  femurPivot.position.set(0.0, 0.14, 0.0);
+  hipGroup.add(pelvisHolder, femurPivot);
+
+  const psoasMat = makeMMat(0xdc2626);
+  const glutMaxMat = makeMMat(0x991b1b);
+  const glutMedMat = makeMMat(0xd97706);
+
+  const psoasMajor = makeFusiformMuscle(psoasMat, 0.095, 1.0);
+  const iliacus = makeFusiformMuscle(psoasMat, 0.088, 1.0);
+  const glutMax = makeFusiformMuscle(glutMaxMat, 0.145, 1.0);
+  const glutMed = makeFusiformMuscle(glutMedMat, 0.095, 1.0);
+
+  psoasMajor.userData.anatomyLabel = 'Psoas Major (Iliopsoas — Prime Hip Flexor · L1–L3!)';
+  iliacus.userData.anatomyLabel = 'Iliacus Muscle (Iliac Fossa -> Lesser Trochanter · Femoral Nerve)';
+  glutMax.userData.anatomyLabel = 'Gluteus Maximus (Prime Hip Extensor · Inferior Gluteal Nerve)';
+  glutMed.userData.anatomyLabel = 'Gluteus Medius (Hip Abductor · Prevents Trendelenburg Drop · Sup. Gluteal N.)';
+  hipGroup.add(psoasMajor, iliacus, glutMax, glutMed);
+
+  const hipAnchors = {
+    psoasOrig: new THREE.Vector3(-0.04, 0.94, 0.08),
+    iliacusOrig: new THREE.Vector3(0.06, 0.62, 0.12),
+    gMaxOrig: new THREE.Vector3(-0.30, 0.56, -0.02),
+    gMedOrig: new THREE.Vector3(-0.10, 0.66, 0.18),
+    lesserTrochLoc: new THREE.Vector3(0.08, -0.26, 0.06),
+    glutTubLoc: new THREE.Vector3(-0.10, -0.44, -0.02),
+    greaterTrochLoc: new THREE.Vector3(-0.08, -0.10, 0.18),
+  };
+
+  addPin(hipGroup, 'Iliopsoas (Prime Hip Flexor · L1–L3)', [0.22, 0.54, 0.20], '#dc2626', 'Psoas Major + Iliacus insert on Lesser Trochanter — strongest hip flexor; irritated in retrocecal appendicitis (Psoas sign!).');
+  addPin(hipGroup, 'Gluteus Maximus (Hip Extensor · Inf. Gluteal)', [-0.42, 0.28, 0.12], '#991b1b', 'Largest muscle in the body; extends hip for climbing stairs & rising from a chair (Inferior Gluteal Nerve L5–S2).');
+  addPin(hipGroup, 'Gluteus Medius (Trendelenburg Stabilizer)', [-0.14, 0.70, 0.28], '#d97706', 'Inserts on Greater Trochanter (Superior Gluteal Nerve L4–S1): keeps pelvis level during single-leg stance!');
+  addPin(hipGroup, 'Acetabular Hip Joint (Ball & Socket)', [0.04, 0.14, 0.24], '#0284c7', 'Deep synovial ball-and-socket joint; femoral head nourished by Medial Femoral Circumflex Artery (AVN risk in NOF fractures!).');
+
+  // =========================================================================
   // STREAM REAL Z-ANATOMY BONES & NIH CT LUNGS/TRACHEA ONCE ON FIRST OPEN!
   // =========================================================================
   let loadStarted = false;
@@ -617,6 +726,135 @@ export function buildMuscleBoneLab(onLabelSelect = null) {
           ribContainer.add(rGrp);
         }
 
+        // --- 5. CHEWING / TMJ REAL Z-ANATOMY SKULL + ARTICULATED MANDIBLE ---
+        const cranMeshes = extractBakedMeshes(scene, (_r, c) => CRANIUM_RX.test(c) && !NOT_BONE_RX.test(c), null, makeBoneClone);
+        const mandMeshes = extractBakedMeshes(scene, (_r, c) => (/^Mandible|^(Lower|Mandibular).*tooth/i.test(c)) && !NOT_BONE_RX.test(c), null, makeBoneClone);
+        if (cranMeshes.length > 0 && mandMeshes.length > 0) {
+          const allHead = new THREE.Group();
+          const cG = new THREE.Group();
+          const mG = new THREE.Group();
+          cranMeshes.forEach((m) => cG.add(m));
+          mandMeshes.forEach((m) => mG.add(m));
+          allHead.add(cG, mG);
+          allHead.rotation.y = Math.PI / 2; // Sagittal view: +X = Anterior (Face/Chin), +Z = Left Lateral!
+          allHead.updateMatrixWorld(true);
+
+          const headBox = new THREE.Box3().setFromObject(allHead);
+          const mandBox = new THREE.Box3().setFromObject(mG);
+          const headSize = new THREE.Vector3();
+          headBox.getSize(headSize);
+          const sc = 1.72 / Math.max(headSize.y, 0.001);
+
+          // Exact TMJ Condyle hinge at posterior-superior Mandible!
+          const tmjCenter = new THREE.Vector3(
+            mandBox.min.x + (mandBox.max.x - mandBox.min.x) * 0.14,
+            mandBox.max.y - (mandBox.max.y - mandBox.min.y) * 0.10,
+            (mandBox.min.z + mandBox.max.z) * 0.5
+          );
+          const tmjTarget = new THREE.Vector3(-0.04, -0.06, 0.0);
+          mandiblePivot.position.copy(tmjTarget);
+
+          const cMount = new THREE.Group();
+          cMount.rotation.y = Math.PI / 2;
+          cranMeshes.forEach((m) => cMount.add(m));
+          const cWrap = new THREE.Group();
+          cWrap.add(cMount);
+          cWrap.scale.setScalar(sc);
+          cWrap.position.copy(tmjTarget).sub(tmjCenter.clone().multiplyScalar(sc));
+          craniumHolder.add(cWrap);
+
+          const mMount = new THREE.Group();
+          mMount.rotation.y = Math.PI / 2;
+          mandMeshes.forEach((m) => mMount.add(m));
+          const mWrap = new THREE.Group();
+          mWrap.add(mMount);
+          mWrap.scale.setScalar(sc);
+          mWrap.position.copy(tmjCenter.clone().multiplyScalar(-sc));
+          mandiblePivot.add(mWrap);
+
+          // Measure exact Zygomatic, Temporal Fossa, Angle & Coronoid anchors from real BONY Skull & Mandible!
+          mandiblePivot.rotation.z = 0;
+          jawGroup.updateMatrixWorld(true);
+          const cFinal = new THREE.Box3().setFromObject(craniumHolder);
+          const mFinal = new THREE.Box3().setFromObject(mandiblePivot);
+          const latZ = Math.max(0.36, mFinal.max.z * 0.96);
+          const cranLatZ = Math.max(cFinal.max.z * 0.96, latZ + 0.06);
+
+          tmjDisc.position.set(tmjTarget.x + 0.02, tmjTarget.y + 0.02, latZ * 0.98);
+          jawAnchors.zygAnt.set(tmjTarget.x + (mFinal.max.x - tmjTarget.x) * 0.44, tmjTarget.y + 0.06, latZ + 0.04);
+          jawAnchors.zygPost.set(tmjTarget.x + (mFinal.max.x - tmjTarget.x) * 0.18, tmjTarget.y + 0.06, latZ + 0.02);
+          jawAnchors.tempOrigAnt.set(tmjTarget.x + 0.24, cFinal.max.y - 0.34, cranLatZ);
+          jawAnchors.tempOrigMid.set(tmjTarget.x - 0.06, cFinal.max.y - 0.28, cranLatZ + 0.02);
+          jawAnchors.tempOrigPost.set(tmjTarget.x - 0.34, cFinal.max.y - 0.46, cranLatZ - 0.01);
+          jawAnchors.pteryOrig.set(tmjTarget.x + 0.26, tmjTarget.y + 0.01, latZ * 0.86);
+
+          jawAnchors.angleLoc.copy(mandiblePivot.worldToLocal(new THREE.Vector3(mFinal.min.x + (mFinal.max.x - mFinal.min.x) * 0.22, mFinal.min.y + 0.16, latZ + 0.03)));
+          jawAnchors.coronoidLoc.copy(mandiblePivot.worldToLocal(new THREE.Vector3(tmjTarget.x + (mFinal.max.x - tmjTarget.x) * 0.30, tmjTarget.y - 0.01, latZ + 0.01)));
+          jawAnchors.condyleLoc.copy(mandiblePivot.worldToLocal(new THREE.Vector3(tmjTarget.x + 0.02, tmjTarget.y - 0.02, latZ * 0.92)));
+        }
+
+        // --- 6. HIP FLEXION REAL Z-ANATOMY PELVIS + ARTICULATED FEMUR ---
+        const pelvMeshes = extractBakedMeshes(scene, (_r, c) => PELVIS_RX.test(c) && !NOT_BONE_RX.test(c), null, makeBoneClone);
+        const hipFemMeshes = extractBakedMeshes(scene, (_r, c) => /^Femur/i.test(c) && !NOT_BONE_RX.test(c), 'left', makeBoneClone);
+        if (pelvMeshes.length > 0 && hipFemMeshes.length > 0) {
+          const allHip = new THREE.Group();
+          const pG = new THREE.Group();
+          const fG = new THREE.Group();
+          pelvMeshes.forEach((m) => pG.add(m));
+          hipFemMeshes.forEach((m) => fG.add(m));
+          allHip.add(pG, fG);
+          allHip.rotation.y = Math.PI / 2; // Sagittal view: +X = Anterior (thigh flexes forward!), -X = Posterior (Gluteus!)
+          allHip.updateMatrixWorld(true);
+
+          const hipFullBox = new THREE.Box3().setFromObject(allHip);
+          const femBox = new THREE.Box3().setFromObject(fG);
+          const hipSize = new THREE.Vector3();
+          hipFullBox.getSize(hipSize);
+          const sc = 2.35 / Math.max(hipSize.y, 0.001);
+
+          // Exact Acetabular Hip Joint center at top femoral head!
+          const hipJoint = new THREE.Vector3(
+            (femBox.min.x + femBox.max.x) * 0.5,
+            femBox.max.y - (femBox.max.y - femBox.min.y) * 0.055,
+            (femBox.min.z + femBox.max.z) * 0.5
+          );
+          const hipTarget = new THREE.Vector3(0.0, 0.14, 0.0);
+          femurPivot.position.copy(hipTarget);
+
+          const pMount = new THREE.Group();
+          pMount.rotation.y = Math.PI / 2;
+          pelvMeshes.forEach((m) => pMount.add(m));
+          const pWrap = new THREE.Group();
+          pWrap.add(pMount);
+          pWrap.scale.setScalar(sc);
+          pWrap.position.copy(hipTarget).sub(hipJoint.clone().multiplyScalar(sc));
+          pelvisHolder.add(pWrap);
+
+          const fMount = new THREE.Group();
+          fMount.rotation.y = Math.PI / 2;
+          hipFemMeshes.forEach((m) => fMount.add(m));
+          const fWrap = new THREE.Group();
+          fWrap.add(fMount);
+          fWrap.scale.setScalar(sc);
+          fWrap.position.copy(hipJoint.clone().multiplyScalar(-sc));
+          femurPivot.add(fWrap);
+
+          femurPivot.rotation.z = 0;
+          hipGroup.updateMatrixWorld(true);
+          const pFinal = new THREE.Box3().setFromObject(pelvisHolder);
+          const fFinal = new THREE.Box3().setFromObject(femurPivot);
+          const pelvLatZ = Math.max(pFinal.max.z, fFinal.max.z);
+
+          hipAnchors.psoasOrig.set(0.04, pFinal.max.y - 0.05, pelvLatZ * 0.52);
+          hipAnchors.iliacusOrig.set(0.14, pFinal.max.y - 0.28, pelvLatZ * 0.78);
+          hipAnchors.gMaxOrig.set(pFinal.min.x - 0.02, pFinal.max.y - 0.24, pelvLatZ * 0.78);
+          hipAnchors.gMedOrig.set(-0.08, pFinal.max.y - 0.18, pelvLatZ * 1.02);
+
+          hipAnchors.lesserTrochLoc.copy(femurPivot.worldToLocal(new THREE.Vector3(0.09, hipTarget.y - 0.26, pelvLatZ * 0.76)));
+          hipAnchors.glutTubLoc.copy(femurPivot.worldToLocal(new THREE.Vector3(-0.12, hipTarget.y - 0.44, pelvLatZ * 0.88)));
+          hipAnchors.greaterTrochLoc.copy(femurPivot.worldToLocal(new THREE.Vector3(-0.06, hipTarget.y - 0.08, pelvLatZ * 1.08)));
+        }
+
         loadRing.visible = false;
         state.zLoaded = true;
         applyMotion(state.flexionDeg);
@@ -787,6 +1025,56 @@ export function buildMuscleBoneLab(onLabelSelect = null) {
       diaphGroup.scale.y = 1.0 - ratio * 0.40;
       ribContainer.scale.set(1 + ratio * 0.075, 1 + ratio * 0.035, 1 + ratio * 0.095);
       lungContainer.scale.set(1 + ratio * 0.11, 1 + ratio * 0.09, 1 + ratio * 0.12);
+    } else if (state.region === 'jaw') {
+      // Chewing / TMJ Mastication: ratio 0 = Clenched Bite (0°) -> ratio 1 = Wide Open (-34° + forward condyle glide!)
+      const openRad = THREE.MathUtils.degToRad(-ratio * 34);
+      mandiblePivot.rotation.z = openRad;
+      mandiblePivot.updateMatrixWorld(true);
+      jawGroup.updateMatrixWorld(true);
+
+      const angleW = jawGroup.worldToLocal(mandiblePivot.localToWorld(jawAnchors.angleLoc.clone()));
+      const coroW = jawGroup.worldToLocal(mandiblePivot.localToWorld(jawAnchors.coronoidLoc.clone()));
+      const condW = jawGroup.worldToLocal(mandiblePivot.localToWorld(jawAnchors.condyleLoc.clone()));
+
+      const biteStrain = 1.0 - ratio; // Masseter & Temporalis bulge + glow crimson on BITE CLOSURE!
+      const openStrain = ratio;       // Lateral Pterygoid bulges + glows amber on JAW OPENING!
+      const mBulge = 0.85 + biteStrain * 0.48;
+      spanBetween(masseterSup, jawAnchors.zygAnt, angleW, 1.0, mBulge, mBulge * 0.62);
+      spanBetween(masseterDeep, jawAnchors.zygPost, angleW.clone().add(new THREE.Vector3(-0.04, 0.08, -0.02)), 1.0, mBulge * 0.85, mBulge * 0.55);
+      spanBetween(tempAnt, jawAnchors.tempOrigAnt, coroW, 1.0, mBulge * 0.9, mBulge * 0.42);
+      spanBetween(tempMid, jawAnchors.tempOrigMid, coroW, 1.0, mBulge * 0.95, mBulge * 0.42);
+      spanBetween(tempPost, jawAnchors.tempOrigPost, coroW, 1.0, mBulge * 0.85, mBulge * 0.38);
+      spanBetween(latPterygoid, jawAnchors.pteryOrig, condW, 1.0, 0.82 + openStrain * 0.52, 0.82 + openStrain * 0.42);
+
+      masseterMat.emissive.setHex(biteStrain > 0.45 ? 0x991b1b : 0x000000);
+      masseterMat.emissiveIntensity = biteStrain * 0.48;
+      tempMat.emissive.setHex(biteStrain > 0.45 ? 0x991b1b : 0x000000);
+      tempMat.emissiveIntensity = biteStrain * 0.42;
+      pteryMat.emissive.setHex(openStrain > 0.35 ? 0xf59e0b : 0x000000);
+      pteryMat.emissiveIntensity = openStrain * 0.72;
+    } else if (state.region === 'hip') {
+      // Hip Flexion: ratio 0 = Standing Neutral (0°) -> ratio 1 = Deep Hip Flexion (+105° forward toward +X!)
+      femurPivot.rotation.z = THREE.MathUtils.degToRad(ratio * 105);
+      femurPivot.updateMatrixWorld(true);
+      hipGroup.updateMatrixWorld(true);
+
+      const lessW = hipGroup.worldToLocal(femurPivot.localToWorld(hipAnchors.lesserTrochLoc.clone()));
+      const gTubW = hipGroup.worldToLocal(femurPivot.localToWorld(hipAnchors.glutTubLoc.clone()));
+      const gTrochW = hipGroup.worldToLocal(femurPivot.localToWorld(hipAnchors.greaterTrochLoc.clone()));
+
+      const flexStrain = ratio;
+      const extStrain = 1.0 - ratio;
+      const pBulge = 0.82 + flexStrain * 0.54;
+      const gBulge = 0.82 + extStrain * 0.46;
+      spanBetween(psoasMajor, hipAnchors.psoasOrig, lessW, 1.0, pBulge, pBulge * 0.85);
+      spanBetween(iliacus, hipAnchors.iliacusOrig, lessW, 1.0, pBulge * 0.92, pBulge * 0.75);
+      spanBetween(glutMax, hipAnchors.gMaxOrig, gTubW, 1.0, gBulge, gBulge * 0.72);
+      spanBetween(glutMed, hipAnchors.gMedOrig, gTrochW, 1.0, 1.0 + Math.sin(ratio * Math.PI) * 0.22, 0.78);
+
+      psoasMat.emissive.setHex(flexStrain > 0.35 ? 0xb91c1c : 0x000000);
+      psoasMat.emissiveIntensity = flexStrain * 0.52;
+      glutMaxMat.emissive.setHex(extStrain > 0.45 ? 0x7f1d1d : 0x000000);
+      glutMaxMat.emissiveIntensity = extStrain * 0.42;
     }
   };
 
@@ -799,6 +1087,8 @@ export function buildMuscleBoneLab(onLabelSelect = null) {
       kneeGroup.visible = state.region === 'knee';
       ankleGroup.visible = state.region === 'ankle';
       breathGroup.visible = state.region === 'breathing';
+      jawGroup.visible = state.region === 'jaw';
+      hipGroup.visible = state.region === 'hip';
     }
     if (typeof params.flexionDeg === 'number') {
       state.flexionDeg = params.flexionDeg;
@@ -874,10 +1164,26 @@ export function buildMuscleBoneLab(onLabelSelect = null) {
         bicepsState: `${ankleDeg >= 0 ? '+' : ''}${ankleDeg}° · ${gaitPhaseLabel} · Load ${achillesLoadPct}%`,
       };
     }
+    if (state.region === 'jaw') {
+      const openDeg = Math.round(ratio * 34);
+      return {
+        flexionDeg: r,
+        bicepsState: ratio < 0.45 ? `Bite Closure (${openDeg}° · Masseter & Temporalis)` : `Jaw Opening (${openDeg}° · Lateral Pterygoid)`,
+      };
+    }
+    if (state.region === 'hip') {
+      const hipDeg = Math.round(ratio * 105);
+      return {
+        flexionDeg: r,
+        bicepsState: ratio > 0.45 ? `Hip Flexion (${hipDeg}° · Iliopsoas Contracting)` : `Hip Extension (${hipDeg}° · Gluteus Maximus)`,
+      };
+    }
     return { flexionDeg: r, bicepsState: r > 65 ? 'Inhaling (Diaphragm Flattens)' : 'Exhaling (Diaphragm Relaxes)' };
   };
 
   const getCameraForRegion = (reg) => {
+    if (reg === 'jaw') return { pos: [0.48, 0.14, 3.85], target: [0.14, 0.02, 0] };
+    if (reg === 'hip') return { pos: [-0.35, 0.22, 5.15], target: [0.36, -0.10, 0] };
     if (reg === 'breathing') return { pos: [0.35, 0.20, 4.45], target: [0.04, 0.16, 0] };
     if (reg === 'ankle') return { pos: [0.42, -0.05, 4.55], target: [0.06, -0.06, 0] };
     if (reg === 'knee') return { pos: [0.48, 0.02, 4.95], target: [0.04, -0.04, 0] };

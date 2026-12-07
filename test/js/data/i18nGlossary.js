@@ -403,6 +403,18 @@ export const MODULE_QUICK_NOTES = {
     enzymes: 'Myosin ATPase & Type I Collagen cross-linking (Achilles withstands 3–6× bodyweight during running push-off!).',
     nhs: 'NHS Ortho Alert: Sudden "pop" behind the heel + Positive Simmonds–Thompson Test (no plantarflexion on calf squeeze) = Acute Achilles Tendon Rupture!',
   },
+  jaw_tmj: {
+    unit: 'u5_neuro',
+    job: 'Hinge + gliding Temporomandibular Joint (TMJ) mastication powered by Masseter, Temporalis & Pterygoids (CN V3).',
+    enzymes: 'Myosin ATPase + Synovial Hyaluronic Acid cushioning the fibrocartilaginous TMJ articular disc.',
+    nhs: 'NHS Maxillofacial Alert: Anterior TMJ dislocation locks the jaw WIDE OPEN (condyle anterior to articular eminence) — reduce downward & backward with thumbs wrapped!',
+  },
+  hip_flexion: {
+    unit: 'u4_bone',
+    job: 'Ball-and-socket Acetabular Hip Joint flexion (Iliopsoas), extension (Gluteus Maximus) & pelvic leveling (Gluteus Medius).',
+    enzymes: 'Myosin ATPase & Creatine Kinase; hip capsule nourished by Medial & Lateral Femoral Circumflex Arteries.',
+    nhs: 'NHS Ortho Exam: Positive Trendelenburg Sign (contralateral pelvic drop on single-leg stance) = Ipsilateral Superior Gluteal Nerve / Gluteus Medius weakness!',
+  },
   gas_exchange: {
     unit: 'u3_resp',
     job: 'Passive O₂ uptake & CO₂ elimination across the ultra-thin 0.5 μm alveolar–capillary membrane.',

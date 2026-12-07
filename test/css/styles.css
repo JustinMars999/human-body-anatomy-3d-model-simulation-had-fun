@@ -2344,7 +2344,7 @@ body.dark-mode .seg-btn.active {
   .radiology-tray {
     left: 50% !important;
     width: calc(100vw - 14px) !important;
-    bottom: 106px !important;
+    bottom: 152px !important;
     padding: 7px 8px;
   }
   .rad-tray-head {
@@ -2364,13 +2364,13 @@ body.dark-mode .seg-btn.active {
     left: 50% !important;
     width: calc(100vw - 14px) !important;
     max-width: calc(100vw - 14px) !important;
-    bottom: 6px !important;
+    bottom: 52px !important;
     padding: 6px 8px;
-    max-height: 94px;
+    max-height: 92px;
     overflow-y: auto;
   }
   .mobile-bar {
-    bottom: 12px;
+    bottom: 8px;
     right: 8px;
   }
 }

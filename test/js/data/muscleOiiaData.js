@@ -159,5 +159,77 @@ export const MUSCLE_OIIA_BANK = {
       ans: 0,
       exp: 'Mnemonic "I Ate (8) 10 Eggs At 12": IVC at T8 (Central Tendon), Esophagus/Vagus at T10, Aorta/Thoracic Duct/Azygos at T12.'
     }
+  },
+  // === CHEWING / TMJ MASTICATION (CN V3 MANDIBULAR NERVE) ===
+  masseter: {
+    name: 'Masseter (Prime Bite Muscle)',
+    nerveBadge: 'Mandibular Nerve (CN V3)',
+    origin: 'Zygomatic arch (inferior border & medial surface)',
+    insertion: 'Lateral surface of Ramus & Angle of Mandible',
+    innervation: 'Masseteric branch of Mandibular Nerve (CN V3)',
+    action: 'Powerfully ELEVATES (closes) mandible & protrudes jaw (~200 lb bite force!)',
+    quiz: {
+      q: 'All 4 primary muscles of mastication (Masseter, Temporalis, Medial & Lateral Pterygoids) are innervated by which nerve?',
+      opts: ['Facial Nerve (CN VII)', 'Mandibular Division of Trigeminal (CN V3)', 'Hypoglossal Nerve (CN XII)'],
+      ans: 1,
+      exp: 'Muscles of mastication derive from the 1st pharyngeal arch and are ALL supplied by CN V3 (Mandibular nerve) — NOT CN VII!'
+    }
+  },
+  temporalis: {
+    name: 'Temporalis (Fan-Shaped Elevator)',
+    nerveBadge: 'Mandibular Nerve (CN V3)',
+    origin: 'Temporal fossa & temporal fascia of skull',
+    insertion: 'Coronoid process & anterior ramus of Mandible',
+    innervation: 'Deep temporal branches of Mandibular Nerve (CN V3)',
+    action: 'ELEVATES mandible (anterior fibers) & RETRACTS jaw posteriorly (posterior fibers)',
+    quiz: {
+      q: 'Which bony process of the mandible serves as the insertion point of the fan-shaped Temporalis muscle?',
+      opts: ['Mandibular condyle', 'Coronoid process', 'Mental protuberance'],
+      ans: 1,
+      exp: 'Temporalis passes deep to the zygomatic arch to insert onto the Coronoid process of the mandible.'
+    }
+  },
+  lateral_pterygoid: {
+    name: 'Lateral Pterygoid (Jaw Opener)',
+    nerveBadge: 'Mandibular Nerve (CN V3)',
+    origin: 'Lateral pterygoid plate & greater wing of Sphenoid',
+    insertion: 'Neck of Mandibular Condyle & TMJ Articular Disc',
+    innervation: 'Mandibular Nerve (CN V3)',
+    action: 'ONLY mastication muscle that OPENS (depresses) jaw + protrudes mandible anteriorly!',
+    quiz: {
+      q: 'Which muscle of mastication is the ONLY one that DEPRESSES (opens) the mandible and pulls the TMJ disc forward?',
+      opts: ['Masseter', 'Medial Pterygoid', 'Lateral Pterygoid'],
+      ans: 2,
+      exp: 'Lateral Pterygoid ("Lateral Lowers") opens the jaw; unilateral CN V3 injury causes the jaw to deviate TOWARD the injured side on opening!'
+    }
+  },
+  // === HIP FLEXION & PELVIC STABILITY ===
+  iliopsoas: {
+    name: 'Iliopsoas (Psoas Major + Iliacus)',
+    nerveBadge: 'Lumbar Plexus L1–L3 · Femoral',
+    origin: 'T12–L5 vertebrae (Psoas Major) & Iliac Fossa (Iliacus)',
+    insertion: 'Lesser Trochanter of Femur (passes deep to inguinal ligament!)',
+    innervation: 'Anterior rami L1–L3 (Psoas) & Femoral Nerve L2–L3 (Iliacus)',
+    action: 'SINGLE STRONGEST HIP FLEXOR (lifts thigh forward for walking/stairs & flexes trunk)',
+    quiz: {
+      q: 'A patient with retrocecal appendicitis experiences sharp right lower quadrant pain on passive right hip extension (positive Psoas Sign). Where does Iliopsoas insert?',
+      opts: ['Greater trochanter of femur', 'Lesser trochanter of femur', 'Ischial tuberosity'],
+      ans: 1,
+      exp: 'Iliopsoas inserts onto the Lesser Trochanter of the femur; retrocecal inflammation irritates the Psoas fascia on hip extension.'
+    }
+  },
+  gluteus_medius: {
+    name: 'Gluteus Medius & Minimus',
+    nerveBadge: 'Superior Gluteal Nerve (L4–S1)',
+    origin: 'External iliac surface between anterior & posterior gluteal lines',
+    insertion: 'Greater Trochanter of Femur',
+    innervation: 'Superior Gluteal Nerve (L4–S1)',
+    action: 'ABDUCTS hip & keeps pelvis LEVEL during single-leg stance (prevents Trendelenburg hip drop!)',
+    quiz: {
+      q: 'When standing on the RIGHT leg alone, the patient’s LEFT hip drops downward (positive Trendelenburg Sign). Which nerve is injured?',
+      opts: ['Right Superior Gluteal Nerve', 'Left Superior Gluteal Nerve', 'Right Inferior Gluteal Nerve'],
+      ans: 0,
+      exp: 'The stance-leg (RIGHT) Gluteus Medius (Right Superior Gluteal Nerve) holds the contralateral (LEFT) pelvis level ("pelvis drops to the sound side").'
+    }
   }
 };
