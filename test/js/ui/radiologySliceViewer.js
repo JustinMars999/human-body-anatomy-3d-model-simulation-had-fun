@@ -107,11 +107,13 @@ export class RadiologySliceViewer {
 
         <div class="rad-pacs-toolbar hidden" id="radXrayToolbar">
           <div class="rad-landmarks-row">
-            <button class="rad-lm-btn active" data-xcase="normal">Normal PA CXR</button>
-            <button class="rad-lm-btn" data-xcase="pneumothorax">Tension Pneumothorax</button>
-            <button class="rad-lm-btn" data-xcase="effusion">Pleural Effusion</button>
-            <button class="rad-lm-btn" data-xcase="cardiomegaly">Cardiomegaly (HF)</button>
-            <button class="rad-lm-btn" data-xcase="pneumonia">RLL Pneumonia</button>
+            <button class="rad-lm-btn active" data-xcase="normal">Normal CXR</button>
+            <button class="rad-lm-btn" data-xcase="pneumothorax">Pneumothorax</button>
+            <button class="rad-lm-btn" data-xcase="effusion">Effusion</button>
+            <button class="rad-lm-btn" data-xcase="cardiomegaly">Cardiomegaly</button>
+            <button class="rad-lm-btn" data-xcase="pneumonia">Pneumonia</button>
+            <button class="rad-lm-btn" data-xcase="axr_sbo">AXR · SBO</button>
+            <button class="rad-lm-btn" data-xcase="axr_perf">AXR · Free Air</button>
           </div>
           <div class="rad-window-row">
             <button class="rad-w-btn active" id="radCtrBtn" title="Toggle Cardiothoracic Ratio (CTR) Caliper">CTR Caliper</button>
@@ -527,7 +529,112 @@ export class RadiologySliceViewer {
     return { fill: prof.ctFill, stroke: prof.ctStroke };
   }
 
+  _drawAbdominalSboXray() {
+    const ctx = this.xrayCtx;
+    const W = this.xrayCanvas.width;
+    const H = this.xrayCanvas.height;
+    const cx = W * 0.5;
+    this.xrayTag.textContent = 'SUPINE ABDOMINAL X-RAY (AXR) · SMALL BOWEL OBSTRUCTION';
+    this.mmBadge.textContent = 'AXR · >3 cm LOOPS';
+    this.levelText.textContent = 'Central Dilated Loops + Valvulae Conniventes';
+
+    ctx.fillStyle = '#030508';
+    ctx.fillRect(0, 0, W, H);
+    const bg = ctx.createRadialGradient(cx, H * 0.5, 24, cx, H * 0.5, W * 0.45);
+    bg.addColorStop(0, 'rgba(52, 62, 76, 0.54)');
+    bg.addColorStop(1, 'rgba(3, 5, 9, 0.95)');
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, W, H);
+
+    // Subtle lumbar spine & pelvic iliac wings (radiopaque bone!)
+    ctx.save();
+    for (let v = 0; v < 6; v++) {
+      const vy = 18 + v * 26;
+      ctx.fillStyle = 'rgba(218, 228, 242, 0.36)';
+      ctx.fillRect(cx - 17, vy, 34, 20);
+      ctx.strokeStyle = 'rgba(244, 248, 255, 0.42)';
+      ctx.strokeRect(cx - 17, vy, 34, 20);
+    }
+    // Bilateral Iliac Wings (Pelvis)
+    [-1, 1].forEach((s) => {
+      ctx.beginPath();
+      ctx.ellipse(cx + s * 66, 186, 48, 30, s * 0.45, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(214, 226, 242, 0.32)';
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(242, 248, 255, 0.44)';
+      ctx.lineWidth = 1.6;
+      ctx.stroke();
+    });
+    // Lower Ribs superiorly
+    [-1, 1].forEach((s) => {
+      for (let r = 0; r < 2; r++) {
+        ctx.beginPath();
+        ctx.moveTo(cx + s * 18, 18 + r * 16);
+        ctx.quadraticCurveTo(cx + s * 76, 14 + r * 16, cx + s * 116, 36 + r * 16);
+        ctx.strokeStyle = 'rgba(234, 242, 252, 0.44)';
+        ctx.lineWidth = 4.2;
+        ctx.stroke();
+      }
+    });
+    ctx.restore();
+
+    // Central Stacked Dilated Small Bowel Loops (>3 cm) with FULL-WIDTH Valvulae Conniventes ("Concertina Sign")!
+    const loops = [
+      { x: cx - 84, y: 48, w: 162, h: 28 },
+      { x: cx - 76, y: 80, w: 158, h: 30 },
+      { x: cx - 88, y: 114, w: 170, h: 29 },
+      { x: cx - 64, y: 147, w: 132, h: 26 },
+    ];
+    loops.forEach((lp) => {
+      ctx.save();
+      ctx.beginPath();
+      ctx.roundRect(lp.x, lp.y, lp.w, lp.h, 13);
+      ctx.fillStyle = 'rgba(8, 12, 20, 0.90)';
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(212, 224, 238, 0.56)';
+      ctx.lineWidth = 1.6;
+      ctx.stroke();
+      // Full-width transverse Valvulae Conniventes mucosal folds (completely cross lumen — differentiates SBO from LBO haustra!)
+      ctx.strokeStyle = 'rgba(218, 230, 244, 0.42)';
+      ctx.lineWidth = 1.25;
+      for (let vx = lp.x + 14; vx < lp.x + lp.w - 12; vx += 11) {
+        ctx.beginPath();
+        ctx.moveTo(vx, lp.y + 1.5);
+        ctx.lineTo(vx, lp.y + lp.h - 1.5);
+        ctx.stroke();
+      }
+      ctx.restore();
+    });
+
+    if (this.showSliceLabels) {
+      const tag = (tx, ty, txt, alert = false) => {
+        ctx.font = '600 9px Inter, system-ui, sans-serif';
+        const tw = ctx.measureText(txt).width + 8;
+        ctx.fillStyle = alert ? 'rgba(220, 38, 38, 0.90)' : 'rgba(9, 14, 24, 0.84)';
+        ctx.fillRect(tx - tw * 0.5, ty - 6.5, tw, 13);
+        ctx.fillStyle = '#f8fafc';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(txt, tx, ty + 0.4);
+      };
+      tag(cx, 38, 'Central Dilated Loops (>3 cm)', true);
+      tag(cx + 96, 94, 'Valvulae Conniventes', true);
+      tag(cx - 88, 186, 'Iliac Wing (Pelvis)', false);
+      tag(cx + 88, 186, 'Absent Rectal Gas', false);
+    }
+
+    ctx.font = '700 11px JetBrains Mono, monospace';
+    ctx.fillStyle = 'rgba(226, 232, 240, 0.86)';
+    ctx.textAlign = 'left'; ctx.fillText('R', 12, 24);
+    ctx.textAlign = 'right'; ctx.fillText('L · SUPINE AXR', W - 12, 24);
+    this.footer.innerHTML = `<span class="rad-foot-hint"><strong>3-6-9 Rule (SBO):</strong> Central dilated loops <strong>&gt;3 cm</strong> with full-width <strong>Valvulae Conniventes</strong> ("concertina sign") — #1 cause: Post-op Adhesions &amp; Hernias. Manage: <strong>"Drip &amp; Suck"</strong> (NBM, IV fluids, NG tube)!</span>`;
+  }
+
   _drawXrayRadiograph() {
+    if (this.xrayCase === 'axr_sbo') {
+      this._drawAbdominalSboXray();
+      return;
+    }
     const ctx = this.xrayCtx;
     const W = this.xrayCanvas.width;
     const H = this.xrayCanvas.height;
@@ -579,6 +686,15 @@ export class RadiologySliceViewer {
         shiftX: 0,
         heartScale: 1.0,
         abcde: '<strong>OSCE Findings:</strong> Patchy white alveolar consolidation in Right Lower Zone with dark branching <strong>Air Bronchograms</strong> (fluid-filled alveoli surrounding air-filled bronchi) — assess severity with <strong>CURB-65</strong>!',
+      },
+      axr_perf: {
+        tag: 'EMERGENCY ERECT CXR · PNEUMOPERITONEUM (FREE SUBDIAPHRAGMATIC AIR!)',
+        badge: 'PERFORATED VISCUS',
+        level: 'Free Air Crescent Beneath Right Hemidiaphragm',
+        ctr: 0.44,
+        shiftX: 0,
+        heartScale: 1.0,
+        abcde: '<strong>Surgical Emergency:</strong> Crisp dark <strong>crescent of Free Air (Pneumoperitoneum)</strong> directly beneath the Right Hemidiaphragm separating diaphragm from Liver → Perforated Peptic Ulcer / Bowel Perforation (NBM, IV fluids, IV broad-spectrum antibiotics, urgent surgical laparotomy!).',
       },
     };
     const m = caseMeta[c] || caseMeta.normal;
@@ -798,10 +914,27 @@ export class RadiologySliceViewer {
     });
     ctx.restore();
 
-    // 7. Sub-Diaphragmatic Hepatic Density (Right) + Dark Gastric Air Bubble (Left!)
+    // 7. Sub-Diaphragmatic Hepatic Density (Right) + Dark Gastric Air Bubble (Left!) + Pneumoperitoneum Crescent!
     ctx.save();
     ctx.fillStyle = 'rgba(218, 228, 242, 0.72)';
     ctx.fillRect(cx - 122, 178 + (c === 'pneumothorax' ? 14 : 0), 244, H - 176);
+    if (c === 'axr_perf') {
+      // Classic Jet-Black Crescent of Free Air beneath Right Hemidiaphragm (above Liver)!
+      ctx.beginPath();
+      ctx.moveTo(cx - 104, 182);
+      ctx.quadraticCurveTo(cx - 60, 162, cx - 20, 178);
+      ctx.quadraticCurveTo(cx - 60, 174, cx - 104, 182);
+      ctx.closePath();
+      ctx.fillStyle = '#020408';
+      ctx.fill();
+      // Thin white raised diaphragm dome line above the free air!
+      ctx.beginPath();
+      ctx.moveTo(cx - 106, 181);
+      ctx.quadraticCurveTo(cx - 60, 160, cx - 18, 177);
+      ctx.strokeStyle = 'rgba(248, 250, 252, 0.96)';
+      ctx.lineWidth = 2.0;
+      ctx.stroke();
+    }
     // Gastric Fundus Air Bubble under Left Hemidiaphragm (Viewer Right!)
     ctx.beginPath();
     ctx.ellipse(cx + 68, 198, 22, 10, -0.06, 0, Math.PI * 2);
@@ -863,6 +996,8 @@ export class RadiologySliceViewer {
         drawTag(cx - 72, 142, 'Air Bronchograms', true);
       } else if (c === 'cardiomegaly') {
         drawTag(cx + 96, 160, 'Kerley B Lines', true);
+      } else if (c === 'axr_perf') {
+        drawTag(cx - 64, 152, 'Free Subdiaphragmatic Air!', true);
       } else {
         drawTag(cx - 76, 94, 'Right Lung', false);
         drawTag(cx + 78, 94, 'Left Lung', false);

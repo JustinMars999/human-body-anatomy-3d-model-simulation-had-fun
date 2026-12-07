@@ -392,6 +392,37 @@ body.dark-mode .gaze-btn.active {
   border-color: rgba(52, 211, 153, 0.55);
 }
 
+/* Hospital ABG 4-Tile Readout Strip */
+.abg-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 5px;
+  margin-top: 4px;
+}
+
+.abg-cell {
+  background: var(--panel-bg);
+  border: 1px solid var(--panel-border);
+  border-radius: 7px;
+  padding: 5px 4px;
+  text-align: center;
+  font-family: var(--font-mono);
+}
+
+.abg-cell span {
+  display: block;
+  font-size: 9px;
+  font-weight: 700;
+  color: var(--text-muted);
+}
+
+.abg-cell strong {
+  display: block;
+  font-size: 10.6px;
+  color: var(--text-main);
+  margin-top: 2px;
+}
+
 /* Compact Segmented Bottom Dock Rows */
 .dock-row {
   display: flex;

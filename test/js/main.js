@@ -5,8 +5,9 @@ import { BM_SYSTEMS, BM_ORGANS, UI_LABELS, STUDY_UNITS, MEDICAL_RANKS, CLINICAL_
 import { lookupStructureInfo } from './data/structureFunctions.js?v=40';
 import { MUSCLE_OIIA_BANK } from './data/muscleOiiaData.js?v=42';
 import { CRANIAL_NERVES_12 } from './data/cranialNervesData.js?v=42';
+import { ORTHO_FRACTURES, HAND_NERVES, SKIN_BURNS, NAIL_SIGNS, ABG_CASES, GI_QUADRANTS } from './data/clinicalLabsData.js?v=46';
 import { SurgicalVideoPlayer } from './ui/surgicalVideoPlayer.js?v=14';
-import { RadiologySliceViewer, RADIOLOGY_PROFILES } from './ui/radiologySliceViewer.js?v=45';
+import { RadiologySliceViewer, RADIOLOGY_PROFILES } from './ui/radiologySliceViewer.js?v=46';
 
 // === DOM ===
 const viewport = document.getElementById('viewport');
@@ -1263,21 +1264,53 @@ function renderBoneSkeletonGuide() {
       <span class="badge">AXIAL (80) + APPENDICULAR (126) = 206 BONES</span>
       <p class="inspect-summary">Complete 3D articulated human skeleton! Switch between <strong>Anterior</strong> &amp; <strong>Posterior</strong> views below, toggle the body outline, or switch to <strong>Long Bone Cutaway</strong> &amp; <strong>Microscopic Osteon</strong>.</p>
       <div class="info-box clinical-box">
-        <h4>📐 206-Bone Exam Breakdown</h4>
+        <h4>206-Bone Exam Breakdown</h4>
         <ul>
           <li><strong>Axial Skeleton (80):</strong> Skull (22) + Ear Ossicles (6) + Hyoid (1) + Vertebral Column (26: C7·T12·L5·Sacrum·Coccyx) + Sternum (1) + 12 Pairs of Ribs (24).</li>
           <li><strong>Appendicular Skeleton (126):</strong> Shoulder Girdle (4: Clavicles + Scapulae) + Upper Limbs (60) + Pelvic Girdle (2) + Lower Limbs (60).</li>
         </ul>
       </div>
+      ${(() => {
+        if (!boneState.orthoId) boneState.orthoId = 'colles';
+        const fx = ORTHO_FRACTURES.find((f) => f.id === boneState.orthoId) || ORTHO_FRACTURES[0];
+        const letters = ['A', 'B', 'C'];
+        return `
+          <div class="section-label">Orthopedic Fractures &amp; Bone Labs (OSCE)</div>
+          <div class="chip-grid" style="margin-bottom:6px">
+            ${ORTHO_FRACTURES.map((f) => `<button class="chip-btn ${f.id === fx.id ? 'active' : ''}" data-orthoid="${f.id}">${f.short}</button>`).join('')}
+          </div>
+          <div class="oiia-card" style="border-left-color:#d97706">
+            <div class="oiia-title"><span>${fx.title}</span><span class="badge" style="margin:0;font-size:9px">${fx.badge}</span></div>
+            <div class="oiia-grid">
+              <span class="oiia-k">Pattern</span><span class="oiia-v">${fx.mechanism}</span>
+              <span class="oiia-k">Key Sign</span><span class="oiia-v"><strong>${fx.sign}</strong></span>
+              <span class="oiia-k">Risk/Mgmt</span><span class="oiia-v">${fx.risk}</span>
+            </div>
+            <div class="mini-quiz-box" data-oiia-ans="${fx.quiz.ans}" data-oiia-exp="${fx.quiz.exp.replace(/"/g, '&quot;')}">
+              <div class="mini-quiz-q">Quick Recall: ${fx.quiz.q}</div>
+              <div class="mini-quiz-opts">
+                ${fx.quiz.opts.map((opt, idx) => `<button class="mini-quiz-opt" data-mqidx="${idx}">${letters[idx]}. ${opt}</button>`).join('')}
+              </div>
+              <div class="mini-quiz-fb" style="font-size:11px;margin-top:5px;line-height:1.4;display:none;"></div>
+            </div>
+          </div>`;
+      })()}
       <div class="info-box mnemonic-box">
-        <h4>💡 High-Yield Osteology Mnemonics</h4>
+        <h4>High-Yield Osteology Mnemonics</h4>
         <ul>
           <li><strong>Spine Counts:</strong> <em>"Breakfast at 7 (C), Lunch at 12 (T), Dinner at 5 (L)"</em>.</li>
-          <li><strong>#1 Fractured Bone:</strong> Clavicle (collarbone — middle third).</li>
-          <li><strong>Longest &amp; Strongest Bone:</strong> Femur · <strong>Largest Sesamoid:</strong> Patella.</li>
+          <li><strong>#1 Fractured Bone:</strong> Clavicle (middle third).</li>
+          <li><strong>Longest &amp; Strongest:</strong> Femur · <strong>Largest Sesamoid:</strong> Patella.</li>
         </ul>
       </div>
     `;
+    rightPanelBody.querySelectorAll('[data-orthoid]').forEach((b) => {
+      b.addEventListener('click', () => {
+        boneState.orthoId = b.dataset.orthoid;
+        renderBoneSkeletonGuide();
+      });
+    });
+    bindOiiaQuiz(rightPanelBody);
   } else if (boneState.subMode === 'skull_bones') {
     rightPanelTitle.textContent = '💀 Skull Bones (22 Bones)';
     rightPanelBody.innerHTML = `
@@ -1606,20 +1639,31 @@ function toggleSurgicalVideo(forceVal = null) {
 
 function renderSkinHandGuide() {
   if (skinHandState.subMode === 'nail_3d') {
-    rightPanelTitle.textContent = '💅 Fingernail & Toenail Anatomy';
+    if (!skinHandState.nailSignId) skinHandState.nailSignId = 'clubbing';
+    const ns = NAIL_SIGNS.find((x) => x.id === skinHandState.nailSignId) || NAIL_SIGNS[0];
+    rightPanelTitle.textContent = 'Fingernail & Toenail Clinical Lab';
     rightPanelBody.innerHTML = `
       ${pinFocusHtml()}
-      <span class="badge">${skinHandState.nailDigit === 'foot' ? '🦶 FOOT / 5 TOES · ~1 MM/MO GROWTH' : '✋ HAND FINGERNAIL · ~3 MM/MO GROWTH'}</span>
-      <p class="inspect-summary"><strong>Left:</strong> 7-Layer Exploded Cutaway (<strong>Nail Plate → Nail Bed → Nail Matrix → Epidermis/Dermis → Vessels &amp; Nerves → Distal Phalanx Bone</strong>). <strong>Right:</strong> Surface landmarks (switch between <strong>✋ Fingernail</strong> &amp; <strong>🦶 5-Toe Foot</strong> below!).</p>
-      <div class="info-box mnemonic-box">
-        <h4>🩺 High-Yield Bedside Nail Signs (OSCE!)</h4>
-        <ul>
-          <li><strong>Lunula &amp; Nail Matrix:</strong> Pale half-moon is the visible growth root (hard α-keratin); matrix injury leaves permanent ridges!</li>
-          <li><strong>Cuticle (Eponychium) &amp; Folds:</strong> Waterproof seal — tearing it causes bacterial <strong>Paronychia</strong>; tight shoes drive the Great Toe plate into the lateral fold (<strong>Ingrown Toenail</strong>!).</li>
-          <li><strong>Systemic Clues:</strong> <strong>Clubbing</strong> (lung cancer/hypoxia), <strong>Koilonychia</strong> spoon nails (Iron-deficiency anemia), <strong>Capillary Refill &lt;2s</strong> (perfusion check!).</li>
-        </ul>
+      <span class="badge">${skinHandState.nailDigit === 'foot' ? 'FOOT / 5 TOES · ~1 MM/MO GROWTH' : 'HAND FINGERNAIL · ~3 MM/MO GROWTH'}</span>
+      <p class="inspect-summary"><strong>Left:</strong> 7-Layer Exploded Cutaway (Nail Plate → Bed → Matrix → Dermis → Vessels/Nerves → Distal Phalanx). <strong>Right:</strong> Surface landmarks — switch between <strong>Hand</strong> &amp; <strong>5-Toe Foot</strong> below.</p>
+      <div class="section-label">Bedside Nail Signs (OSCE)</div>
+      <div class="chip-grid" style="margin-bottom:6px">
+        ${NAIL_SIGNS.map((x) => `<button class="chip-btn ${x.id === ns.id ? 'active' : ''}" data-nailsign="${x.id}">${x.short}</button>`).join('')}
+      </div>
+      <div class="oiia-card" style="border-left-color:#0284c7">
+        <div class="oiia-title"><span>${ns.title}</span><span class="badge" style="margin:0;font-size:9px">${ns.badge}</span></div>
+        <div class="oiia-grid">
+          <span class="oiia-k">Exam Sign</span><span class="oiia-v">${ns.sign}</span>
+          <span class="oiia-k">Causes</span><span class="oiia-v"><strong>${ns.causes}</strong></span>
+        </div>
       </div>
     `;
+    rightPanelBody.querySelectorAll('[data-nailsign]').forEach((b) => {
+      b.addEventListener('click', () => {
+        skinHandState.nailSignId = b.dataset.nailsign;
+        renderSkinHandGuide();
+      });
+    });
   } else if (skinHandState.subMode === 'hair_3d') {
     rightPanelTitle.textContent = '💇 Human Hair Follicle & Keratin';
     rightPanelBody.innerHTML = `
@@ -1648,32 +1692,72 @@ function renderSkinHandGuide() {
       <span class="badge">${tempBadge}</span>
       <p class="inspect-summary">Watch live <strong>sweat droplets</strong> rise up the Eccrine Sweat Gland duct, emerge at the skin pore, and evaporate for evaporative cooling! Switch between <strong>Hot, Normal &amp; Cold</strong> below.</p>
       <div class="info-box clinical-box">
-        <h4>🌡️ Thermoregulation (Hypothalamus Control)</h4>
+        <h4>Thermoregulation (Hypothalamus Control)</h4>
         <ul>
-          <li><strong>When Hot (Sweating):</strong> Sympathetic cholinergic nerves trigger <strong>Eccrine Sweat Glands</strong> (water + NaCl evaporation cools skin) &amp; dermal arterioles <strong>vasodilate</strong>!</li>
-          <li><strong>When Cold (Goosebumps):</strong> <strong>Arrector Pili muscles</strong> contract to lift hairs upright &amp; dermal vessels <strong>vasoconstrict</strong> to conserve core heat!</li>
+          <li><strong>When Hot (Sweating):</strong> Sympathetic cholinergic nerves trigger <strong>Eccrine Sweat Glands</strong> (evaporative cooling) &amp; dermal arterioles <strong>vasodilate</strong>.</li>
+          <li><strong>When Cold (Goosebumps):</strong> <strong>Arrector Pili muscles</strong> contract to lift hairs upright &amp; dermal vessels <strong>vasoconstrict</strong> to conserve core heat.</li>
         </ul>
       </div>
-      <div class="info-box">
-        <h4>🔥 Burn Depth (OSCE Essential!)</h4>
-        <ul>
-          <li><strong>1st Degree:</strong> Epidermis only (red, painful, no blisters).</li>
-          <li><strong>2nd Degree:</strong> Epidermis + Dermis (blisters, very painful).</li>
-          <li><strong>3rd Degree:</strong> Down into Hypodermis (leathery, painless — nerves destroyed!).</li>
-        </ul>
-      </div>
+      ${(() => {
+        if (!skinHandState.burnId) skinHandState.burnId = 'depth2';
+        const br = SKIN_BURNS.find((x) => x.id === skinHandState.burnId) || SKIN_BURNS[1];
+        return `
+          <div class="section-label">Burn Depth &amp; Parkland Resuscitation (OSCE)</div>
+          <div class="chip-grid" style="margin-bottom:6px">
+            ${SKIN_BURNS.map((x) => `<button class="chip-btn ${x.id === br.id ? 'active' : ''}" data-burnid="${x.id}">${x.short}</button>`).join('')}
+          </div>
+          <div class="oiia-card" style="border-left-color:#dc2626">
+            <div class="oiia-title"><span>${br.title}</span><span class="badge" style="margin:0;font-size:9px">${br.badge}</span></div>
+            <div class="oiia-grid">
+              <span class="oiia-k">Layers</span><span class="oiia-v">${br.layers}</span>
+              <span class="oiia-k">Healing</span><span class="oiia-v">${br.healing}</span>
+              <span class="oiia-k">Formula</span><span class="oiia-v"><strong>${br.parkland}</strong></span>
+            </div>
+          </div>`;
+      })()}
     `;
+    rightPanelBody.querySelectorAll('[data-burnid]').forEach((b) => {
+      b.addEventListener('click', () => {
+        skinHandState.burnId = b.dataset.burnid;
+        renderSkinHandGuide();
+      });
+    });
   } else if (skinHandState.subMode === 'hand_wrist') {
-    rightPanelTitle.textContent = '✋ Hand Surgery & Carpal Tunnel';
+    if (!skinHandState.handNerveId) skinHandState.handNerveId = 'median';
+    const hn = HAND_NERVES.find((x) => x.id === skinHandState.handNerveId) || HAND_NERVES[0];
+    const letters = ['A', 'B', 'C'];
+    rightPanelTitle.textContent = 'Hand Surgery & Peripheral Nerves';
     rightPanelBody.innerHTML = `
       ${pinFocusHtml()}
-      <span class="badge">PALMAR SURGICAL ANATOMY</span>
-      <p class="inspect-summary">Click any 3D label to read its function, or click <strong>🔪 Release Carpal Ligament</strong> below to simulate Carpal Tunnel decompression surgery!</p>
-      <div class="info-box clinical-box">
-        <h4>🩺 Carpal Tunnel Syndrome Tests</h4>
-        <p><strong>Tinel's Sign</strong> (tingling tapping over ligament) &amp; <strong>Phalen's Test</strong> (60s wrist flexion). Severe median nerve compression causes <strong>Thenar Eminence</strong> wasting.</p>
+      <span class="badge">PALMAR SURGERY · MEDIAN · ULNAR · RADIAL</span>
+      <p class="inspect-summary">Click <strong>Release Carpal Ligament</strong> below to simulate Carpal Tunnel decompression, and test all 3 upper-limb peripheral nerve palsies below.</p>
+      <div class="section-label">Hand Peripheral Nerve Palsy Simulator</div>
+      <div class="chip-grid" style="margin-bottom:6px">
+        ${HAND_NERVES.map((x) => `<button class="chip-btn ${x.id === hn.id ? 'active' : ''}" data-handnerve="${x.id}">${x.short}</button>`).join('')}
+      </div>
+      <div class="oiia-card" style="border-left-color:#0284c7">
+        <div class="oiia-title"><span>${hn.title}</span><span class="badge" style="margin:0;font-size:9px">${hn.badge}</span></div>
+        <div class="oiia-grid">
+          <span class="oiia-k">Motor</span><span class="oiia-v">${hn.motor}</span>
+          <span class="oiia-k">Sensory</span><span class="oiia-v">${hn.sensory}</span>
+          <span class="oiia-k">Key Sign</span><span class="oiia-v"><strong>${hn.sign}</strong></span>
+        </div>
+        <div class="mini-quiz-box" data-oiia-ans="${hn.quiz.ans}" data-oiia-exp="${hn.quiz.exp.replace(/"/g, '&quot;')}">
+          <div class="mini-quiz-q">Quick Recall: ${hn.quiz.q}</div>
+          <div class="mini-quiz-opts">
+            ${hn.quiz.opts.map((opt, idx) => `<button class="mini-quiz-opt" data-mqidx="${idx}">${letters[idx]}. ${opt}</button>`).join('')}
+          </div>
+          <div class="mini-quiz-fb" style="font-size:11px;margin-top:5px;line-height:1.4;display:none;"></div>
+        </div>
       </div>
     `;
+    rightPanelBody.querySelectorAll('[data-handnerve]').forEach((b) => {
+      b.addEventListener('click', () => {
+        skinHandState.handNerveId = b.dataset.handnerve;
+        renderSkinHandGuide();
+      });
+    });
+    bindOiiaQuiz(rightPanelBody);
   } else if (skinHandState.subMode === 'leg_knee') {
     rightPanelTitle.textContent = '🦵 Surgical Leg, Knee & Foot';
     rightPanelBody.innerHTML = `
@@ -2057,22 +2141,41 @@ function renderPhysioGuide() {
   }
   if (physioState.sub === 'digestive') {
     if (physioState.digestSub === 'gi_tract') {
-      rightPanelTitle.textContent = '🍽️ Eating & 5-Stage Digestive Process';
+      if (!physioState.giQuadId) physioState.giQuadId = 'rlq';
+      const gq = GI_QUADRANTS.find((x) => x.id === physioState.giQuadId) || GI_QUADRANTS[1];
+      rightPanelTitle.textContent = 'Eating, GI Tract & Abdominal Pain';
       rightPanelBody.innerHTML = `
         ${pinFocusHtml()}
         <span class="badge">REAL NIH CT LIVER · PANCREAS · SMALL &amp; LARGE INTESTINE</span>
-        <p class="inspect-summary">Watch a meal travel live from <strong>Mouth &amp; Esophagus (Peristalsis)</strong> → <strong>Stomach Acid Churning</strong> → <strong>Duodenum (Green Bile &amp; Cyan Pancreatic Enzymes!)</strong> → <strong>Small Intestine → Hepatic Portal Vein</strong> → <strong>Colon</strong>!</p>
+        <p class="inspect-summary">Watch a meal travel live from <strong>Esophagus → Stomach Acid → Duodenum (Bile &amp; Enzymes) → Small Intestine → Portal Vein → Colon</strong>, and review acute abdominal pain localization below.</p>
+        <div class="section-label">Acute Abdominal Pain Quadrant Differential</div>
+        <div class="chip-grid" style="margin-bottom:6px">
+          ${GI_QUADRANTS.map((x) => `<button class="chip-btn ${x.id === gq.id ? 'active' : ''}" data-giquad="${x.id}">${x.short}</button>`).join('')}
+        </div>
+        <div class="oiia-card" style="border-left-color:#10b981">
+          <div class="oiia-title"><span>${gq.title}</span><span class="badge" style="margin:0;font-size:9px">${gq.badge}</span></div>
+          <div class="oiia-grid">
+            <span class="oiia-k">Organs</span><span class="oiia-v">${gq.organs}</span>
+            <span class="oiia-k">Key Dx</span><span class="oiia-v"><strong>${gq.dx}</strong></span>
+          </div>
+        </div>
         <div class="info-box clinical-box">
-          <h4>🧪 5-Stage Digestive Physiology (OSCE Essential!)</h4>
+          <h4>5-Stage Digestive Physiology (OSCE Essential)</h4>
           <ul>
-            <li><strong>1. Mouth &amp; Esophagus (pH 6.8):</strong> Chewing + <strong>Salivary α-Amylase</strong> (starch → maltose); peristalsis passes the Lower Esophageal Sphincter.</li>
-            <li><strong>2. Stomach (pH 1.5–2.0):</strong> Parietal cells make <strong>HCl &amp; Intrinsic Factor</strong> (required for B12!); Chief cells make <strong>Pepsinogen → Pepsin</strong>.</li>
-            <li><strong>3. Duodenum (pH 7.5–8.0):</strong> <strong>Secretin</strong> releases pancreatic <strong>HCO₃⁻</strong>; <strong>CCK</strong> squeezes green <strong>Bile</strong> (emulsifies fat) + Pancreatic Lipase, Amylase &amp; Trypsin.</li>
-            <li><strong>4. Jejunum &amp; Ileum:</strong> Absorbs &gt;90% nutrients (<strong>Iron</strong> Duodenum · <strong>Folate</strong> Jejunum · <strong>Vit B12 &amp; Bile Salts</strong> Terminal Ileum) → <strong>Hepatic Portal Vein</strong>!</li>
+            <li><strong>1. Mouth &amp; Esophagus (pH 6.8):</strong> Chewing + <strong>Salivary α-Amylase</strong> (starch → maltose); peristalsis passes LES.</li>
+            <li><strong>2. Stomach (pH 1.5–2.0):</strong> Parietal cells make <strong>HCl &amp; Intrinsic Factor</strong> (B12!); Chief cells make <strong>Pepsinogen</strong>.</li>
+            <li><strong>3. Duodenum (pH 7.5–8.0):</strong> <strong>Secretin</strong> → pancreatic HCO₃⁻; <strong>CCK</strong> → gallbladder Bile + Pancreatic Lipase/Amylase/Trypsin.</li>
+            <li><strong>4. Jejunum &amp; Ileum:</strong> <strong>Iron</strong> (Duodenum) · <strong>Folate</strong> (Jejunum) · <strong>Vit B12 &amp; Bile Salts</strong> (Terminal Ileum).</li>
             <li><strong>5. Colon:</strong> Absorbs ~1.5 L water/electrolytes &amp; microbiome synthesizes <strong>Vitamin K</strong>.</li>
           </ul>
         </div>
       `;
+      rightPanelBody.querySelectorAll('[data-giquad]').forEach((b) => {
+        b.addEventListener('click', () => {
+          physioState.giQuadId = b.dataset.giquad;
+          renderPhysioGuide();
+        });
+      });
     } else if (physioState.digestSub === 'villus_micro') {
       rightPanelTitle.textContent = '🔬 Gut Villus & Brush-Border Absorption';
       rightPanelBody.innerHTML = `
@@ -2263,15 +2366,38 @@ function renderPhysioGuide() {
     });
     bindOiiaQuiz(rightPanelBody);
   } else if (physioState.chemSub === 'gas_exchange') {
-    rightPanelTitle.textContent = '🧪 Alveolar Gas Exchange';
+    if (!physioState.abgId) physioState.abgId = 'dka';
+    const abg = ABG_CASES.find((x) => x.id === physioState.abgId) || ABG_CASES[0];
+    rightPanelTitle.textContent = 'Alveolar Gas Exchange & ABG Lab';
     rightPanelBody.innerHTML = `
-      <span class="badge">RESPIRATORY BIOCHEMISTRY</span>
-      <p class="inspect-summary">Cyan <strong>O₂</strong> diffuses into RBCs (turning venous purple-blue into bright arterial crimson) while amber <strong>CO₂</strong> diffuses into the alveolus to be exhaled.</p>
+      <span class="badge">RESPIRATORY BIOCHEMISTRY · ACID–BASE ABG</span>
+      <p class="inspect-summary">Cyan <strong>O₂</strong> diffuses into RBCs while amber <strong>CO₂</strong> diffuses into the alveolus. Switch clinical ABG cases below to master acid–base interpretation.</p>
+      <div class="section-label">Hospital ABG Acid–Base Interpreter</div>
+      <div class="chip-grid" style="margin-bottom:6px">
+        ${ABG_CASES.map((x) => `<button class="chip-btn ${x.id === abg.id ? 'active' : ''}" data-abgid="${x.id}">${x.short}</button>`).join('')}
+      </div>
+      <div class="oiia-card" style="border-left-color:#0284c7">
+        <div class="oiia-title"><span>${abg.title}</span></div>
+        <div class="abg-grid">
+          <div class="abg-cell"><span>pH</span><strong>${abg.ph}</strong></div>
+          <div class="abg-cell"><span>PaCO₂</span><strong>${abg.paco2}</strong></div>
+          <div class="abg-cell"><span>HCO₃⁻</span><strong>${abg.hco3}</strong></div>
+          <div class="abg-cell"><span>PaO₂</span><strong>${abg.pao2}</strong></div>
+        </div>
+        <div style="font-size:11.3px;line-height:1.45;margin-top:6px;"><strong>Diagnosis:</strong> ${abg.dx}</div>
+        <div style="font-size:11.1px;line-height:1.45;margin-top:4px;color:var(--text-muted);">${abg.note}</div>
+      </div>
       <div class="info-box clinical-box">
-        <h4>⚗️ Core Equations</h4>
+        <h4>Core Respiratory Equations</h4>
         <p style="font-family:var(--font-mono);font-size:11.5px;">Hb + 4 O₂ ⇌ Hb(O₂)₄<br/>CO₂ + H₂O ⇌ H₂CO₃ ⇌ H⁺ + HCO₃⁻</p>
       </div>
     `;
+    rightPanelBody.querySelectorAll('[data-abgid]').forEach((b) => {
+      b.addEventListener('click', () => {
+        physioState.abgId = b.dataset.abgid;
+        renderPhysioGuide();
+      });
+    });
   } else {
     rightPanelTitle.textContent = '⚡ Muscle Contraction Chemistry';
     rightPanelBody.innerHTML = `
@@ -2367,26 +2493,27 @@ function renderBottomDock() {
 
   if (currentMode === 'skeleton') {
     bottomDock.innerHTML = `
-      <div class="chip-grid">
-        <button class="chip-btn ${boneState.subMode === 'full_skeleton' ? 'active' : ''}" data-bs="full_skeleton">🦴 Full (206)</button>
-        <button class="chip-btn ${boneState.subMode === 'skull_bones' ? 'active' : ''}" data-bs="skull_bones">💀 Skull (22)</button>
-        <button class="chip-btn ${boneState.subMode === 'spine_pelvis' ? 'active' : ''}" data-bs="spine_pelvis">🦴 Spine &amp; Pelvis</button>
-        <button class="chip-btn ${boneState.subMode === 'ribcage_shoulder' ? 'active' : ''}" data-bs="ribcage_shoulder">🦴 Ribcage</button>
-        <button class="chip-btn ${boneState.subMode === 'hand_bones' ? 'active' : ''}" data-bs="hand_bones">✋ Hand (27)</button>
-        <button class="chip-btn ${boneState.subMode === 'foot_bones' ? 'active' : ''}" data-bs="foot_bones">🦶 Foot (26)</button>
-        <button class="chip-btn ${boneState.subMode === 'long_bone' ? 'active' : ''}" data-bs="long_bone">🦴 Femur Cut</button>
-        <button class="chip-btn ${boneState.subMode === 'osteon' ? 'active' : ''}" data-bs="osteon">🔬 Osteon</button>
+      <div class="dock-row">
+        <button class="chip-btn ${boneState.subMode === 'full_skeleton' ? 'active' : ''}" data-bs="full_skeleton">Full (206)</button>
+        <button class="chip-btn ${boneState.subMode === 'skull_bones' ? 'active' : ''}" data-bs="skull_bones">Skull (22)</button>
+        <button class="chip-btn ${boneState.subMode === 'spine_pelvis' ? 'active' : ''}" data-bs="spine_pelvis">Spine &amp; Pelvis</button>
+        <button class="chip-btn ${boneState.subMode === 'ribcage_shoulder' ? 'active' : ''}" data-bs="ribcage_shoulder">Ribcage</button>
+        <button class="chip-btn ${boneState.subMode === 'hand_bones' ? 'active' : ''}" data-bs="hand_bones">Hand (27)</button>
+        <button class="chip-btn ${boneState.subMode === 'foot_bones' ? 'active' : ''}" data-bs="foot_bones">Foot (26)</button>
+        <button class="chip-btn ${boneState.subMode === 'long_bone' ? 'active' : ''}" data-bs="long_bone">Femur Cut</button>
+        <button class="chip-btn ${boneState.subMode === 'osteon' ? 'active' : ''}" data-bs="osteon">Osteon</button>
       </div>
       ${
         boneState.subMode === 'full_skeleton'
-          ? `<div class="chip-grid">
+          ? `<div class="dock-row">
+              <span class="dock-cat-label">View</span>
               <button class="chip-btn ${boneState.view === 'anterior' ? 'active' : ''}" data-bv="anterior">Anterior</button>
               <button class="chip-btn ${boneState.view === 'lateral' ? 'active' : ''}" data-bv="lateral">Lateral</button>
               <button class="chip-btn ${boneState.view === 'posterior' ? 'active' : ''}" data-bv="posterior">Posterior</button>
-              <button class="chip-btn ${boneState.showOutline ? 'active' : ''}" id="boneOutlineBtn">👻 Outline</button>
+              <button class="chip-btn ${boneState.showOutline ? 'active' : ''}" id="boneOutlineBtn">Body Outline</button>
             </div>`
           : boneState.subMode === 'long_bone'
-          ? `<button class="btn btn-primary" style="flex:0 0 auto;padding:5px 11px;" id="femurCutBtn">${boneState.cutaway ? '🦴 Show Intact Femur' : '🔪 Coronal Marrow Cutaway'}</button>`
+          ? `<div class="dock-row"><button class="btn btn-primary" style="flex:0 0 auto;padding:5px 11px;" id="femurCutBtn">${boneState.cutaway ? 'Show Intact Femur' : 'Coronal Marrow Cutaway'}</button></div>`
           : ''
       }
     `;
@@ -2429,18 +2556,18 @@ function renderBottomDock() {
     }
   } else if (currentMode === 'nervous') {
     bottomDock.innerHTML = `
-      <div class="chip-grid">
-        <button class="chip-btn ${nervousState.subMode === 'brain_3d' ? 'active' : ''}" data-ns="brain_3d">🧠 3D Brain (141)</button>
-        <button class="chip-btn ${nervousState.subMode === 'cns_pns' ? 'active' : ''}" data-ns="cns_pns">⚡ Full CNS &amp; PNS</button>
-        <button class="chip-btn ${nervousState.subMode === 'neuron_synapse' ? 'active' : ''}" data-ns="neuron_synapse">🔬 Neuron &amp; Synapse</button>
+      <div class="dock-row">
+        <button class="chip-btn ${nervousState.subMode === 'brain_3d' ? 'active' : ''}" data-ns="brain_3d">3D Brain (141)</button>
+        <button class="chip-btn ${nervousState.subMode === 'cns_pns' ? 'active' : ''}" data-ns="cns_pns">Full CNS &amp; PNS</button>
+        <button class="chip-btn ${nervousState.subMode === 'neuron_synapse' ? 'active' : ''}" data-ns="neuron_synapse">Neuron &amp; Synapse</button>
+        ${
+          nervousState.subMode === 'brain_3d'
+            ? `<button class="btn btn-primary" style="flex:0 0 auto;padding:5px 11px;" id="glassCortexBtn">${nervousState.glassCortex ? 'Solid Cortex' : 'Glass Cortex (Deep Limbic)'}</button>`
+            : nervousState.subMode === 'neuron_synapse'
+            ? `<button class="btn btn-primary" style="flex:0 0 auto;padding:5px 11px;" id="demyelinBtn">${nervousState.demyelinated ? 'Restore Healthy Myelin' : 'Simulate MS Demyelination'}</button><span class="telemetry-pill" id="teleNervous">${nervousState.demyelinated ? '12 m/s (MS)' : '120 m/s (Saltatory)'}</span>`
+            : `<button class="chip-btn ${nervousState.playing ? 'active' : ''}" id="cnsPlayBtn">${nervousState.playing ? 'Pause Impulses' : 'Play Impulses'}</button><span class="telemetry-pill">Gold: Motor · Cyan: Sensory</span>`
+        }
       </div>
-      ${
-        nervousState.subMode === 'brain_3d'
-          ? `<button class="btn btn-primary" style="flex:0 0 auto;padding:5px 11px;" id="glassCortexBtn">${nervousState.glassCortex ? '🧠 Solid Cortex' : '🔮 Glass Cortex (Deep Limbic)'}</button>`
-          : nervousState.subMode === 'neuron_synapse'
-          ? `<button class="btn btn-primary" style="flex:0 0 auto;padding:5px 11px;" id="demyelinBtn">${nervousState.demyelinated ? '⚡ Restore Healthy Myelin' : '⚠️ Simulate MS Demyelination'}</button><span class="telemetry-pill" id="teleNervous">${nervousState.demyelinated ? '12 m/s (MS)' : '120 m/s (Saltatory)'}</span>`
-          : `<button class="chip-btn ${nervousState.playing ? 'active' : ''}" id="cnsPlayBtn">${nervousState.playing ? '⏸ Pause Impulses' : '▶ Play Impulses'}</button><span class="telemetry-pill">Gold: Motor · Cyan: Sensory</span>`
-      }
     `;
     bottomDock.querySelectorAll('[data-ns]').forEach((b) => {
       b.addEventListener('click', () => {
