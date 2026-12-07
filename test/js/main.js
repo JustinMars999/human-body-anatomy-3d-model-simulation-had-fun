@@ -1,4 +1,4 @@
-import { AnatomyEngine } from './engine/AnatomyEngine.js?v=43';
+import { AnatomyEngine } from './engine/AnatomyEngine.js?v=45';
 import { NIH_ORGANS, NIH_ORGAN_LIST, NIH_SYSTEMS } from './data/nihCatalog.js?v=14';
 import { MEDICAL_EXAM_60 } from './data/medicalExamBank.js?v=19';
 import { BM_SYSTEMS, BM_ORGANS, UI_LABELS, STUDY_UNITS, MEDICAL_RANKS, CLINICAL_QUICK_NOTES, MODULE_QUICK_NOTES } from './data/i18nGlossary.js?v=41';
@@ -6,7 +6,7 @@ import { lookupStructureInfo } from './data/structureFunctions.js?v=40';
 import { MUSCLE_OIIA_BANK } from './data/muscleOiiaData.js?v=42';
 import { CRANIAL_NERVES_12 } from './data/cranialNervesData.js?v=42';
 import { SurgicalVideoPlayer } from './ui/surgicalVideoPlayer.js?v=14';
-import { RadiologySliceViewer, RADIOLOGY_PROFILES } from './ui/radiologySliceViewer.js?v=44';
+import { RadiologySliceViewer, RADIOLOGY_PROFILES } from './ui/radiologySliceViewer.js?v=45';
 
 // === DOM ===
 const viewport = document.getElementById('viewport');
@@ -33,6 +33,7 @@ const stepBanner = document.getElementById('stepBanner');
 const atlasFloatBar = document.getElementById('atlasFloatBar');
 const view3dBtn = document.getElementById('view3dBtn');
 const viewSliceBtn = document.getElementById('viewSliceBtn');
+const viewXrayBtn = document.getElementById('viewXrayBtn');
 const compareToggleBtn = document.getElementById('compareToggleBtn');
 const quizViewBtn = document.getElementById('quizViewBtn');
 const modeTabs = document.getElementById('modeTabs');
@@ -802,14 +803,49 @@ const radiologyViewer = new RadiologySliceViewer(radiologyTray, engine.atlasMod,
   onDeepDive: (organId, dd) => launchOrganDeepDive(organId, dd),
 });
 
-// === FLOATING PRO ATLAS BAR: 3D VIEW | SLICE VIEW | 3D COMPARE | QUIZ THIS VIEW ===
+// === FLOATING PRO ATLAS BAR: 3D VIEW | SLICE VIEW | X-RAY | 3D COMPARE | QUIZ THIS VIEW ===
+let xrayStudioActive = false;
+
+function setXrayStudioMode(enabled) {
+  xrayStudioActive = enabled;
+  if (viewXrayBtn) viewXrayBtn.classList.toggle('active', enabled);
+  if (enabled) {
+    if (compareState.active) exitCompareMode();
+    sliceViewActive = false;
+    view3dBtn.classList.remove('active');
+    viewSliceBtn.classList.remove('active');
+    ['axial', 'sagittal', 'coronal'].forEach((ax) => engine.atlasMod.setSlice(ax, false, engine.atlasMod.state.slicePos[ax]));
+    engine.atlasMod.setCtContrast(false);
+    engine.atlasMod.setXray(true);
+    xrayBtn.classList.add('active');
+    syncSliceCheckboxes();
+    engine.flyTo([0.14, 0.50, 2.25], [-0.02, -0.06, -0.02], 0.45);
+    bottomDock.classList.add('hidden');
+    radiologyViewer.setVisible(true);
+    radiologyViewer.setModality('xray');
+  } else {
+    engine.atlasMod.setXray(false);
+    xrayBtn.classList.remove('active');
+    if (!sliceViewActive) {
+      view3dBtn.classList.add('active');
+      radiologyViewer.setVisible(false);
+      engine.flyTo([0.12, 0.28, 2.75], [-0.02, 0.04, -0.02], 0.45);
+    }
+  }
+}
+
 function setSliceViewMode(enabled) {
   sliceViewActive = enabled;
-  view3dBtn.classList.toggle('active', !enabled);
+  if (enabled && xrayStudioActive) {
+    xrayStudioActive = false;
+    if (viewXrayBtn) viewXrayBtn.classList.remove('active');
+    engine.atlasMod.setXray(false);
+    xrayBtn.classList.remove('active');
+  }
+  view3dBtn.classList.toggle('active', !enabled && !xrayStudioActive);
   viewSliceBtn.classList.toggle('active', enabled);
   if (enabled) {
     if (compareState.active) exitCompareMode();
-    // Default to T8 Heart (0.475m) on first open so Heart, Lungs & Sternum slice immediately!
     if (sliceActiveAxis === 'axial' && Math.abs(engine.atlasMod.state.slicePos.axial - 0.42) < 0.03) {
       engine.atlasMod.state.slicePos.axial = 0.475;
     }
@@ -817,18 +853,18 @@ function setSliceViewMode(enabled) {
     engine.atlasMod.setSlice('sagittal', sliceActiveAxis === 'sagittal', engine.atlasMod.state.slicePos.sagittal);
     engine.atlasMod.setSlice('coronal', sliceActiveAxis === 'coronal', engine.atlasMod.state.slicePos.coronal);
     syncSliceCheckboxes();
-    // Frame 3D full body cleanly in the upper half of the viewport above the live CT & MRI Split Tray!
     engine.flyTo([0.14, 0.50, 2.15], [-0.02, -0.08, -0.02], 0.5);
     bottomDock.classList.add('atlas-slice-dock');
     radiologyViewer.setVisible(true);
-    radiologyViewer.render(sliceActiveAxis, engine.atlasMod.state.slicePos[sliceActiveAxis], engine.selectedOrganId);
+    if (radiologyViewer.viewModality === 'xray') radiologyViewer.setModality('split');
+    else radiologyViewer.render(sliceActiveAxis, engine.atlasMod.state.slicePos[sliceActiveAxis], engine.selectedOrganId);
   } else {
     ['axial', 'sagittal', 'coronal'].forEach((ax) => engine.atlasMod.setSlice(ax, false, engine.atlasMod.state.slicePos[ax]));
     engine.atlasMod.setCtContrast(false);
     syncSliceCheckboxes();
     bottomDock.classList.remove('atlas-slice-dock');
     radiologyViewer.setVisible(false);
-    engine.flyTo([0.12, 0.3, 1.85], [-0.02, 0.16, -0.02], 0.45);
+    if (!xrayStudioActive) engine.flyTo([0.12, 0.28, 2.75], [-0.02, 0.04, -0.02], 0.45);
   }
   renderBottomDock();
 }
@@ -854,11 +890,18 @@ function stepActiveSlice(delta) {
   if (sliceViewActive) radiologyViewer.render(sliceActiveAxis, next, engine.selectedOrganId);
 }
 
-view3dBtn.addEventListener('click', () => setSliceViewMode(false));
+view3dBtn.addEventListener('click', () => {
+  if (xrayStudioActive) setXrayStudioMode(false);
+  if (sliceViewActive) setSliceViewMode(false);
+  if (compareState.active) exitCompareMode();
+});
 viewSliceBtn.addEventListener('click', () => setSliceViewMode(!sliceViewActive));
+if (viewXrayBtn) viewXrayBtn.addEventListener('click', () => setXrayStudioMode(!xrayStudioActive));
 
 async function enterCompareMode() {
+  if (xrayStudioActive) setXrayStudioMode(false);
   if (sliceViewActive) setSliceViewMode(false);
+  view3dBtn.classList.remove('active');
   compareState.active = true;
   compareToggleBtn.classList.add('active');
   rightPanel.classList.remove('collapsed');
@@ -870,6 +913,7 @@ async function enterCompareMode() {
 function exitCompareMode() {
   compareState.active = false;
   compareToggleBtn.classList.remove('active');
+  if (!sliceViewActive && !xrayStudioActive) view3dBtn.classList.add('active');
   engine.atlasMod.setCompare(null, null);
   if (currentMode === 'atlas') renderAtlasInspector(engine.selectedOrganId, engine.selectedSubmeshName);
 }
@@ -1794,20 +1838,68 @@ function renderSkinHandGuide() {
     });
     bindOiiaQuiz(rightPanelBody);
   } else if (skinHandState.subMode === 'ear_3d') {
-    rightPanelTitle.textContent = '👂 Human Ear (ENT Anatomy)';
+    if (!skinHandState.earTest) skinHandState.earTest = 'normal';
+    const rwCases = {
+      normal: {
+        label: 'Normal Hearing (Bilateral)',
+        weber: 'MIDLINE (Equal in both ears)',
+        rinneR: 'POSITIVE (AC > BC)',
+        rinneL: 'POSITIVE (AC > BC)',
+        cause: 'Intact external canal, eardrum, 3 ossicles (Malleus·Incus·Stapes), Cochlea & CN VIII.',
+      },
+      conductive_r: {
+        label: 'Right Conductive Loss (Wax / Otitis / Otosclerosis)',
+        weber: 'LATERALIZES TO RIGHT (Affected Ear!)',
+        rinneR: 'NEGATIVE (BC > AC — Abnormal!)',
+        rinneL: 'POSITIVE (AC > BC)',
+        cause: 'Blocked air conduction removes ambient noise masking → bone vibration sounds LOUDER in the blocked right ear!',
+      },
+      snhl_r: {
+        label: 'Right Sensorineural Loss (Cochlea / CN VIII)',
+        weber: 'LATERALIZES TO LEFT (Healthy Ear!)',
+        rinneR: 'POSITIVE (AC > BC, both reduced)',
+        rinneL: 'POSITIVE (AC > BC)',
+        cause: 'Damaged right cochlear hair cells or Vestibular Schwannoma (CN VIII) → sound is heard louder in the healthy left ear!',
+      },
+    };
+    const rw = rwCases[skinHandState.earTest] || rwCases.normal;
+    rightPanelTitle.textContent = 'Human Ear · ENT & Tuning Fork Lab';
     rightPanelBody.innerHTML = `
       ${pinFocusHtml()}
-      <span class="badge">OUTER · MIDDLE · INNER EAR</span>
-      <p class="inspect-summary">Trace sound waves from the <strong>Pinna → Ear Canal → Eardrum → 3 Ossicles → Cochlea → CN VIII</strong>, and inspect the <strong>Semicircular Canals</strong> for balance!</p>
-      <div class="info-box clinical-box">
-        <h4>🏥 Bedside Hearing Tests (OSCE!)</h4>
-        <ul>
-          <li><strong>Rinne Test (512 Hz):</strong> Normal = Air Conduction &gt; Bone Conduction (AC &gt; BC).</li>
-          <li><strong>Conductive Hearing Loss:</strong> Wax, perforated eardrum, otitis media, or otosclerosis (stapes fixation).</li>
-          <li><strong>Sensorineural Loss:</strong> Cochlear hair cell or CN VIII damage.</li>
-        </ul>
+      <span class="badge">OUTER · MIDDLE · INNER EAR · 512 Hz OSCE</span>
+      <p class="inspect-summary">Trace sound waves from <strong>Pinna → Ear Canal → Tympanic Membrane → Malleus · Incus · Stapes → Cochlea → CN VIII</strong>, and test bedside hearing loss below.</p>
+      <div class="section-label">512 Hz Rinne &amp; Weber Simulator</div>
+      <div class="chip-grid" style="margin-bottom:6px">
+        <button class="chip-btn ${skinHandState.earTest === 'normal' ? 'active' : ''}" data-eartest="normal">Normal</button>
+        <button class="chip-btn ${skinHandState.earTest === 'conductive_r' ? 'active' : ''}" data-eartest="conductive_r">R Conductive</button>
+        <button class="chip-btn ${skinHandState.earTest === 'snhl_r' ? 'active' : ''}" data-eartest="snhl_r">R Sensorineural</button>
+      </div>
+      <div class="oiia-card" style="border-left-color:#0284c7">
+        <div class="oiia-title"><span>${rw.label}</span></div>
+        <div class="oiia-grid">
+          <span class="oiia-k">Weber</span><span class="oiia-v"><strong>${rw.weber}</strong></span>
+          <span class="oiia-k">Rinne (R)</span><span class="oiia-v">${rw.rinneR}</span>
+          <span class="oiia-k">Rinne (L)</span><span class="oiia-v">${rw.rinneL}</span>
+          <span class="oiia-k">Mechanism</span><span class="oiia-v">${rw.cause}</span>
+        </div>
+        <div class="mini-quiz-box" data-oiia-ans="0" data-oiia-exp="Weber lateralizing to the RIGHT + Negative Rinne (BC > AC) on the RIGHT confirms Right Conductive Hearing Loss (e.g., impacted cerumen or otitis media).">
+          <div class="mini-quiz-q">Quick Recall: A 512 Hz Weber test lateralizes to the RIGHT ear, and Rinne on the right shows BC &gt; AC. Diagnosis?</div>
+          <div class="mini-quiz-opts">
+            <button class="mini-quiz-opt" data-mqidx="0">A. Right Conductive Hearing Loss</button>
+            <button class="mini-quiz-opt" data-mqidx="1">B. Right Sensorineural Hearing Loss</button>
+            <button class="mini-quiz-opt" data-mqidx="2">C. Left Conductive Hearing Loss</button>
+          </div>
+          <div class="mini-quiz-fb" style="font-size:11px;margin-top:5px;line-height:1.4;display:none;"></div>
+        </div>
       </div>
     `;
+    rightPanelBody.querySelectorAll('[data-eartest]').forEach((b) => {
+      b.addEventListener('click', () => {
+        skinHandState.earTest = b.dataset.eartest;
+        renderSkinHandGuide();
+      });
+    });
+    bindOiiaQuiz(rightPanelBody);
   } else {
     rightPanelTitle.textContent = '👃 Nose, Sinuses & 👄 Mouth (ENT)';
     rightPanelBody.innerHTML = `
@@ -2012,21 +2104,85 @@ function renderPhysioGuide() {
         </div>
       `;
     } else {
-      rightPanelTitle.textContent = '🫘 How the Kidney & Bladder Work';
+      if (!physioState.diuretic) physioState.diuretic = 'loop';
+      const diuretics = {
+        loop: {
+          name: 'Loop Diuretic (Furosemide)',
+          site: 'Thick Ascending Limb (Loop of Henle)',
+          target: 'Blocks Na⁺/K⁺/2Cl⁻ (NKCC2) cotransporter',
+          effects: '↓↓ K⁺ (Hypokalemia), ↓ Ca²⁺ ("Loops Lose Calcium!"), Metabolic Alkalosis, Ototoxicity',
+          use: 'Acute pulmonary edema, Heart Failure fluid overload, cirrhosis ascites.',
+        },
+        thiazide: {
+          name: 'Thiazide (Bendroflumethiazide / HCTZ)',
+          site: 'Early Distal Convoluted Tubule (DCT)',
+          target: 'Blocks Na⁺/Cl⁻ (NCC) cotransporter',
+          effects: '↓ K⁺, ↓ Na⁺, ↑ Ca²⁺ (saves Ca²⁺ — prevents kidney stones!), ↑ Uric acid (gout), ↑ Glucose',
+          use: 'Hypertension, recurrent calcium nephrolithiasis, nephrogenic DI.',
+        },
+        ksparing: {
+          name: 'K⁺-Sparing (Spironolactone / Amiloride)',
+          site: 'Cortical Collecting Duct (Principal Cells)',
+          target: 'Aldosterone receptor antagonist (or ENaC blocker)',
+          effects: '↑ K⁺ (Hyperkalemia — watch ACEi combo!), Metabolic Acidosis; Gynecomastia (Spironolactone)',
+          use: 'Heart Failure with reduced EF (mortality benefit!), Conn syndrome, cirrhotic ascites.',
+        },
+        sglt2: {
+          name: 'SGLT2 Inhibitor (Empagliflozin / Dapagliflozin)',
+          site: 'Proximal Convoluted Tubule (PCT)',
+          target: 'Blocks SGLT2 Na⁺-Glucose reabsorption',
+          effects: 'Glucosuria + osmotic diuresis; watch Euglycemic DKA & genital mycotic infections!',
+          use: 'Type 2 Diabetes, HFrEF/HFpEF Heart Failure & CKD renal protection.',
+        },
+      };
+      const dr = diuretics[physioState.diuretic] || diuretics.loop;
+      rightPanelTitle.textContent = 'Kidney, Nephron & Diuretic Pharmacology';
       rightPanelBody.innerHTML = `
         ${pinFocusHtml()}
-        <span class="badge">${physioState.renalMode === 'adh_dehydrated' ? '🏜️ DEHYDRATED · HIGH ADH (SAVING WATER!)' : physioState.renalMode === 'voiding' ? '🚽 VOIDING · BLADDER MUSCLE SQUEEZING' : 'STEP-BY-STEP KIDNEY, NEPHRON & BLADDER'}</span>
-        <p class="inspect-summary"><strong>What you are seeing in 3D:</strong> On the <strong>LEFT</strong> are the real NIH CT Kidneys, Ureters &amp; Urinary Bladder; on the <strong>RIGHT</strong> is ONE magnified <strong>Nephron</strong> (each kidney has ~1 million of these microscopic filters!).</p>
+        <span class="badge">${physioState.renalMode === 'adh_dehydrated' ? 'DEHYDRATED · HIGH ADH (AQUAPORIN-2 OPEN)' : physioState.renalMode === 'voiding' ? 'VOIDING · DETRUSOR S2–S4 CONTRACTION' : 'REAL NIH KIDNEYS · NEPHRON & PHARMACOLOGY'}</span>
+        <p class="inspect-summary"><strong>LEFT:</strong> Real NIH CT Kidneys, Ureters &amp; Bladder. <strong>RIGHT:</strong> Magnified <strong>Nephron</strong> (~1 million/kidney) — click a diuretic class below to map its exact tubular site &amp; electrolyte shifts!</p>
+        <div class="section-label">Nephron Diuretic Pharmacology Map</div>
+        <div class="chip-grid" style="margin-bottom:6px">
+          <button class="chip-btn ${physioState.diuretic === 'loop' ? 'active' : ''}" data-diur="loop">Loop</button>
+          <button class="chip-btn ${physioState.diuretic === 'thiazide' ? 'active' : ''}" data-diur="thiazide">Thiazide</button>
+          <button class="chip-btn ${physioState.diuretic === 'ksparing' ? 'active' : ''}" data-diur="ksparing">K⁺-Sparing</button>
+          <button class="chip-btn ${physioState.diuretic === 'sglt2' ? 'active' : ''}" data-diur="sglt2">SGLT2i</button>
+        </div>
+        <div class="oiia-card" style="border-left-color:#0ea5e9">
+          <div class="oiia-title"><span>${dr.name}</span></div>
+          <div class="oiia-grid">
+            <span class="oiia-k">Site</span><span class="oiia-v"><strong>${dr.site}</strong></span>
+            <span class="oiia-k">Target</span><span class="oiia-v">${dr.target}</span>
+            <span class="oiia-k">Effects</span><span class="oiia-v">${dr.effects}</span>
+            <span class="oiia-k">Clinical</span><span class="oiia-v">${dr.use}</span>
+          </div>
+          <div class="mini-quiz-box" data-oiia-ans="1" data-oiia-exp="Furosemide inhibits the Na⁺/K⁺/2Cl⁻ (NKCC2) cotransporter in the Thick Ascending Limb of the Loop of Henle, causing potent diuresis and calcium loss.">
+            <div class="mini-quiz-q">Quick Recall: Where does Furosemide act along the nephron to block the NKCC2 transporter?</div>
+            <div class="mini-quiz-opts">
+              <button class="mini-quiz-opt" data-mqidx="0">A. Proximal Convoluted Tubule (PCT)</button>
+              <button class="mini-quiz-opt" data-mqidx="1">B. Thick Ascending Limb of Loop of Henle</button>
+              <button class="mini-quiz-opt" data-mqidx="2">C. Distal Convoluted Tubule (DCT)</button>
+            </div>
+            <div class="mini-quiz-fb" style="font-size:11px;margin-top:5px;line-height:1.4;display:none;"></div>
+          </div>
+        </div>
         <div class="info-box mnemonic-box">
-          <h4>🎨 Step-by-Step — How Blood Becomes Urine!</h4>
+          <h4>4 Steps — How Blood Becomes Urine</h4>
           <ul>
-            <li><strong>Step 1 — Filtration (Red Glomerulus Knot):</strong> High-pressure blood enters the coiled <strong>Red Glomerulus</strong>, pushing water, salts, glucose &amp; urea into <strong>Bowman's Capsule</strong> (~180 L/day filtered, keeping RBCs &amp; proteins safely in blood!).</li>
-            <li><strong>Step 2 — Reabsorption (PCT &amp; Loop of Henle):</strong> Yellow filtrate flows through the <strong>PCT</strong> (rescues <strong>100% of Glucose &amp; Amino Acids</strong>!) and dips down the <strong>U-shaped Loop of Henle</strong> (creates a salty medulla to pull water back — Furosemide blocks the Thick Ascending Limb!).</li>
-            <li><strong>Step 3 — Water Control (Collecting Duct + ADH):</strong> Click <strong>🏜️ Dehydrated (High ADH)</strong> below to watch hormone <strong>ADH</strong> open <strong>Aquaporin-2</strong> doors — <strong>Cyan H₂O drops</strong> jump back into blood so urine becomes dark &amp; concentrated!</li>
-            <li><strong>Step 4 — Storage &amp; Voiding (Ureters → Bladder):</strong> Finished yellow urine drops travel down both <strong>Ureters</strong> into the stretchy <strong>Urinary Bladder</strong> (holds 400–600 mL). Click <strong>🚽 Void Bladder</strong> to trigger Parasympathetic <strong>S2–S4 Detrusor contraction</strong>!</li>
+            <li><strong>1. Glomerular Filtration:</strong> ~180 L/day filtered into Bowman's Capsule (keeps RBCs &amp; proteins in blood).</li>
+            <li><strong>2. PCT &amp; Loop of Henle:</strong> PCT rescues <strong>100% of Glucose &amp; Amino Acids</strong>; Loop creates a hypertonic medulla.</li>
+            <li><strong>3. Collecting Duct + ADH:</strong> Click <strong>Dehydrated (High ADH)</strong> below to open <strong>Aquaporin-2</strong> channels and conserve H₂O.</li>
+            <li><strong>4. Ureters → Bladder:</strong> Click <strong>Void Bladder</strong> to trigger Parasympathetic <strong>S2–S4 Detrusor contraction</strong>.</li>
           </ul>
         </div>
       `;
+      rightPanelBody.querySelectorAll('[data-diur]').forEach((b) => {
+        b.addEventListener('click', () => {
+          physioState.diuretic = b.dataset.diur;
+          renderPhysioGuide();
+        });
+      });
+      bindOiiaQuiz(rightPanelBody);
     }
     insertModuleQuickNote(physioState.digestSub);
     return;
@@ -3396,6 +3552,14 @@ function switchMode(newMode) {
       compareState.active = false;
       compareToggleBtn.classList.remove('active');
       engine.atlasMod.setCompare(null, null);
+    }
+    if (xrayStudioActive) {
+      xrayStudioActive = false;
+      if (viewXrayBtn) viewXrayBtn.classList.remove('active');
+      engine.atlasMod.setXray(false);
+      xrayBtn.classList.remove('active');
+      view3dBtn.classList.add('active');
+      radiologyViewer.setVisible(false);
     }
     if (sliceViewActive) {
       sliceViewActive = false;

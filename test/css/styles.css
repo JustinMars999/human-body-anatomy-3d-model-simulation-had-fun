@@ -1096,6 +1096,10 @@ body.dark-mode .clinical-box h4 {
   margin-bottom: 6px;
 }
 
+.rad-pacs-toolbar.hidden {
+  display: none !important;
+}
+
 .rad-landmarks-row {
   display: flex;
   flex-wrap: wrap;

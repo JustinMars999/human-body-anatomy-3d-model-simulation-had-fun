@@ -168,7 +168,8 @@ export function buildRealBodyAtlas(callbacks = {}) {
       } else if (sysMode === 'ghost') {
         targetOpacity = 0.18;
       } else if (state.xray && state.isolatedOrgan !== organId) {
-        targetOpacity = 0.26;
+        // Authentic 3D Diagnostic X-Ray Attenuation: Bone = bright opaque white, Lungs = dark radiolucent air, Soft organs = luminous translucent!
+        targetOpacity = meta.system === 'skeletal' ? 0.94 : organId === 'lung' ? 0.14 : 0.28;
       }
 
       group.traverse((child) => {
@@ -187,7 +188,7 @@ export function buildRealBodyAtlas(callbacks = {}) {
             m.depthWrite = targetOpacity >= 0.9;
             child.renderOrder = inCompare && (organId === state.compareA || organId === state.compareB) ? 10 : 0;
 
-            // 3D Compare Gold (A) vs. Cyan (B) or CT High-Contrast tinting!
+            // 3D Compare Gold (A) vs. Cyan (B), Diagnostic X-Ray, or CT High-Contrast tinting!
             if (inCompare && organId === state.compareA) {
               if (m.color) m.color.setHex(0xf59e0b);
               if (m.emissive) {
@@ -199,6 +200,14 @@ export function buildRealBodyAtlas(callbacks = {}) {
               if (m.emissive) {
                 m.emissive.setHex(0x0891b2);
                 m.emissiveIntensity = 0.45;
+              }
+            } else if (state.xray && !isSkin) {
+              const isBone = meta.system === 'skeletal';
+              const isAir = organId === 'lung' || organId === 'trachea';
+              if (m.color) m.color.setHex(isBone ? 0xf8fafc : isAir ? 0x1e293b : 0xbae6fd);
+              if (m.emissive) {
+                m.emissive.setHex(isBone ? 0xe2e8f0 : isAir ? 0x0f172a : 0x38bdf8);
+                m.emissiveIntensity = isBone ? 0.42 : isAir ? 0.08 : 0.28;
               }
             } else {
               if (m.color && m.userData._baseColor) {

@@ -52,9 +52,11 @@ export class RadiologySliceViewer {
     this.hoveredOrganId = null;
     this.selectedOrganId = null;
     this.showSliceLabels = true;
-    this.viewModality = 'split'; // 'split' | 'ct' | 'mri'
+    this.viewModality = 'split'; // 'split' | 'ct' | 'mri' | 'xray'
     this.ctWindow = 'soft';      // 'soft' | 'lung' | 'bone'
     this.mriSeq = 't2';          // 't2' | 't1'
+    this.xrayCase = 'normal';    // 'normal' | 'pneumothorax' | 'effusion' | 'cardiomegaly' | 'pneumonia'
+    this.showCtr = true;
     this.spotterActive = false;
     this.spotterTargetId = null;
     this.spotterScore = 0;
@@ -72,7 +74,7 @@ export class RadiologySliceViewer {
       <div class="rad-tray-head">
         <div class="rad-head-left">
           <span class="rad-live-dot"></span>
-          <strong class="rad-title">Synchronized CT &amp; MRI PACS</strong>
+          <strong class="rad-title">CT · MRI · X-Ray PACS</strong>
           <span class="rad-mm-badge" id="radMmBadge">Height 1,385 mm</span>
           <span class="rad-level-text" id="radLevelText">T5–T8 · Mid-Thorax</span>
         </div>
@@ -80,14 +82,15 @@ export class RadiologySliceViewer {
           <button class="chip-btn active" data-radmode="split" title="Split CT + MRI">Split</button>
           <button class="chip-btn" data-radmode="ct" title="CT Hounsfield Only">CT</button>
           <button class="chip-btn" data-radmode="mri" title="MRI Only">MRI</button>
-          <button class="chip-btn active" id="radLabelsBtn" title="Toggle organ labels on CT & MRI">Labels</button>
-          <button class="chip-btn" id="radSpotterBtn" title="Radiology OSCE Spotter Quiz on this slice!">Spotter Quiz</button>
+          <button class="chip-btn" data-radmode="xray" title="Plain PA Chest X-Ray Radiograph + 5 Pathologies">X-Ray</button>
+          <button class="chip-btn active" id="radLabelsBtn" title="Toggle organ labels">Labels</button>
+          <button class="chip-btn" id="radSpotterBtn" title="Radiology OSCE Spotter Quiz on this slice!">Spotter</button>
           <button class="chip-btn" id="radMinBtn" title="Minimize / Expand Radiology Split">▾</button>
         </div>
       </div>
 
       <div class="rad-body" id="radBody">
-        <div class="rad-pacs-toolbar">
+        <div class="rad-pacs-toolbar" id="radCtMriToolbar">
           <div class="rad-landmarks-row" id="radLandmarksRow">
             ${AXIAL_LANDMARKS.map((lm) => `<button class="rad-lm-btn" data-lmy="${lm.y}">${lm.label}</button>`).join('')}
           </div>
@@ -102,6 +105,19 @@ export class RadiologySliceViewer {
           </div>
         </div>
 
+        <div class="rad-pacs-toolbar hidden" id="radXrayToolbar">
+          <div class="rad-landmarks-row">
+            <button class="rad-lm-btn active" data-xcase="normal">Normal PA CXR</button>
+            <button class="rad-lm-btn" data-xcase="pneumothorax">Tension Pneumothorax</button>
+            <button class="rad-lm-btn" data-xcase="effusion">Pleural Effusion</button>
+            <button class="rad-lm-btn" data-xcase="cardiomegaly">Cardiomegaly (HF)</button>
+            <button class="rad-lm-btn" data-xcase="pneumonia">RLL Pneumonia</button>
+          </div>
+          <div class="rad-window-row">
+            <button class="rad-w-btn active" id="radCtrBtn" title="Toggle Cardiothoracic Ratio (CTR) Caliper">CTR Caliper</button>
+          </div>
+        </div>
+
         <div class="rad-spotter-bar hidden" id="radSpotterBar"></div>
 
         <div class="rad-canvases" id="radCanvases">
@@ -113,23 +129,33 @@ export class RadiologySliceViewer {
             <div class="rad-panel-tag rad-mri-tag" id="radMriTag">T2-WEIGHTED MRI · WATER = WHITE</div>
             <canvas id="radMriCanvas" width="268" height="204"></canvas>
           </div>
+          <div class="rad-panel" id="radXrayPanel" style="display:none">
+            <div class="rad-panel-tag" id="radXrayTag">PA ERECT CHEST X-RAY (CXR) · 120 kVp</div>
+            <canvas id="radXrayCanvas" width="460" height="224"></canvas>
+          </div>
         </div>
 
         <div class="rad-footer" id="radFooter">
-          <span class="rad-foot-hint">Scroll wheel over scan to step slices · Switch CT Windows (Soft/Lung/Bone) &amp; MRI T1/T2 · Click any organ to zoom.</span>
+          <span class="rad-foot-hint">Scroll wheel over scan to step slices · Switch CT Windows, MRI T1/T2, or Plain X-Ray PA CXR!</span>
         </div>
       </div>
     `;
 
     this.ctCanvas = this.container.querySelector('#radCtCanvas');
     this.mriCanvas = this.container.querySelector('#radMriCanvas');
+    this.xrayCanvas = this.container.querySelector('#radXrayCanvas');
     this.ctPanel = this.container.querySelector('#radCtPanel');
     this.mriPanel = this.container.querySelector('#radMriPanel');
+    this.xrayPanel = this.container.querySelector('#radXrayPanel');
+    this.ctMriToolbar = this.container.querySelector('#radCtMriToolbar');
+    this.xrayToolbar = this.container.querySelector('#radXrayToolbar');
     this.ctTag = this.container.querySelector('#radCtTag');
     this.mriTag = this.container.querySelector('#radMriTag');
+    this.xrayTag = this.container.querySelector('#radXrayTag');
     this.canvasesWrap = this.container.querySelector('#radCanvases');
     this.ctCtx = this.ctCanvas.getContext('2d');
     this.mriCtx = this.mriCanvas.getContext('2d');
+    this.xrayCtx = this.xrayCanvas.getContext('2d');
     this.mmBadge = this.container.querySelector('#radMmBadge');
     this.levelText = this.container.querySelector('#radLevelText');
     this.footer = this.container.querySelector('#radFooter');
@@ -139,15 +165,40 @@ export class RadiologySliceViewer {
     this.labelsBtn = this.container.querySelector('#radLabelsBtn');
     this.spotterBtn = this.container.querySelector('#radSpotterBtn');
 
+    this.setModality = (mode) => {
+      this.viewModality = mode;
+      this.container.querySelectorAll('[data-radmode]').forEach((b) => b.classList.toggle('active', b.dataset.radmode === mode));
+      const isXray = mode === 'xray';
+      this.ctPanel.style.display = isXray || mode === 'mri' ? 'none' : '';
+      this.mriPanel.style.display = isXray || mode === 'ct' ? 'none' : '';
+      this.xrayPanel.style.display = isXray ? '' : 'none';
+      this.ctMriToolbar.classList.toggle('hidden', isXray);
+      this.xrayToolbar.classList.toggle('hidden', !isXray);
+      this.canvasesWrap.style.gridTemplateColumns = mode === 'split' ? '1fr 1fr' : '1fr';
+      if (isXray && this.spotterActive) {
+        this.spotterActive = false;
+        this.spotterBtn.classList.remove('active');
+        this.spotterBar.classList.add('hidden');
+      }
+      this.render(this.axis, this.pos, this.selectedOrganId);
+    };
+
     this.container.querySelectorAll('[data-radmode]').forEach((btn) => {
+      btn.addEventListener('click', () => this.setModality(btn.dataset.radmode));
+    });
+
+    this.container.querySelectorAll('[data-xcase]').forEach((btn) => {
       btn.addEventListener('click', () => {
-        this.viewModality = btn.dataset.radmode;
-        this.container.querySelectorAll('[data-radmode]').forEach((b) => b.classList.toggle('active', b === btn));
-        this.ctPanel.style.display = this.viewModality === 'mri' ? 'none' : '';
-        this.mriPanel.style.display = this.viewModality === 'ct' ? 'none' : '';
-        this.canvasesWrap.style.gridTemplateColumns = this.viewModality === 'split' ? '1fr 1fr' : '1fr';
+        this.xrayCase = btn.dataset.xcase;
+        this.container.querySelectorAll('[data-xcase]').forEach((b) => b.classList.toggle('active', b === btn));
         this.render(this.axis, this.pos, this.selectedOrganId);
       });
+    });
+
+    this.container.querySelector('#radCtrBtn').addEventListener('click', (e) => {
+      this.showCtr = !this.showCtr;
+      e.currentTarget.classList.toggle('active', this.showCtr);
+      this.render(this.axis, this.pos, this.selectedOrganId);
     });
 
     this.container.querySelectorAll('[data-ctwin]').forEach((btn) => {
@@ -476,11 +527,370 @@ export class RadiologySliceViewer {
     return { fill: prof.ctFill, stroke: prof.ctStroke };
   }
 
+  _drawXrayRadiograph() {
+    const ctx = this.xrayCtx;
+    const W = this.xrayCanvas.width;
+    const H = this.xrayCanvas.height;
+    const cx = W * 0.5;
+    const c = this.xrayCase;
+
+    const caseMeta = {
+      normal: {
+        tag: 'PA ERECT CHEST X-RAY · NORMAL (CTR 0.44)',
+        badge: 'PA ERECT · 120 kVp',
+        level: 'Normal Chest Radiograph · Clear Lung Fields',
+        ctr: 0.44,
+        shiftX: 0,
+        heartScale: 1.0,
+        abcde: '<strong>ABCDE Report:</strong> <b>A</b> Trachea midline · <b>B</b> Clear radiolucent lungs &amp; sharp costophrenic angles · <b>C</b> Normal heart (CTR 0.44 &lt; 0.50) · <b>D</b> Smooth hemidiaphragms + left gastric bubble · <b>E</b> Intact ribs &amp; clavicles.',
+      },
+      pneumothorax: {
+        tag: 'EMERGENCY CXR · RIGHT TENSION PNEUMOTHORAX!',
+        badge: 'CRITICAL ALERT',
+        level: 'Collapsed Right Lung + Mediastinal Shift Left',
+        ctr: 0.44,
+        shiftX: 14,
+        heartScale: 0.96,
+        abcde: '<strong>Emergency Signs:</strong> Jet-black right hemithorax with <strong>absent peripheral lung markings</strong>, visible white collapsed pleural edge, depressed right diaphragm &amp; <strong>tracheal/mediastinal shift LEFT</strong> → Immediate needle decompression + chest drain!',
+      },
+      effusion: {
+        tag: 'PA CHEST X-RAY · RIGHT PLEURAL EFFUSION',
+        badge: 'MENISCUS SIGN',
+        level: 'Right Costophrenic Blunting & Fluid Meniscus',
+        ctr: 0.46,
+        shiftX: 5,
+        heartScale: 1.0,
+        abcde: '<strong>OSCE Findings:</strong> Dense homogeneous white opacity in right lower zone with a classic <strong>concave upper meniscus</strong> blunting the right costophrenic angle (Light’s criteria: Transudate vs Exudate!).',
+      },
+      cardiomegaly: {
+        tag: 'PA CHEST X-RAY · CARDIOMEGALY & HEART FAILURE (CTR 0.61)',
+        badge: 'CTR 0.61 (>0.50!)',
+        level: 'ABCDE of Heart Failure · Enlarged Cardiac Silhouette',
+        ctr: 0.61,
+        shiftX: 0,
+        heartScale: 1.38,
+        abcde: '<strong>Heart Failure "ABCDE":</strong> <b>A</b> Alveolar bat-wing edema · <b>B</b> Kerley <b>B</b> lines (horizontal septal lines at bases) · <b>C</b> <strong>Cardiomegaly (CTR 0.61)</strong> · <b>D</b> Upper-lobe venous Diversion · <b>E</b> Small pleural Effusions!',
+      },
+      pneumonia: {
+        tag: 'PA CHEST X-RAY · RIGHT LOWER LOBE PNEUMONIA',
+        badge: 'CONSOLIDATION',
+        level: 'RLL Alveolar Consolidation + Air Bronchograms',
+        ctr: 0.45,
+        shiftX: 0,
+        heartScale: 1.0,
+        abcde: '<strong>OSCE Findings:</strong> Patchy white alveolar consolidation in Right Lower Zone with dark branching <strong>Air Bronchograms</strong> (fluid-filled alveoli surrounding air-filled bronchi) — assess severity with <strong>CURB-65</strong>!',
+      },
+    };
+    const m = caseMeta[c] || caseMeta.normal;
+    this.xrayTag.textContent = m.tag;
+    this.mmBadge.textContent = m.badge;
+    this.levelText.textContent = m.level;
+
+    // 1. Authentic X-Ray Film Dark Exposure Backdrop + Soft Torso Attenuation
+    ctx.fillStyle = '#030508';
+    ctx.fillRect(0, 0, W, H);
+    const bgGrad = ctx.createRadialGradient(cx, H * 0.48, 22, cx, H * 0.5, W * 0.46);
+    bgGrad.addColorStop(0, 'rgba(30, 38, 48, 0.52)');
+    bgGrad.addColorStop(0.75, 'rgba(12, 16, 22, 0.42)');
+    bgGrad.addColorStop(1, 'rgba(2, 4, 7, 0.95)');
+    ctx.fillStyle = bgGrad;
+    ctx.fillRect(0, 0, W, H);
+
+    // Subtle soft-tissue neck & shoulders silhouette
+    ctx.save();
+    ctx.beginPath();
+    ctx.moveTo(cx - 28, 2);
+    ctx.lineTo(cx - 32, 22);
+    ctx.quadraticCurveTo(cx - 118, 28, cx - 152, 64);
+    ctx.lineTo(cx - 156, H);
+    ctx.lineTo(cx + 156, H);
+    ctx.lineTo(cx + 152, 64);
+    ctx.quadraticCurveTo(cx + 118, 28, cx + 32, 22);
+    ctx.lineTo(cx + 28, 2);
+    ctx.closePath();
+    ctx.fillStyle = 'rgba(130, 146, 166, 0.14)';
+    ctx.fill();
+    ctx.restore();
+
+    // Helper: Patient Right Lung is on VIEWER LEFT (cx - ...); Patient Left Lung is on VIEWER RIGHT (cx + ...)!
+    const lungW = 114;
+    const shift = m.shiftX;
+
+    // 2. Bilateral Radiolucent (Dark Air-Filled) Lung Fields
+    const drawLungField = (isPatientRight) => {
+      const s = isPatientRight ? -1 : 1;
+      const baseDrop = isPatientRight && c === 'pneumothorax' ? 14 : isPatientRight ? 0 : 7;
+      ctx.save();
+      ctx.beginPath();
+      ctx.moveTo(cx + s * 14 + shift * 0.35, 34);
+      ctx.bezierCurveTo(cx + s * 62, 24, cx + s * 108, 44, cx + s * 116, 108);
+      ctx.bezierCurveTo(cx + s * 122, 148, cx + s * 118, 178 + baseDrop, cx + s * 108, 186 + baseDrop);
+      // Smooth Diaphragmatic Hemidome!
+      ctx.quadraticCurveTo(cx + s * 56, 166 + baseDrop, cx + s * 16 + shift * 0.5, 178 + baseDrop);
+      ctx.closePath();
+
+      // Jet black if Tension Pneumothorax on right, else normal dark radiolucent lung!
+      ctx.fillStyle = isPatientRight && c === 'pneumothorax' ? '#020306' : 'rgba(11, 16, 24, 0.94)';
+      ctx.fill();
+      ctx.clip();
+
+      // Delicate branching Pulmonary Vascular Markings (ABSENT outside collapsed edge in Pneumothorax!)
+      if (!(isPatientRight && c === 'pneumothorax')) {
+        ctx.strokeStyle = c === 'cardiomegaly' ? 'rgba(205, 220, 238, 0.28)' : 'rgba(176, 194, 214, 0.17)';
+        ctx.lineWidth = 1.25;
+        const hilumX = cx + s * 32 + shift * 0.4;
+        const hilumY = 98;
+        for (let b = 0; b < 9; b++) {
+          const ang = (b / 8 - 0.5) * 2.1;
+          const len = 36 + (b % 3) * 18;
+          ctx.beginPath();
+          ctx.moveTo(hilumX, hilumY);
+          ctx.quadraticCurveTo(
+            hilumX + s * Math.cos(ang) * len * 0.55,
+            hilumY + Math.sin(ang) * len * 0.55,
+            hilumX + s * Math.cos(ang) * len,
+            hilumY + Math.sin(ang) * len
+          );
+          ctx.stroke();
+        }
+      }
+
+      // PATHOLOGY OVERLAYS inside clipped lung fields!
+      if (isPatientRight && c === 'pneumothorax') {
+        // Collapsed Right Lung Stump near hilum + crisp bright white visceral pleural edge!
+        ctx.beginPath();
+        ctx.ellipse(cx - 24 + shift * 0.5, 102, 22, 42, 0.1, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(148, 164, 184, 0.46)';
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(248, 250, 252, 0.92)';
+        ctx.lineWidth = 1.8;
+        ctx.stroke();
+      }
+
+      if (isPatientRight && c === 'effusion') {
+        // Dense white homogeneous Pleural Effusion with classic CONCAVE MENISCUS climbing lateral chest wall!
+        ctx.beginPath();
+        ctx.moveTo(cx - 124, 126);
+        ctx.quadraticCurveTo(cx - 66, 158, cx - 10, 148);
+        ctx.lineTo(cx - 10, 204);
+        ctx.lineTo(cx - 124, 204);
+        ctx.closePath();
+        const efGrad = ctx.createLinearGradient(0, 128, 0, 192);
+        efGrad.addColorStop(0, 'rgba(220, 232, 246, 0.78)');
+        efGrad.addColorStop(1, 'rgba(244, 248, 255, 0.95)');
+        ctx.fillStyle = efGrad;
+        ctx.fill();
+      }
+
+      if (isPatientRight && c === 'pneumonia') {
+        // Patchy white alveolar consolidation in Right Lower Lobe + dark branching Air Bronchograms!
+        const pGrad = ctx.createRadialGradient(cx - 64, 146, 8, cx - 64, 146, 48);
+        pGrad.addColorStop(0, 'rgba(238, 245, 255, 0.88)');
+        pGrad.addColorStop(0.65, 'rgba(205, 220, 238, 0.58)');
+        pGrad.addColorStop(1, 'rgba(180, 196, 216, 0.0)');
+        ctx.fillStyle = pGrad;
+        ctx.fillRect(cx - 120, 96, 108, 96);
+        // Dark Air Bronchograms!
+        ctx.strokeStyle = 'rgba(8, 12, 20, 0.82)';
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.moveTo(cx - 42, 122); ctx.lineTo(cx - 66, 144); ctx.lineTo(cx - 82, 156);
+        ctx.moveTo(cx - 66, 144); ctx.lineTo(cx - 56, 162);
+        ctx.moveTo(cx - 54, 134); ctx.lineTo(cx - 78, 138);
+        ctx.stroke();
+      }
+
+      if (c === 'cardiomegaly') {
+        // Kerley B horizontal septal lines at peripheral lung bases + perihilar bat-wing haziness!
+        ctx.strokeStyle = 'rgba(236, 244, 255, 0.78)';
+        ctx.lineWidth = 1.2;
+        for (let k = 0; k < 4; k++) {
+          const ky = 152 + k * 7;
+          ctx.beginPath();
+          ctx.moveTo(cx + s * 108, ky);
+          ctx.lineTo(cx + s * 92, ky);
+          ctx.stroke();
+        }
+      }
+
+      ctx.restore();
+    };
+    drawLungField(true);
+    drawLungField(false);
+
+    // 3. Thoracic Vertebral Column (Radiopaque white rectangular bodies + central spinous processes)
+    ctx.save();
+    for (let v = 0; v < 9; v++) {
+      const vy = 22 + v * 19;
+      ctx.fillStyle = 'rgba(218, 228, 242, 0.34)';
+      ctx.fillRect(cx - 13, vy, 26, 15);
+      ctx.strokeStyle = 'rgba(244, 248, 255, 0.42)';
+      ctx.lineWidth = 0.9;
+      ctx.strokeRect(cx - 13, vy, 26, 15);
+      // Spinous process oval
+      ctx.beginPath();
+      ctx.ellipse(cx, vy + 7.5, 2.2, 4.2, 0, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(248, 250, 252, 0.55)';
+      ctx.fill();
+    }
+    ctx.restore();
+
+    // 4. Tracheal Air Column (Dark vertical stripe — SHIFTS AWAY in Tension Pneumothorax!)
+    ctx.save();
+    ctx.beginPath();
+    ctx.moveTo(cx + shift * 0.55, 10);
+    ctx.quadraticCurveTo(cx + shift * 0.85, 48, cx + shift * 0.9, 76);
+    ctx.strokeStyle = 'rgba(4, 7, 12, 0.92)';
+    ctx.lineWidth = 8;
+    ctx.stroke();
+    ctx.strokeStyle = 'rgba(220, 232, 246, 0.35)';
+    ctx.lineWidth = 1;
+    ctx.stroke();
+    ctx.restore();
+
+    // 5. Mediastinum, Aortic Knuckle & Cardiac Silhouette (2/3 to Patient's Left = Viewer Right!)
+    ctx.save();
+    const hSc = m.heartScale;
+    const hCx = cx + 16 + shift;
+    const hCy = 136;
+    ctx.beginPath();
+    ctx.moveTo(cx - 18 + shift * 0.6, 52);
+    // Aortic knuckle on left mediastinal border
+    ctx.quadraticCurveTo(cx + 20 + shift * 0.7, 50, cx + 22 + shift * 0.8, 72);
+    // Left Heart Border (Left Ventricle apex)
+    ctx.bezierCurveTo(cx + 38 * hSc + shift, 96, cx + 62 * hSc + shift, 134, cx + 52 * hSc + shift, 168);
+    // Inferior cardiac border on diaphragm
+    ctx.quadraticCurveTo(cx + 12 + shift, 178, cx - 26 * hSc + shift, 164);
+    // Right Heart Border (Right Atrium)
+    ctx.bezierCurveTo(cx - 34 * hSc + shift, 136, cx - 26 + shift * 0.7, 94, cx - 18 + shift * 0.6, 52);
+    ctx.closePath();
+    const hGrad = ctx.createRadialGradient(hCx, hCy, 8, hCx, hCy, 66 * hSc);
+    hGrad.addColorStop(0, 'rgba(232, 240, 250, 0.92)');
+    hGrad.addColorStop(0.8, 'rgba(205, 218, 234, 0.80)');
+    hGrad.addColorStop(1, 'rgba(182, 198, 218, 0.56)');
+    ctx.fillStyle = hGrad;
+    ctx.fill();
+    ctx.restore();
+
+    // 6. Bilateral Posterior Ribs + Clavicles (Crisp Radiopaque Bone Density!)
+    ctx.save();
+    for (let r = 0; r < 8; r++) {
+      const ry = 36 + r * 18;
+      const spread = 84 + Math.sin((r / 7) * Math.PI * 0.82) * 34;
+      [-1, 1].forEach((s) => {
+        ctx.beginPath();
+        ctx.moveTo(cx + s * 12, ry);
+        ctx.quadraticCurveTo(cx + s * (spread * 0.65), ry - 6, cx + s * spread, ry + 10);
+        ctx.strokeStyle = 'rgba(228, 238, 250, 0.34)';
+        ctx.lineWidth = 4.2;
+        ctx.lineCap = 'round';
+        ctx.stroke();
+      });
+    }
+    // Bilateral Clavicles
+    [-1, 1].forEach((s) => {
+      ctx.beginPath();
+      ctx.moveTo(cx + s * 10, 42);
+      ctx.bezierCurveTo(cx + s * 44, 34, cx + s * 78, 30, cx + s * 116, 38);
+      ctx.strokeStyle = 'rgba(244, 248, 255, 0.72)';
+      ctx.lineWidth = 4.6;
+      ctx.stroke();
+    });
+    ctx.restore();
+
+    // 7. Sub-Diaphragmatic Hepatic Density (Right) + Dark Gastric Air Bubble (Left!)
+    ctx.save();
+    ctx.fillStyle = 'rgba(218, 228, 242, 0.72)';
+    ctx.fillRect(cx - 122, 178 + (c === 'pneumothorax' ? 14 : 0), 244, H - 176);
+    // Gastric Fundus Air Bubble under Left Hemidiaphragm (Viewer Right!)
+    ctx.beginPath();
+    ctx.ellipse(cx + 68, 198, 22, 10, -0.06, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(10, 14, 22, 0.88)';
+    ctx.fill();
+    ctx.restore();
+
+    // 8. Live Cardiothoracic Ratio (CTR = Cardiac Width / Thoracic Width) Caliper Overlay!
+    if (this.showCtr) {
+      const cardL = cx - 28 * hSc + shift;
+      const cardR = cx + 56 * hSc + shift;
+      const thorL = cx - 114;
+      const thorR = cx + 114;
+      const isEnlarged = m.ctr > 0.50;
+      const col = isEnlarged ? '#f87171' : '#38bdf8';
+      ctx.save();
+      // Thoracic diameter line (dashed slate)
+      ctx.strokeStyle = 'rgba(148, 163, 184, 0.65)';
+      ctx.setLineDash([4, 3]);
+      ctx.lineWidth = 1.2;
+      ctx.beginPath(); ctx.moveTo(thorL, 164); ctx.lineTo(thorR, 164); ctx.stroke();
+      // Cardiac diameter line (bright cyan or red!)
+      ctx.setLineDash([]);
+      ctx.strokeStyle = col;
+      ctx.lineWidth = 2.0;
+      ctx.beginPath(); ctx.moveTo(cardL, 148); ctx.lineTo(cardR, 148); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(cardL, 143); ctx.lineTo(cardL, 153); ctx.moveTo(cardR, 143); ctx.lineTo(cardR, 153); ctx.stroke();
+      ctx.fillStyle = 'rgba(6, 10, 18, 0.86)';
+      ctx.fillRect(cx - 48, 128, 96, 14);
+      ctx.font = '700 9.5px JetBrains Mono, monospace';
+      ctx.fillStyle = col;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(`CTR = ${m.ctr.toFixed(2)} ${isEnlarged ? '(HIGH!)' : '(NORM)'}`, cx, 135);
+      ctx.restore();
+    }
+
+    // 9. Crisp Clinical Annotations when Labels ON
+    if (this.showSliceLabels) {
+      const drawTag = (tx, ty, txt, alert = false) => {
+        ctx.font = '600 9px Inter, system-ui, sans-serif';
+        const tw = ctx.measureText(txt).width + 8;
+        ctx.fillStyle = alert ? 'rgba(220, 38, 38, 0.90)' : 'rgba(9, 14, 24, 0.82)';
+        ctx.fillRect(tx - tw * 0.5, ty - 6.5, tw, 13);
+        ctx.fillStyle = '#f8fafc';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(txt, tx, ty + 0.4);
+      };
+      drawTag(cx + shift * 0.8, 22, c === 'pneumothorax' ? 'Trachea Shifted Left!' : 'Trachea (Midline)', c === 'pneumothorax');
+      drawTag(cx + 76, 200, 'Gastric Bubble', false);
+      drawTag(cx - 72, 186, 'Liver / R Dome', false);
+      if (c === 'pneumothorax') {
+        drawTag(cx - 82, 82, 'Absent Lung Markings!', true);
+        drawTag(cx - 28, 102, 'Collapsed Edge', true);
+      } else if (c === 'effusion') {
+        drawTag(cx - 74, 148, 'Fluid Meniscus Sign', true);
+      } else if (c === 'pneumonia') {
+        drawTag(cx - 72, 142, 'Air Bronchograms', true);
+      } else if (c === 'cardiomegaly') {
+        drawTag(cx + 96, 160, 'Kerley B Lines', true);
+      } else {
+        drawTag(cx - 76, 94, 'Right Lung', false);
+        drawTag(cx + 78, 94, 'Left Lung', false);
+      }
+    }
+
+    // Hospital Lead Film Markers (R on viewer left, L + PA ERECT on viewer right!)
+    ctx.font = '700 11px JetBrains Mono, monospace';
+    ctx.fillStyle = 'rgba(226, 232, 240, 0.86)';
+    ctx.textAlign = 'left';
+    ctx.fillText('R', 12, 24);
+    ctx.textAlign = 'right';
+    ctx.fillText('L · PA', W - 12, 24);
+
+    // Update bottom clinical ABCDE report!
+    this.footer.innerHTML = `<span class="rad-foot-hint">${m.abcde}</span>`;
+  }
+
   render(axis = this.axis, pos = this.pos, selectedOrganId = this.selectedOrganId) {
     this.axis = axis;
     this.pos = pos;
     this.selectedOrganId = selectedOrganId;
     if (this.container.classList.contains('hidden')) return;
+
+    if (this.viewModality === 'xray') {
+      this._drawXrayRadiograph();
+      return;
+    }
 
     const mm = axis === 'axial' ? Math.round((pos + 0.91) * 1000) : Math.round(pos * 1000);
     const levelInfo =
