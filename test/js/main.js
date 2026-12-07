@@ -6,7 +6,7 @@ import { lookupStructureInfo } from './data/structureFunctions.js?v=40';
 import { MUSCLE_OIIA_BANK } from './data/muscleOiiaData.js?v=42';
 import { CRANIAL_NERVES_12 } from './data/cranialNervesData.js?v=42';
 import { SurgicalVideoPlayer } from './ui/surgicalVideoPlayer.js?v=14';
-import { RadiologySliceViewer, RADIOLOGY_PROFILES } from './ui/radiologySliceViewer.js?v=42';
+import { RadiologySliceViewer, RADIOLOGY_PROFILES } from './ui/radiologySliceViewer.js?v=44';
 
 // === DOM ===
 const viewport = document.getElementById('viewport');

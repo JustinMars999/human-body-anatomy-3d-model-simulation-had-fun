@@ -1087,11 +1087,81 @@ body.dark-mode .clinical-box h4 {
   border-color: #38bdf8;
 }
 
+.rad-pacs-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 5px 8px;
+  margin-bottom: 6px;
+}
+
 .rad-landmarks-row {
   display: flex;
   flex-wrap: wrap;
   gap: 4px;
+}
+
+.rad-window-row {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+}
+
+.rad-w-lbl {
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  font-weight: 700;
+  color: #94a3b8;
+  letter-spacing: 0.04em;
+}
+
+.rad-w-btn {
+  padding: 2px 6px;
+  border-radius: 6px;
+  border: 1px solid rgba(148, 163, 184, 0.28);
+  background: rgba(15, 23, 42, 0.85);
+  color: #cbd5e1;
+  font-family: var(--font-mono);
+  font-size: 9.6px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.rad-w-btn:hover {
+  border-color: #38bdf8;
+  color: #fff;
+}
+
+.rad-w-btn.active {
+  background: #0284c7;
+  border-color: #38bdf8;
+  color: #fff;
+}
+
+.rad-spotter-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 5px 9px;
   margin-bottom: 6px;
+  border-radius: 8px;
+  background: rgba(14, 165, 233, 0.16);
+  border: 1px solid rgba(56, 189, 248, 0.45);
+  color: #e0f2fe;
+  font-size: 11px;
+}
+
+.rad-spotter-bar.hidden {
+  display: none;
+}
+
+.rad-spotter-meta {
+  font-family: var(--font-mono);
+  font-size: 10.4px;
+  color: #bae6fd;
+  white-space: nowrap;
 }
 
 .rad-lm-btn {
