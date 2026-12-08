@@ -1,0 +1,953 @@
+import { MaleAnatomyEngine } from './engine/MaleAnatomyEngine.js?v=11';
+import {
+  STRUCTURE_DICT,
+  CIRCUMCISION_STYLES,
+  CIRCUMCISION_CLINICAL_OVERVIEW,
+  PROFESSOR_CLASS_STAGES,
+  COMPARISON_TABLE,
+  SCROTAL_LAYERS,
+  PHIMOSIS_GRADES,
+  WHO_METHODS,
+  OSCE_QUIZ,
+} from './data/clinicalData.js?v=10';
+
+const viewport = document.getElementById('viewport');
+const hoverTooltip = document.getElementById('hoverTooltip');
+const loadPill = document.getElementById('loadPill');
+const loadText = document.getElementById('loadText');
+const leftPanel = document.getElementById('leftPanel');
+const rightPanel = document.getElementById('rightPanel');
+const leftPanelTitle = document.getElementById('leftPanelTitle');
+const leftPanelBody = document.getElementById('leftPanelBody');
+const rightPanelTitle = document.getElementById('rightPanelTitle');
+const rightPanelBody = document.getElementById('rightPanelBody');
+const bottomDock = document.getElementById('bottomDock');
+const classDock = document.getElementById('classDock');
+const startClassBtn = document.getElementById('startClassBtn');
+const reopenLeftBtn = document.getElementById('reopenLeftBtn');
+const reopenRightBtn = document.getElementById('reopenRightBtn');
+
+let currentMode = 'pelvis';
+let selectedStructKey = 'glans';
+let quizIdx = 0;
+let quizScore = 0;
+let quizAnswered = new Map();
+let classActive = false;
+let classStageIdx = 0;
+let classVoiceOn = false;
+
+// Dynamically keep sidebars & floating pills cleanly BELOW the topbar at every viewport width!
+const topbarEl = document.querySelector('.topbar');
+function syncTopbarOffset() {
+  if (!topbarEl) return;
+  const rect = topbarEl.getBoundingClientRect();
+  document.documentElement.style.setProperty('--topbar-offset', `${Math.ceil(rect.bottom + 10)}px`);
+}
+if (topbarEl && typeof ResizeObserver !== 'undefined') {
+  new ResizeObserver(syncTopbarOffset).observe(topbarEl);
+}
+window.addEventListener('resize', syncTopbarOffset);
+syncTopbarOffset();
+
+// Hover Tooltip Listener (strictly suppressed when pointer is over side panels or topbar!)
+let pointerOverUi = false;
+[leftPanel, rightPanel, topbarEl, bottomDock, classDock].forEach((el) => {
+  if (!el) return;
+  el.addEventListener('pointerenter', () => {
+    pointerOverUi = true;
+    hoverTooltip.classList.remove('visible');
+  });
+  el.addEventListener('pointerleave', () => {
+    pointerOverUi = false;
+  });
+});
+
+window.addEventListener('male-atlas-hover', (e) => {
+  const d = e.detail;
+  if (!d || pointerOverUi) {
+    hoverTooltip.classList.remove('visible');
+    return;
+  }
+  hoverTooltip.innerHTML = `<div class="hover-tooltip-title">${d.title}</div><div class="hover-tooltip-body">${d.body}</div>`;
+  hoverTooltip.style.left = `${Math.min(window.innerWidth - 285, d.x + 14)}px`;
+  hoverTooltip.style.top = `${Math.min(window.innerHeight - 95, d.y + 14)}px`;
+  hoverTooltip.classList.add('visible');
+});
+
+const engine = new MaleAnatomyEngine(viewport, {
+  onLoadStatus(msg, busy) {
+    loadText.textContent = msg;
+    if (busy) {
+      loadPill.classList.remove('hidden');
+    } else {
+      setTimeout(() => loadPill.classList.add('hidden'), 1200);
+    }
+  },
+  onSelectStructure(key) {
+    if (!STRUCTURE_DICT[key]) return;
+    selectedStructKey = key;
+    if (currentMode === 'pelvis' || currentMode === 'compare' || currentMode === 'layers') {
+      renderRightPanel();
+    }
+  },
+  onWhoAutoStage() {
+    if (currentMode === 'methods') {
+      renderLeftPanel();
+      renderRightPanel();
+    }
+  },
+});
+
+// ============================================================================
+// HELPER: RENDER STRUCTURE INSPECTOR CARD
+// ============================================================================
+function renderStructInspectorCard(key) {
+  const info = STRUCTURE_DICT[key] || STRUCTURE_DICT.glans;
+  return `
+    <div class="info-card">
+      <div class="badge-row">
+        <span class="badge">${info.source}</span>
+      </div>
+      <h3>${info.title}</h3>
+      <div class="latin-tag">${info.latin}</div>
+      <p>${info.summary}</p>
+      <h4>Surgical &amp; Clinical Landmarks</h4>
+      <ul>${info.landmarks.map((l) => `<li>${l}</li>`).join('')}</ul>
+    </div>
+    <div class="info-card amber">
+      <h4>💡 High-Yield Clinical Pearl</h4>
+      <p>${info.pearl}</p>
+    </div>
+  `;
+}
+
+// ============================================================================
+// RENDER LEFT PANEL (MODE-SPECIFIC 3D CONTROLS)
+// ============================================================================
+function renderLeftPanel() {
+  if (currentMode === 'pelvis') {
+    const mod = engine.modules.pelvis;
+    const st = mod.state;
+    leftPanelTitle.textContent = 'Full 3D Pelvis Dissection';
+
+    const layerDefs = [
+      { key: 'pelvis', name: 'Bony Pelvis (NIH CT)', color: '#94a3b8' },
+      { key: 'bodyContour', name: 'Pelvic Body Contour (NIH CT)', color: '#d9b39c' },
+      { key: 'viscera', name: 'Bladder, Prostate & Rectum', color: '#e11d48' },
+      { key: 'skin', name: 'External Skin & Scrotum', color: '#d9a184' },
+      { key: 'erectile', name: 'Corpora Cavernosa & Spongiosum', color: '#be123c' },
+      { key: 'gonads', name: 'Testes, Epididymis & Vas', color: '#0f766e' },
+      { key: 'vascular', name: 'Arteries, Pampiniform & NVB', color: '#2563eb' },
+      { key: 'muscles', name: 'Perineal Muscles & Body', color: '#b91c1c' },
+    ];
+
+    leftPanelBody.innerHTML = `
+      <div class="section-label">Prepuce Anatomical State</div>
+      <div class="seg-switch">
+        <button class="chip-btn ${!st.circumcised ? 'active' : ''}" id="pelvisIntactBtn">Uncircumcised</button>
+        <button class="chip-btn ${st.circumcised ? 'active' : ''}" id="pelvisCircBtn">Circumcised</button>
+      </div>
+
+      ${
+        !st.circumcised
+          ? `<div class="slider-card">
+              <div class="slider-top"><span>Foreskin Retraction</span><span class="slider-val" id="pRetVal">${Math.round(st.retraction * 100)}%</span></div>
+              <div class="slider-row"><span>Covered</span><input type="range" id="pRetSlider" min="0" max="1" step="0.02" value="${st.retraction}"/><span>Retracted</span></div>
+            </div>`
+          : ''
+      }
+
+      <div class="section-label">Dissection &amp; 360° Controls</div>
+      <div class="slider-card">
+        <div class="slider-top"><span>Explode Anatomical Layers</span><span class="slider-val" id="pExpVal">${Math.round(st.explode * 100)}%</span></div>
+        <div class="slider-row"><span>0%</span><input type="range" id="pExpSlider" min="0" max="1" step="0.02" value="${st.explode}"/><span>100%</span></div>
+      </div>
+      <div class="slider-card">
+        <div class="slider-top"><span>360° Turntable Rotation</span><span class="slider-val" id="turnVal">0°</span></div>
+        <div class="slider-row"><span>0°</span><input type="range" id="turnSlider" min="0" max="360" step="1" value="0"/><span>360°</span></div>
+      </div>
+
+      <div class="section-label">3D Slicing Planes (CT Cross-Section)</div>
+      <div class="slider-card">
+        <div class="slider-top">
+          <label><input type="checkbox" id="sagChk" ${st.sliceSagittal ? 'checked' : ''}/> Sagittal Cutaway</label>
+          <span class="slider-val">${st.sliceSagVal.toFixed(2)}</span>
+        </div>
+        <input type="range" id="sagRng" min="-0.45" max="0.45" step="0.02" value="${st.sliceSagVal}" />
+      </div>
+      <div class="slider-card">
+        <div class="slider-top">
+          <label><input type="checkbox" id="axChk" ${st.sliceAxial ? 'checked' : ''}/> Axial Horizontal Slice</label>
+          <span class="slider-val">${st.sliceAxialVal.toFixed(2)}</span>
+        </div>
+        <input type="range" id="axRng" min="-0.9" max="0.9" step="0.02" value="${st.sliceAxialVal}" />
+      </div>
+
+      <div class="section-label">Organ Layers (On · Ghost · Off)</div>
+      ${layerDefs
+        .map(
+          (l) => `
+          <div class="layer-item">
+            <div class="layer-label"><span class="layer-dot" style="background:${l.color}"></span><span>${l.name}</span></div>
+            <div class="tri-btns">
+              <button class="tri-btn ${st.layerModes[l.key] === 'on' ? 'active' : ''}" data-lk="${l.key}" data-lm="on">On</button>
+              <button class="tri-btn ${st.layerModes[l.key] === 'ghost' ? 'active' : ''}" data-lk="${l.key}" data-lm="ghost">Ghost</button>
+              <button class="tri-btn ${st.layerModes[l.key] === 'off' ? 'active' : ''}" data-lk="${l.key}" data-lm="off">Off</button>
+            </div>
+          </div>`
+        )
+        .join('')}
+    `;
+
+    document.getElementById('pelvisIntactBtn').onclick = () => { mod.setCircumcised(false); renderLeftPanel(); };
+    document.getElementById('pelvisCircBtn').onclick = () => { mod.setCircumcised(true); renderLeftPanel(); };
+    document.getElementById('pRetSlider')?.addEventListener('input', (e) => {
+      mod.setRetraction(e.target.value);
+      document.getElementById('pRetVal').textContent = `${Math.round(e.target.value * 100)}%`;
+    });
+    document.getElementById('pExpSlider').addEventListener('input', (e) => {
+      mod.setExplode(e.target.value);
+      document.getElementById('pExpVal').textContent = `${Math.round(e.target.value * 100)}%`;
+    });
+    document.getElementById('turnSlider').addEventListener('input', (e) => {
+      engine.setTurntableDeg(Number(e.target.value));
+      document.getElementById('turnVal').textContent = `${e.target.value}°`;
+    });
+    const sagChk = document.getElementById('sagChk');
+    const sagRng = document.getElementById('sagRng');
+    sagChk.onchange = () => mod.setSlice('sagittal', sagChk.checked, Number(sagRng.value));
+    sagRng.oninput = () => mod.setSlice('sagittal', sagChk.checked, Number(sagRng.value));
+    const axChk = document.getElementById('axChk');
+    const axRng = document.getElementById('axRng');
+    axChk.onchange = () => mod.setSlice('axial', axChk.checked, Number(axRng.value));
+    axRng.oninput = () => mod.setSlice('axial', axChk.checked, Number(axRng.value));
+
+    leftPanelBody.querySelectorAll('.tri-btn').forEach((btn) => {
+      btn.onclick = () => {
+        mod.setLayerMode(btn.dataset.lk, btn.dataset.lm);
+        renderLeftPanel();
+      };
+    });
+  } else if (currentMode === 'compare') {
+    const mod = engine.modules.compare;
+    const st = mod.state;
+    const isExam = st.viewMode === 'frenulum_exam';
+    leftPanelTitle.textContent = isExam ? 'Ventral Foreskin & Frenulum' : 'Intact vs. Circumcised Lab';
+
+    leftPanelBody.innerHTML = `
+      <div class="section-label">Clinical Examination Mode</div>
+      <div class="seg-switch">
+        <button class="chip-btn ${!isExam ? 'active' : ''}" id="cmpSideBtn">Side-by-Side</button>
+        <button class="chip-btn ${isExam ? 'active' : ''}" id="cmpFrenBtn">🔍 Foreskin &amp; Frenulum</button>
+      </div>
+
+      ${
+        isExam
+          ? `
+        <div class="section-label">Ventral Foreskin Lift &amp; Frenulum Exam</div>
+        <div class="slider-card">
+          <div class="slider-top"><span>Ventral Foreskin Tent / Lift</span><span class="slider-val" id="vTentVal">${Math.round(st.ventralTent * 100)}%</span></div>
+          <div class="slider-row"><span>Relaxed</span><input type="range" id="vTentSlider" min="0" max="1" step="0.02" value="${st.ventralTent}"/><span>Lifted</span></div>
+        </div>
+        <div class="info-card teal">
+          <h4>Ventral Penis &amp; Foreskin Landmarks</h4>
+          <ul>
+            <li><strong>Glans of Penis:</strong> Ventral bilateral lobes flanking the midline frenular groove.</li>
+            <li><strong>External Urethral Opening:</strong> Recessed vertical meatal slit at the distal ventral tip.</li>
+            <li><strong>Frenulum:</strong> Elastic triangular mucosal web anchoring inner foreskin below meatus (houses the <strong>Frenular Artery</strong>).</li>
+            <li><strong>Foreskin:</strong> Outer cutaneous skin + glistening pink inner mucosal lamina &amp; ridged band.</li>
+            <li><strong>Bulbospongiosus &amp; Scrotum:</strong> Ventral median raphe overlying corpus spongiosum &amp; bulbospongiosus into bilobed scrotum.</li>
+          </ul>
+        </div>
+      `
+          : `
+        <div class="section-label">Left Model: Uncircumcised (Intact)</div>
+        <div class="slider-card">
+          <div class="slider-top"><span>Prepuce Retraction</span><span class="slider-val" id="cRetVal">${Math.round(st.retraction * 100)}%</span></div>
+          <div class="slider-row"><span>Covered</span><input type="range" id="cRetSlider" min="0" max="1" step="0.02" value="${st.retraction}"/><span>Retracted</span></div>
+          <div class="chip-grid" style="margin-top:4px">
+            <button class="chip-btn" id="ret0Btn">Flaccid Covered</button>
+            <button class="chip-btn" id="ret100Btn">Fully Retracted</button>
+          </div>
+        </div>
+
+        <div class="section-label">Right Model: Circumcision Types (Cuts)</div>
+        <div class="seg-switch">
+          ${CIRCUMCISION_STYLES.map(
+            (s) => `<button class="chip-btn ${st.styleId === s.id ? 'active' : ''}" data-cstyle="${s.id}">${s.name}</button>`
+          ).join('')}
+        </div>
+
+        <div class="section-label">Surgical Anatomy &amp; Clinical Findings</div>
+        <div class="seg-switch">
+          <button class="chip-btn ${st.frenulumPreserved ? 'active' : ''}" id="frenKeepBtn">Frenulum Intact</button>
+          <button class="chip-btn ${!st.frenulumPreserved ? 'active' : ''}" id="frenRemBtn">Frenulum Ablated</button>
+        </div>
+        <div class="chip-grid">
+          <button class="chip-btn ${st.clinicalVariant === 'normal' ? 'active' : ''}" data-cvar="normal">Normal Healed</button>
+          <button class="chip-btn ${st.clinicalVariant === 'meatal_stenosis' ? 'active' : ''}" data-cvar="meatal_stenosis">Meatal Stenosis</button>
+          <button class="chip-btn ${st.clinicalVariant === 'prominent_scar' ? 'active' : ''}" data-cvar="prominent_scar">Prominent Scar</button>
+        </div>
+        <button class="btn ${st.fasciaCutaway ? 'btn-primary' : ''}" id="fasciaCutBtn">
+          ${st.fasciaCutaway ? '✓ Dorsal Fascial Window ON' : '+ Show Dorsal Fascia & NVB Cutaway'}
+        </button>
+
+        <div class="info-card teal" style="margin-top:4px">
+          <h4>Active Style Clinical Notes</h4>
+          ${(() => {
+            const cur = CIRCUMCISION_STYLES.find((x) => x.id === st.styleId);
+            return `<p><strong>${cur.name}</strong> (Mucosal cuff: <strong>${cur.cuffMm}</strong>)</p><p>${cur.clinicalNote}</p><p>${cur.whoContext}</p>`;
+          })()}
+        </div>
+      `
+      }
+    `;
+
+    document.getElementById('cmpSideBtn').onclick = () => {
+      mod.setViewMode('side_by_side');
+      engine.setShowLabels(engine.showLabels);
+      engine.flyTo(mod.presets.anterior.pos, mod.presets.anterior.target, 0.55);
+      renderLeftPanel();
+    };
+    document.getElementById('cmpFrenBtn').onclick = () => {
+      mod.setViewMode('frenulum_exam');
+      engine.setShowLabels(engine.showLabels);
+      engine.flyTo(mod.presets.frenulum_close.pos, mod.presets.frenulum_close.target, 0.55);
+      selectedStructKey = 'prepuce';
+      renderLeftPanel();
+      renderRightPanel();
+    };
+
+    if (isExam) {
+      document.getElementById('vTentSlider').oninput = (e) => {
+        mod.setVentralTent(e.target.value);
+        document.getElementById('vTentVal').textContent = `${Math.round(e.target.value * 100)}%`;
+      };
+    } else {
+      document.getElementById('cRetSlider').oninput = (e) => {
+        mod.setRetraction(e.target.value);
+        document.getElementById('cRetVal').textContent = `${Math.round(e.target.value * 100)}%`;
+      };
+      document.getElementById('ret0Btn').onclick = () => { mod.setRetraction(0); renderLeftPanel(); };
+      document.getElementById('ret100Btn').onclick = () => { mod.setRetraction(1); renderLeftPanel(); };
+      leftPanelBody.querySelectorAll('[data-cstyle]').forEach((b) => {
+        b.onclick = () => { mod.setStyle(b.dataset.cstyle); renderLeftPanel(); };
+      });
+      document.getElementById('frenKeepBtn').onclick = () => { mod.setFrenulumPreserved(true); renderLeftPanel(); };
+      document.getElementById('frenRemBtn').onclick = () => { mod.setFrenulumPreserved(false); renderLeftPanel(); };
+      leftPanelBody.querySelectorAll('[data-cvar]').forEach((b) => {
+        b.onclick = () => { mod.setClinicalVariant(b.dataset.cvar); renderLeftPanel(); };
+      });
+      document.getElementById('fasciaCutBtn').onclick = () => { mod.setFasciaCutaway(!st.fasciaCutaway); renderLeftPanel(); };
+    }
+  } else if (currentMode === 'layers') {
+    const mod = engine.modules.layers;
+    const st = mod.state;
+    leftPanelTitle.textContent = '7-Layer Scrotal Dissection';
+
+    leftPanelBody.innerHTML = `
+      <div class="section-label">Surgical Layer Peeler (Superficial → Deep)</div>
+      <div class="slider-card">
+        <div class="slider-top"><span>Dissection Depth</span><span class="slider-val">Layer ${st.peelDepth} / 7</span></div>
+        <div class="slider-row"><span>1 Skin</span><input type="range" id="peelSlider" min="1" max="7" step="1" value="${st.peelDepth}"/><span>7 Testis</span></div>
+      </div>
+
+      <div class="section-label">Pathology Simulations</div>
+      <div class="seg-switch">
+        <button class="chip-btn ${st.hydrocele ? 'active' : ''}" id="hydroBtn">Hydrocele Fluid</button>
+        <button class="chip-btn ${st.varicocele ? 'active' : ''}" id="variBtn">Varicocele (Left)</button>
+      </div>
+
+      <div class="section-label">Tap Any Layer to Jump</div>
+      ${SCROTAL_LAYERS.map(
+        (l) => `
+        <button class="step-item ${st.peelDepth === l.layer ? 'active' : ''}" data-layer="${l.layer}">
+          <span class="step-num" style="background:${l.color}; color:#0f172a">${l.layer}</span>
+          <div>
+            <div class="step-title">${l.name}</div>
+            <div class="step-sub">Homologue: ${l.homologue}</div>
+          </div>
+        </button>`
+      ).join('')}
+    `;
+
+    document.getElementById('peelSlider').oninput = (e) => {
+      mod.setPeelDepth(Number(e.target.value));
+      renderLeftPanel();
+      renderRightPanel();
+    };
+    document.getElementById('hydroBtn').onclick = () => { mod.setHydrocele(!st.hydrocele); renderLeftPanel(); };
+    document.getElementById('variBtn').onclick = () => { mod.setVaricocele(!st.varicocele); renderLeftPanel(); };
+    leftPanelBody.querySelectorAll('[data-layer]').forEach((b) => {
+      b.onclick = () => {
+        mod.setPeelDepth(Number(b.dataset.layer));
+        renderLeftPanel();
+        renderRightPanel();
+      };
+    });
+  } else if (currentMode === 'phimosis') {
+    const mod = engine.modules.phimosis;
+    const st = mod.state;
+    leftPanelTitle.textContent = 'Phimosis & Paraphimosis';
+
+    leftPanelBody.innerHTML = `
+      <div class="section-label">Kikiros Retractability Scale (NHS / BAUS)</div>
+      ${PHIMOSIS_GRADES.map(
+        (g) => `
+        <button class="step-item ${g.urgent ? 'urgent' : ''} ${st.gradeId === g.id ? 'active' : ''}" data-grade="${g.id}">
+          <span class="step-num">${g.id === 'paraphimosis' ? '!' : g.id === 'bxo' ? 'LS' : g.id.replace('k', '')}</span>
+          <div>
+            <div class="step-title">${g.grade} · ${g.title}</div>
+            <div class="step-sub">${g.category}</div>
+          </div>
+        </button>`
+      ).join('')}
+    `;
+
+    leftPanelBody.querySelectorAll('[data-grade]').forEach((b) => {
+      b.onclick = () => {
+        mod.setGrade(b.dataset.grade);
+        renderLeftPanel();
+        renderRightPanel();
+      };
+    });
+  } else if (currentMode === 'methods') {
+    const mod = engine.modules.methods;
+    const st = mod.state;
+    const activeM = WHO_METHODS.find((m) => m.id === st.methodId) || WHO_METHODS[0];
+    leftPanelTitle.textContent = 'WHO & NHS Surgical Methods';
+
+    leftPanelBody.innerHTML = `
+      <div class="section-label">Select Clinical Technique (6 Methods)</div>
+      ${WHO_METHODS.map(
+        (m) => `
+        <button class="step-item ${st.methodId === m.id ? 'active' : ''}" data-who="${m.id}">
+          <span class="step-num">${m.name.slice(0, 2)}</span>
+          <div>
+            <div class="step-title">${m.name.slice(5)}</div>
+            <div class="step-sub">${m.org}</div>
+          </div>
+        </button>`
+      ).join('')}
+
+      <div class="section-label">Interactive Surgical Stage (1–5)</div>
+      <div class="seg-switch">
+        <button class="btn btn-primary" id="whoPlayBtn">${st.playing ? '⏸ Pause Auto-Play' : '▶ Auto-Play Steps'}</button>
+        <button class="btn" id="whoNextBtn">Next Stage →</button>
+      </div>
+      ${activeM.steps
+        .map(
+          (step, idx) => `
+        <button class="step-item ${st.stage === idx ? 'active' : ''}" data-wstage="${idx}">
+          <span class="step-num">${idx + 1}</span>
+          <div><div class="step-title">${step.title.replace(/^\d+\.\s*/, '')}</div></div>
+        </button>`
+        )
+        .join('')}
+    `;
+
+    leftPanelBody.querySelectorAll('[data-who]').forEach((b) => {
+      b.onclick = () => { mod.setMethod(b.dataset.who); renderLeftPanel(); renderRightPanel(); };
+    });
+    leftPanelBody.querySelectorAll('[data-wstage]').forEach((b) => {
+      b.onclick = () => { mod.setPlaying(false); mod.setStage(Number(b.dataset.wstage)); renderLeftPanel(); renderRightPanel(); };
+    });
+    document.getElementById('whoPlayBtn').onclick = () => { mod.setPlaying(!st.playing); renderLeftPanel(); };
+    document.getElementById('whoNextBtn').onclick = () => { mod.setPlaying(false); mod.setStage((st.stage + 1) % 5); renderLeftPanel(); renderRightPanel(); };
+  } else if (currentMode === 'quiz') {
+    leftPanelTitle.textContent = 'Doctor / OSCE Exam Tracker';
+    leftPanelBody.innerHTML = `
+      <div class="info-card teal">
+        <h3>Male Urology &amp; Anatomy OSCE</h3>
+        <p>15 clinical Single-Best-Answer (SBA) stations aligned with <strong>NHS</strong>, <strong>BAUS</strong>, <strong>WHO VMMC</strong> &amp; <strong>MRCS</strong> curricula.</p>
+        <p><strong>Progress:</strong> ${quizAnswered.size} / ${OSCE_QUIZ.length} answered</p>
+        <p><strong>Score:</strong> ${quizScore} / ${quizAnswered.size || 0}</p>
+      </div>
+      <button class="btn btn-primary" id="resetQuizBtn">↻ Restart All 15 Stations</button>
+      <div class="section-label">Jump to Station</div>
+      <div class="chip-grid">
+        ${OSCE_QUIZ.map((_, i) => {
+          const ans = quizAnswered.get(i);
+          const cls = i === quizIdx ? 'active' : '';
+          const mark = ans === undefined ? '' : ans.correct ? ' ✓' : ' ✗';
+          return `<button class="chip-btn ${cls}" data-qjump="${i}">Q${i + 1}${mark}</button>`;
+        }).join('')}
+      </div>
+    `;
+    document.getElementById('resetQuizBtn').onclick = () => {
+      quizIdx = 0;
+      quizScore = 0;
+      quizAnswered.clear();
+      renderLeftPanel();
+      renderRightPanel();
+    };
+    leftPanelBody.querySelectorAll('[data-qjump]').forEach((b) => {
+      b.onclick = () => { quizIdx = Number(b.dataset.qjump); renderLeftPanel(); renderRightPanel(); };
+    });
+  }
+}
+
+// ============================================================================
+// RENDER RIGHT PANEL (CLINICAL REFERENCE, NHS/WHO GUIDELINES & OSCE QUIZ)
+// ============================================================================
+function renderRightPanel() {
+  if (currentMode === 'pelvis') {
+    rightPanelTitle.textContent = '📋 Clinical Anatomy Inspector';
+    rightPanelBody.innerHTML = `
+      <div class="badge-row">
+        <span class="badge nhs">NHS / BAUS Aligned</span>
+        <span class="badge who">WHO Reference</span>
+        <span class="badge">NIH Visible Human CT</span>
+      </div>
+      ${renderStructInspectorCard(selectedStructKey)}
+      <div class="section-label">Quick Jump Structures</div>
+      <div class="chip-grid">
+        ${Object.entries(STRUCTURE_DICT)
+          .slice(0, 12)
+          .map(([k, v]) => `<button class="chip-btn ${k === selectedStructKey ? 'active' : ''}" data-skey="${k}">${v.title.split('(')[0].trim()}</button>`)
+          .join('')}
+      </div>
+    `;
+    rightPanelBody.querySelectorAll('[data-skey]').forEach((b) => {
+      b.onclick = () => { selectedStructKey = b.dataset.skey; renderRightPanel(); };
+    });
+  } else if (currentMode === 'compare') {
+    rightPanelTitle.textContent = '📋 Intact vs. Circumcised (NHS/WHO)';
+    rightPanelBody.innerHTML = `
+      <div class="badge-row">
+        <span class="badge nhs">NHS UK Clinical Data</span>
+        <span class="badge who">WHO VMMC Evidence</span>
+      </div>
+      <div class="info-card">
+        <h3>Clinical Cut Classification (2×2 Matrix)</h3>
+        <ul>
+          <li><strong>Position (High vs. Low):</strong> Determined by how far from the glans corona the scar line is placed — <em>Low</em> = few mm (minimal inner foreskin); <em>High</em> = 1–5 cm (wide inner mucosal band preserved).</li>
+          <li><strong>Tightness (Tight vs. Loose):</strong> Determined by total shaft skin removed — <em>Tight</em> = smooth &amp; taut; <em>Loose</em> = mobile circumferential folds when flaccid.</li>
+        </ul>
+      </div>
+      <table class="clinical-table">
+        <thead>
+          <tr><th>Clinical Feature</th><th>Uncircumcised</th><th>Circumcised</th></tr>
+        </thead>
+        <tbody>
+          ${COMPARISON_TABLE.map((r) => `<tr><td><strong>${r.feature}</strong></td><td>${r.intact}</td><td>${r.circumcised}</td></tr>`).join('')}
+        </tbody>
+      </table>
+      ${renderStructInspectorCard(selectedStructKey)}
+    `;
+  } else if (currentMode === 'layers') {
+    const depth = engine.modules.layers.state.peelDepth;
+    const curLayer = SCROTAL_LAYERS[depth - 1] || SCROTAL_LAYERS[0];
+    rightPanelTitle.textContent = '📋 Scrotal & Fascial Layers';
+    rightPanelBody.innerHTML = `
+      <div class="badge-row">
+        <span class="badge">Thieme / IMAIOS Dissection</span>
+        <span class="badge nhs">Urology Emergency Signs</span>
+      </div>
+      <div class="info-card teal">
+        <h3>Layer ${curLayer.layer}: ${curLayer.name}</h3>
+        <div class="latin-tag">${curLayer.latin} · Abdominal Homologue: ${curLayer.homologue}</div>
+        <p>${curLayer.summary}</p>
+        <p><strong>Clinical Significance:</strong> ${curLayer.clinical}</p>
+      </div>
+      <div class="info-card rose">
+        <h4>🚨 Acute Scrotum Red Flags (NHS / BAUS)</h4>
+        <ul>
+          <li><strong>Testicular Torsion:</strong> Sudden severe pain, high-riding transverse testis, <em>absent cremasteric reflex</em> → Surgical exploration within <strong>6 hours</strong>!</li>
+          <li><strong>Hydrocele:</strong> Painless fluid in Tunica Vaginalis → <em>transilluminates</em> cleanly.</li>
+          <li><strong>Varicocele:</strong> Dilated pampiniform plexus ("bag of worms"), ~90% Left-sided (90° left renal vein drainage).</li>
+        </ul>
+      </div>
+      ${renderStructInspectorCard(selectedStructKey)}
+    `;
+  } else if (currentMode === 'phimosis') {
+    const cur = PHIMOSIS_GRADES.find((g) => g.id === engine.modules.phimosis.state.gradeId) || PHIMOSIS_GRADES[0];
+    rightPanelTitle.textContent = '📋 NHS Phimosis & Paraphimosis';
+    rightPanelBody.innerHTML = `
+      <div class="badge-row">
+        <span class="badge nhs">NHS Commissioning Pathway</span>
+        <span class="badge ${cur.urgent ? 'urgent' : 'who'}">${cur.category}</span>
+      </div>
+      <div class="info-card ${cur.urgent ? 'rose' : ''}">
+        <h3>${cur.grade} — ${cur.title}</h3>
+        <p><strong>Clinical Examination Appearance:</strong> ${cur.appearance}</p>
+        <p><strong>NHS / BAUS Management Pathway:</strong> ${cur.nhsPathway}</p>
+        <p><strong>Clinical Note:</strong> ${cur.differential}</p>
+      </div>
+      <div class="info-card green">
+        <h4>NHS Summary: Physiological vs. Pathological</h4>
+        <ul>
+          <li><strong>Physiological Phimosis:</strong> Normal in infants &amp; young boys (soft, pink, non-scarred orifice). Resolves naturally by puberty in &gt;95%. <strong>Never forcibly retract!</strong></li>
+          <li><strong>First-Line Medical (NHS):</strong> Topical high-potency corticosteroid (Betamethasone / Clobetasol 0.05%) for 4–8 weeks + gentle daily stretching.</li>
+          <li><strong>Strict NHS Surgical Indications:</strong> Established BXO (Lichen Sclerosus), failed topical steroid therapy, recurrent severe balanoposthitis, or recurrent UTIs with urinary tract anomaly.</li>
+        </ul>
+      </div>
+    `;
+  } else if (currentMode === 'methods') {
+    const st = engine.modules.methods.state;
+    const activeM = WHO_METHODS.find((m) => m.id === st.methodId) || WHO_METHODS[0];
+    const step = activeM.steps[st.stage] || activeM.steps[0];
+    rightPanelTitle.textContent = '📋 WHO VMMC & NHS Protocol';
+    rightPanelBody.innerHTML = `
+      <div class="badge-row">
+        <span class="badge who">WHO VMMC Manual</span>
+        <span class="badge nhs">NHS / BAUS Safety</span>
+      </div>
+      <div class="info-card">
+        <h3>${activeM.name}</h3>
+        <div class="latin-tag">${activeM.org}</div>
+        <p><strong>Clinical Indication:</strong> ${activeM.indication}</p>
+      </div>
+      <div class="info-card teal">
+        <h4>Active Stage: ${step.title}</h4>
+        <p>${step.desc}</p>
+      </div>
+      <div class="info-card rose">
+        <h4>⚠️ WHO / NHS Critical Safety &amp; Contraindications</h4>
+        <ul>
+          <li><strong>Anesthesia (DPNB):</strong> Inject <strong>PLAIN 1% Lidocaine WITHOUT adrenaline/epinephrine</strong> at 10 &amp; 2 o’clock (adrenaline risks end-artery ischemia/necrosis!).</li>
+          <li><strong>Blood &amp; Nerve Supply:</strong> ${CIRCUMCISION_CLINICAL_OVERVIEW.vascularSupply}</li>
+          ${CIRCUMCISION_CLINICAL_OVERVIEW.contraindications.map((c) => `<li><strong>Contraindication:</strong> ${c}</li>`).join('')}
+        </ul>
+      </div>
+      <div class="info-card green">
+        <h4>Medical Indications (NHS / WHO / Urology)</h4>
+        <ul>${CIRCUMCISION_CLINICAL_OVERVIEW.indications.map((i) => `<li>${i}</li>`).join('')}</ul>
+      </div>
+      <div class="info-card amber">
+        <h4>Early vs. Late Surgical Complications</h4>
+        <p><strong>Early:</strong> ${CIRCUMCISION_CLINICAL_OVERVIEW.earlyComplications.join(' · ')}</p>
+        <p><strong>Late:</strong> ${CIRCUMCISION_CLINICAL_OVERVIEW.lateComplications.join(' · ')}</p>
+      </div>
+    `;
+  } else if (currentMode === 'quiz') {
+    rightPanelTitle.textContent = `🎯 OSCE Station ${quizIdx + 1} / ${OSCE_QUIZ.length}`;
+    const q = OSCE_QUIZ[quizIdx];
+    const record = quizAnswered.get(quizIdx);
+
+    rightPanelBody.innerHTML = `
+      <div class="badge-row">
+        <span class="badge nhs">NHS / BAUS</span>
+        <span class="badge who">WHO VMMC</span>
+        <span class="badge">Station ${quizIdx + 1} of ${OSCE_QUIZ.length}</span>
+      </div>
+      <div class="info-card">
+        <h3>${q.q}</h3>
+      </div>
+      <div style="display:flex; flex-direction:column; gap:7px">
+        ${q.options
+          .map((opt, idx) => {
+            let cls = '';
+            if (record !== undefined) {
+              if (idx === q.ans) cls = 'correct';
+              else if (idx === record.picked) cls = 'wrong';
+            }
+            return `<button class="quiz-opt ${cls}" data-qopt="${idx}" ${record !== undefined ? 'disabled' : ''}><strong>${String.fromCharCode(65 + idx)}.</strong> ${opt}</button>`;
+          })
+          .join('')}
+      </div>
+      ${
+        record !== undefined
+          ? `<div class="info-card ${record.correct ? 'green' : 'rose'}">
+              <h4>${record.correct ? '✓ Correct Clinical Reasoning' : '✗ Review Guideline'}</h4>
+              <p>${q.rationale}</p>
+            </div>`
+          : ''
+      }
+      <div class="seg-switch" style="margin-top:6px">
+        <button class="btn" id="qPrevBtn" ${quizIdx === 0 ? 'disabled' : ''}>← Previous</button>
+        <button class="btn btn-primary" id="qNextBtn">${quizIdx < OSCE_QUIZ.length - 1 ? 'Next Station →' : 'Finish Review'}</button>
+      </div>
+    `;
+
+    rightPanelBody.querySelectorAll('[data-qopt]').forEach((b) => {
+      b.onclick = () => {
+        const picked = Number(b.dataset.qopt);
+        const correct = picked === q.ans;
+        if (correct) quizScore++;
+        quizAnswered.set(quizIdx, { picked, correct });
+        renderLeftPanel();
+        renderRightPanel();
+      };
+    });
+    document.getElementById('qPrevBtn').onclick = () => {
+      if (quizIdx > 0) { quizIdx--; renderLeftPanel(); renderRightPanel(); }
+    };
+    document.getElementById('qNextBtn').onclick = () => {
+      if (quizIdx < OSCE_QUIZ.length - 1) { quizIdx++; renderLeftPanel(); renderRightPanel(); }
+    };
+  }
+}
+
+// ============================================================================
+// BOTTOM CAMERA PRESET DOCK
+// ============================================================================
+function renderBottomDock() {
+  const mod = engine.getActiveModule();
+  if (!mod?.presets) {
+    bottomDock.innerHTML = '';
+    return;
+  }
+  const labels = {
+    sagittal: 'Sagittal View',
+    anterior: 'Anterior View',
+    perineal: 'Perineal / Root',
+    posterior: 'Posterior (DRE)',
+    scrotal: 'Scrotal Zoom',
+    ventral: 'Ventral (Frenulum)',
+    intact_zoom: 'Zoom Intact',
+    circ_zoom: 'Zoom Circumcised',
+    frenulum_close: 'Frenulum Exam',
+    scrotal_close: 'Scrotal Layers',
+    penile_window: 'Penile Fascia',
+    oblique: 'Clinical Exam',
+    front_tip: 'Orifice Close-Up',
+    top_dorsal: 'Dorsal View',
+    or_view: 'OR Table View',
+    distal: 'Distal View',
+    top: 'Overhead View',
+  };
+
+  bottomDock.innerHTML = Object.entries(mod.presets)
+    .map(([k]) => `<button class="chip-btn" data-cam="${k}">${labels[k] || k}</button>`)
+    .join('');
+
+  bottomDock.querySelectorAll('[data-cam]').forEach((btn) => {
+    btn.onclick = () => {
+      const p = mod.presets[btn.dataset.cam];
+      if (p) engine.flyTo(p.pos, p.target, 0.5);
+    };
+  });
+}
+
+// ============================================================================
+// TOPBAR, PANEL COLLAPSE & THEME EVENTS
+// ============================================================================
+function switchMode(mode) {
+  currentMode = mode;
+  document.querySelectorAll('#modeTabs .mode-btn').forEach((b) => {
+    b.classList.toggle('active', b.dataset.mode === mode);
+  });
+  engine.setMode(mode);
+  renderLeftPanel();
+  renderRightPanel();
+  renderBottomDock();
+}
+
+document.querySelectorAll('#modeTabs .mode-btn').forEach((b) => {
+  b.onclick = () => switchMode(b.dataset.mode);
+});
+
+document.getElementById('dismissEduBtn').onclick = () => {
+  document.getElementById('eduBanner').classList.add('hidden');
+};
+
+const labelsBtn = document.getElementById('labelsToggleBtn');
+labelsBtn.onclick = () => {
+  const next = !engine.showLabels;
+  engine.setShowLabels(next);
+  labelsBtn.classList.toggle('active', next);
+};
+
+const spinBtn = document.getElementById('spinToggleBtn');
+spinBtn.onclick = () => {
+  const next = !engine.controls.autoRotate;
+  engine.setAutoRotate(next);
+  spinBtn.classList.toggle('active', next);
+};
+
+const themeBtn = document.getElementById('themeToggleBtn');
+themeBtn.onclick = () => {
+  const isDark = document.body.classList.toggle('dark-mode');
+  themeBtn.textContent = isDark ? 'Light' : 'Dark';
+  engine.setTheme(isDark);
+};
+
+document.getElementById('resetViewBtn').onclick = () => {
+  const mod = engine.getActiveModule();
+  if (mod?.defaultCamera) engine.flyTo(mod.defaultCamera.pos, mod.defaultCamera.target, 0.45);
+};
+
+const toggleLeftTopBtn = document.getElementById('toggleLeftTopBtn');
+const toggleRightTopBtn = document.getElementById('toggleRightTopBtn');
+
+function setLeftPanelOpen(open) {
+  leftPanel.classList.toggle('collapsed-left', !open);
+  leftPanel.classList.toggle('mobile-hidden', !open);
+  reopenLeftBtn.classList.toggle('hidden', open);
+  toggleLeftTopBtn?.classList.toggle('active', open);
+}
+
+function setRightPanelOpen(open) {
+  rightPanel.classList.toggle('collapsed-right', !open);
+  rightPanel.classList.toggle('mobile-hidden', !open);
+  reopenRightBtn.classList.toggle('hidden', open);
+  toggleRightTopBtn?.classList.toggle('active', open);
+}
+
+document.getElementById('collapseLeftBtn').onclick = () => setLeftPanelOpen(false);
+reopenLeftBtn.onclick = () => setLeftPanelOpen(true);
+toggleLeftTopBtn?.addEventListener('click', () => {
+  const isClosed = leftPanel.classList.contains('collapsed-left') || leftPanel.classList.contains('mobile-hidden');
+  setLeftPanelOpen(isClosed);
+});
+
+document.getElementById('collapseRightBtn').onclick = () => setRightPanelOpen(false);
+reopenRightBtn.onclick = () => setRightPanelOpen(true);
+toggleRightTopBtn?.addEventListener('click', () => {
+  const isClosed = rightPanel.classList.contains('collapsed-right') || rightPanel.classList.contains('mobile-hidden');
+  setRightPanelOpen(isClosed);
+});
+
+// Mobile toggles
+if (window.innerWidth <= 960) {
+  setLeftPanelOpen(false);
+  setRightPanelOpen(false);
+}
+document.getElementById('mobileLeftBtn').onclick = () => {
+  const isClosed = leftPanel.classList.contains('collapsed-left') || leftPanel.classList.contains('mobile-hidden');
+  setLeftPanelOpen(isClosed);
+};
+document.getElementById('mobileRightBtn').onclick = () => {
+  const isClosed = rightPanel.classList.contains('collapsed-right') || rightPanel.classList.contains('mobile-hidden');
+  setRightPanelOpen(isClosed);
+};
+
+// ============================================================================
+// PROFESSOR GUIDED DISSECTION CLASS (6-STAGE ANATOMY THEATRE WALKTHROUGH)
+// ============================================================================
+function stopProfessorVoice() {
+  try {
+    window.speechSynthesis?.cancel();
+  } catch (_) {}
+}
+
+function speakProfessor(text) {
+  stopProfessorVoice();
+  if (!classVoiceOn || !window.speechSynthesis) return;
+  try {
+    const u = new SpeechSynthesisUtterance(text);
+    u.rate = 0.98;
+    u.pitch = 1.0;
+    window.speechSynthesis.speak(u);
+  } catch (_) {}
+}
+
+function applyClassStage(idx) {
+  classStageIdx = (idx + PROFESSOR_CLASS_STAGES.length) % PROFESSOR_CLASS_STAGES.length;
+  const st = PROFESSOR_CLASS_STAGES[classStageIdx];
+  selectedStructKey = st.focusKey || 'glans';
+
+  // Switch to the stage's anatomical lab & configure live dissection state!
+  switchMode(st.tab);
+
+  if (st.tab === 'pelvis' && st.pelvisConfig) {
+    const mod = engine.modules.pelvis;
+    const cfg = st.pelvisConfig;
+    mod.setCircumcised(cfg.circumcised);
+    mod.setRetraction(cfg.retraction);
+    mod.setExplode(cfg.explode || 0);
+    mod.setSlice('sagittal', Boolean(cfg.sliceSagittal), cfg.sliceSagVal ?? 0.0);
+    Object.entries(cfg.layers).forEach(([k, v]) => mod.setLayerMode(k, v));
+    renderLeftPanel();
+    renderRightPanel();
+  } else if (st.tab === 'layers' && st.layersConfig) {
+    const mod = engine.modules.layers;
+    mod.setPeelDepth(st.layersConfig.peelDepth);
+    mod.setHydrocele(st.layersConfig.hydrocele);
+    mod.setVaricocele(st.layersConfig.varicocele);
+    renderLeftPanel();
+    renderRightPanel();
+  } else if (st.tab === 'phimosis' && st.phimosisGrade) {
+    engine.modules.phimosis.setGrade(st.phimosisGrade);
+    renderLeftPanel();
+    renderRightPanel();
+  }
+
+  if (st.cam) {
+    engine.flyTo(st.cam.pos, st.cam.target, 0.7);
+  }
+
+  renderClassDock();
+  speakProfessor(`${st.title}. ${st.lecture}`);
+}
+
+function renderClassDock() {
+  bottomDock.classList.toggle('hidden', classActive);
+  if (!classActive) {
+    classDock.classList.add('hidden');
+    return;
+  }
+  const st = PROFESSOR_CLASS_STAGES[classStageIdx];
+  classDock.classList.remove('hidden');
+  classDock.innerHTML = `
+    <div class="class-head">
+      <div class="badge-row">
+        <span class="badge who">🎓 PROFESSOR’S DISSECTION CLASS · STEP ${st.num} / ${PROFESSOR_CLASS_STAGES.length}</span>
+        <span class="badge nhs">${st.subtitle}</span>
+      </div>
+      <div style="display:flex; gap:5px">
+        <button class="chip-btn ${classVoiceOn ? 'active' : ''}" id="classVoiceBtn">${classVoiceOn ? '🔊 Voice ON' : '🔇 Voice'}</button>
+        <button class="chip-btn close-btn" id="classExitBtn" title="Exit Dissection Class">✕</button>
+      </div>
+    </div>
+    <div class="class-title">${st.title}</div>
+    <div class="class-lecture">${st.lecture}</div>
+    <div class="class-danger">⚠️ ${st.dangerZone}</div>
+    <div class="class-foot">
+      <div class="chip-grid">
+        ${PROFESSOR_CLASS_STAGES.map((s, i) => `<button class="chip-btn ${i === classStageIdx ? 'active' : ''}" data-cstep="${i}">${s.num}</button>`).join('')}
+      </div>
+      <div style="display:flex; gap:6px">
+        <button class="btn" id="classPrevBtn">← Prev</button>
+        <button class="btn btn-primary" id="classNextBtn">${classStageIdx < PROFESSOR_CLASS_STAGES.length - 1 ? 'Next Dissection Step →' : 'Finish & Take OSCE Quiz →'}</button>
+      </div>
+    </div>
+  `;
+
+  document.getElementById('classVoiceBtn').onclick = () => {
+    classVoiceOn = !classVoiceOn;
+    renderClassDock();
+    if (classVoiceOn) speakProfessor(`${st.title}. ${st.lecture}`);
+    else stopProfessorVoice();
+  };
+  document.getElementById('classExitBtn').onclick = () => {
+    classActive = false;
+    stopProfessorVoice();
+    renderClassDock();
+  };
+  document.getElementById('classPrevBtn').onclick = () => applyClassStage(classStageIdx - 1);
+  document.getElementById('classNextBtn').onclick = () => {
+    if (classStageIdx < PROFESSOR_CLASS_STAGES.length - 1) {
+      applyClassStage(classStageIdx + 1);
+    } else {
+      classActive = false;
+      stopProfessorVoice();
+      renderClassDock();
+      setLeftPanelOpen(true);
+      setRightPanelOpen(true);
+      switchMode('quiz');
+    }
+  };
+  classDock.querySelectorAll('[data-cstep]').forEach((b) => {
+    b.onclick = () => applyClassStage(Number(b.dataset.cstep));
+  });
+}
+
+startClassBtn?.addEventListener('click', () => {
+  classActive = !classActive;
+  if (classActive) {
+    // Give full unobstructed theatre view on narrow screens!
+    if (window.innerWidth <= 1280) {
+      setLeftPanelOpen(false);
+      setRightPanelOpen(false);
+    }
+    applyClassStage(0);
+  } else {
+    stopProfessorVoice();
+    renderClassDock();
+  }
+});
+
+// Initial render
+switchMode('pelvis');
