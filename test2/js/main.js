@@ -1,4 +1,4 @@
-import { MaleAnatomyEngine } from './engine/MaleAnatomyEngine.js?v=18';
+import { MaleAnatomyEngine } from './engine/MaleAnatomyEngine.js?v=20';
 import {
   STRUCTURE_DICT,
   CIRCUMCISION_STYLES,
@@ -9,7 +9,9 @@ import {
   PHIMOSIS_GRADES,
   WHO_METHODS,
   OSCE_QUIZ,
-} from './data/clinicalData.js?v=12';
+  PRACTICAL_3D_OSCE,
+} from './data/clinicalData.js?v=20';
+import { renderHistologyCard } from './data/histologySvg.js?v=20';
 
 const viewport = document.getElementById('viewport');
 const hoverTooltip = document.getElementById('hoverTooltip');
@@ -29,9 +31,14 @@ const reopenRightBtn = document.getElementById('reopenRightBtn');
 
 let currentMode = 'pelvis';
 let selectedStructKey = 'glans';
+let quizSubMode = 'sba'; // 'sba' | 'practical'
 let quizIdx = 0;
 let quizScore = 0;
 let quizAnswered = new Map();
+let practicalIdx = 0;
+let practicalScore = 0;
+let practicalAnswered = new Map();
+let practicalHintShown = false;
 let classActive = false;
 let classStageIdx = 0;
 let classVoiceOn = false;
@@ -98,7 +105,22 @@ const engine = new MaleAnatomyEngine(viewport, {
       setTimeout(() => loadPill.classList.add('hidden'), 1200);
     }
   },
-  onSelectStructure(key) {
+  onSelectStructure(key, clickedLabel = '') {
+    if (currentMode === 'quiz' && quizSubMode === 'practical') {
+      const station = PRACTICAL_3D_OSCE[practicalIdx];
+      if (!station || practicalAnswered.has(practicalIdx)) return;
+      const keyMatch = station.acceptKeys.includes(key);
+      const labelMatch = !station.matchText || clickedLabel.toLowerCase().includes(station.matchText.toLowerCase()) || keyMatch;
+      const isCorrect = keyMatch && labelMatch;
+      if (isCorrect) practicalScore++;
+      practicalAnswered.set(practicalIdx, {
+        correct: isCorrect,
+        clickedLabel: clickedLabel || (STRUCTURE_DICT[key]?.title || key),
+      });
+      renderLeftPanel();
+      renderRightPanel();
+      return;
+    }
     if (!STRUCTURE_DICT[key]) return;
     selectedStructKey = key;
     if (currentMode === 'pelvis' || currentMode === 'compare' || currentMode === 'layers') {
@@ -134,11 +156,33 @@ function renderStructInspectorCard(key) {
       <h4>Surgical &amp; Clinical Landmarks</h4>
       <ul>${info.landmarks.map((l) => `<li>${l}</li>`).join('')}</ul>
     </div>
+    ${renderHistologyCard(key)}
     <div class="info-card amber">
       <h4>💡 High-Yield Clinical Pearl</h4>
       <p>${info.pearl}</p>
     </div>
   `;
+}
+
+function loadPracticalStation(idx) {
+  practicalIdx = Math.max(0, Math.min(PRACTICAL_3D_OSCE.length - 1, idx));
+  practicalHintShown = false;
+  const station = PRACTICAL_3D_OSCE[practicalIdx];
+  const mod = engine.setQuizScene(station.scene, false);
+  if (station.scene === 'compare' && mod?.setViewMode) {
+    mod.setViewMode(station.subView || 'frenulum_exam');
+    if (station.subView === 'frenulum_exam') {
+      mod.setFrenulumCondition('normal');
+      mod.setVentralTent(0.85);
+      engine.flyTo(mod.presets.frenulum_close.pos, mod.presets.frenulum_close.target, 0.5);
+    }
+  } else if (station.camera) {
+    engine.flyTo(station.camera.pos, station.camera.target, 0.5);
+  } else if (mod?.defaultCamera) {
+    engine.flyTo(mod.defaultCamera.pos, mod.defaultCamera.target, 0.5);
+  }
+  renderLeftPanel();
+  renderRightPanel();
 }
 
 // ============================================================================
@@ -264,6 +308,12 @@ function renderLeftPanel() {
       ${
         isExam
           ? `
+        <div class="section-label">Clinical Frenulum Assessment</div>
+        <div class="seg-switch">
+          <button class="chip-btn ${st.frenulumCondition === 'normal' ? 'active' : ''}" id="frenNormBtn">Normal Elastic</button>
+          <button class="chip-btn ${st.frenulumCondition === 'breve' ? 'active' : ''}" id="frenBreveBtn">Frenulum Breve</button>
+        </div>
+
         <div class="section-label">Foreskin Retraction &amp; 360° Rotation</div>
         <div class="slider-card">
           <div class="slider-top"><span>Foreskin Retraction / Frenulum Tension</span><span class="slider-val" id="vTentVal">${Math.round(st.ventralTent * 100)}%</span></div>
@@ -273,16 +323,24 @@ function renderLeftPanel() {
           <div class="slider-top"><span>360° Full Orbit Rotation</span><span class="slider-val" id="cTurnVal">0°</span></div>
           <div class="slider-row"><span>0°</span><input type="range" id="cTurnSlider" min="0" max="360" step="1" value="0"/><span>360°</span></div>
         </div>
-        <div class="info-card teal">
-          <h4>Ventral Penis &amp; Foreskin Landmarks</h4>
-          <ul>
-            <li><strong>Glans of Penis:</strong> Ventral bilateral lobes flanking the midline frenular groove.</li>
-            <li><strong>External Urethral Opening:</strong> Recessed vertical meatal slit at the distal ventral tip.</li>
-            <li><strong>Frenulum:</strong> Elastic triangular mucosal web anchoring inner foreskin below meatus (houses the <strong>Frenular Artery</strong>).</li>
-            <li><strong>Foreskin:</strong> Outer cutaneous skin + glistening pink inner mucosal lamina &amp; ridged band.</li>
-            <li><strong>Bulbospongiosus &amp; Scrotum:</strong> Ventral median raphe overlying corpus spongiosum &amp; bulbospongiosus into bilobed scrotum.</li>
-          </ul>
-        </div>
+        ${
+          st.frenulumCondition === 'breve'
+            ? `<div class="info-card rose">
+                <h4>⚠️ Frenulum Breve (Tight Short Frenulum)</h4>
+                <p>Shortened ventral frenulum restricts full foreskin retraction, blanches pale under tension, and pulls the distal glans slightly ventrally (chordee sign) with risk of painful micro-tearing.</p>
+                <p><strong>NHS / BAUS Pathway:</strong> First-line gentle stretching ± topical steroid; if persistent, minor <strong>Frenuloplasty</strong> (transverse release closed longitudinally) preserves the foreskin and avoids unnecessary full circumcision.</p>
+              </div>`
+            : `<div class="info-card teal">
+                <h4>Ventral Penis &amp; Foreskin Landmarks</h4>
+                <ul>
+                  <li><strong>Glans of Penis:</strong> Ventral bilateral lobes flanking the midline frenular groove.</li>
+                  <li><strong>External Urethral Opening:</strong> Recessed vertical meatal slit at the distal ventral tip.</li>
+                  <li><strong>Frenulum:</strong> Elastic midline mucosal tether anchoring inner foreskin below meatus (houses the <strong>Frenular Artery</strong>).</li>
+                  <li><strong>Foreskin:</strong> Corrugated retracted cutaneous folds + inner pink mucosal lamina.</li>
+                  <li><strong>Bulbospongiosus &amp; Scrotum:</strong> Ventral median raphe overlying corpus spongiosum into bilobed scrotum.</li>
+                </ul>
+              </div>`
+        }
       `
           : `
         <div class="section-label">Left Model: Uncircumcised (Intact)</div>
@@ -343,6 +401,8 @@ function renderLeftPanel() {
     };
 
     if (isExam) {
+      document.getElementById('frenNormBtn').onclick = () => { mod.setFrenulumCondition('normal'); renderLeftPanel(); };
+      document.getElementById('frenBreveBtn').onclick = () => { mod.setFrenulumCondition('breve'); renderLeftPanel(); };
       document.getElementById('vTentSlider').oninput = (e) => {
         mod.setVentralTent(e.target.value);
         document.getElementById('vTentVal').textContent = `${Math.round(e.target.value * 100)}%`;
@@ -380,8 +440,12 @@ function renderLeftPanel() {
         <div class="slider-row"><span>1 Skin</span><input type="range" id="peelSlider" min="1" max="7" step="1" value="${st.peelDepth}"/><span>7 Testis</span></div>
       </div>
 
-      <div class="section-label">Pathology Simulations</div>
+      <div class="section-label">Acute Scrotum &amp; Pathology Simulations</div>
       <div class="seg-switch">
+        <button class="chip-btn emergency-btn ${st.torsion ? 'active' : ''}" id="torsionBtn">⚠️ Testicular Torsion</button>
+        <button class="chip-btn ${st.orchitis ? 'active' : ''}" id="orchitisBtn">Epididymo-orchitis</button>
+      </div>
+      <div class="seg-switch" style="margin-top:4px">
         <button class="chip-btn ${st.hydrocele ? 'active' : ''}" id="hydroBtn">Hydrocele Fluid</button>
         <button class="chip-btn ${st.varicocele ? 'active' : ''}" id="variBtn">Varicocele (Left)</button>
       </div>
@@ -404,8 +468,10 @@ function renderLeftPanel() {
       renderLeftPanel();
       renderRightPanel();
     };
-    document.getElementById('hydroBtn').onclick = () => { mod.setHydrocele(!st.hydrocele); renderLeftPanel(); };
-    document.getElementById('variBtn').onclick = () => { mod.setVaricocele(!st.varicocele); renderLeftPanel(); };
+    document.getElementById('torsionBtn').onclick = () => { mod.setTorsion(!st.torsion); renderLeftPanel(); renderRightPanel(); };
+    document.getElementById('orchitisBtn').onclick = () => { mod.setOrchitis(!st.orchitis); renderLeftPanel(); renderRightPanel(); };
+    document.getElementById('hydroBtn').onclick = () => { mod.setHydrocele(!st.hydrocele); renderLeftPanel(); renderRightPanel(); };
+    document.getElementById('variBtn').onclick = () => { mod.setVaricocele(!st.varicocele); renderLeftPanel(); renderRightPanel(); };
     leftPanelBody.querySelectorAll('[data-layer]').forEach((b) => {
       b.onclick = () => {
         mod.setPeelDepth(Number(b.dataset.layer));
@@ -484,34 +550,85 @@ function renderLeftPanel() {
     document.getElementById('whoNextBtn').onclick = () => { mod.setPlaying(false); mod.setStage((st.stage + 1) % 5); renderLeftPanel(); renderRightPanel(); };
   } else if (currentMode === 'quiz') {
     leftPanelTitle.textContent = 'Doctor / OSCE Exam Tracker';
+    const isPract = quizSubMode === 'practical';
     leftPanelBody.innerHTML = `
-      <div class="info-card teal">
-        <h3>Male Urology &amp; Anatomy OSCE</h3>
-        <p>15 clinical Single-Best-Answer (SBA) stations aligned with <strong>NHS</strong>, <strong>BAUS</strong>, <strong>WHO VMMC</strong> &amp; <strong>MRCS</strong> curricula.</p>
-        <p><strong>Progress:</strong> ${quizAnswered.size} / ${OSCE_QUIZ.length} answered</p>
-        <p><strong>Score:</strong> ${quizScore} / ${quizAnswered.size || 0}</p>
+      <div class="section-label">OSCE Exam Format</div>
+      <div class="seg-switch">
+        <button class="chip-btn ${!isPract ? 'active' : ''}" id="qModeSbaBtn">📝 Clinical SBA (15)</button>
+        <button class="chip-btn ${isPract ? 'active' : ''}" id="qModePractBtn">🎯 3D Pin Exam (8)</button>
       </div>
-      <button class="btn btn-primary" id="resetQuizBtn">↻ Restart All 15 Stations</button>
-      <div class="section-label">Jump to Station</div>
-      <div class="chip-grid">
-        ${OSCE_QUIZ.map((_, i) => {
-          const ans = quizAnswered.get(i);
-          const cls = i === quizIdx ? 'active' : '';
-          const mark = ans === undefined ? '' : ans.correct ? ' ✓' : ' ✗';
-          return `<button class="chip-btn ${cls}" data-qjump="${i}">Q${i + 1}${mark}</button>`;
-        }).join('')}
-      </div>
+      ${
+        isPract
+          ? `
+        <div class="info-card teal">
+          <h3>3D Click-to-Identify Practical</h3>
+          <p>True OSCE anatomy spotter: 3D labels are hidden. Read the clinical prompt and <strong>click directly on the 3D structure</strong> to answer!</p>
+          <p><strong>Progress:</strong> ${practicalAnswered.size} / ${PRACTICAL_3D_OSCE.length} answered</p>
+          <p><strong>Score:</strong> ${practicalScore} / ${practicalAnswered.size || 0}</p>
+        </div>
+        <button class="btn btn-primary" id="resetPractBtn">↻ Restart 3D Pin Exam</button>
+        <div class="section-label">Jump to 3D Station</div>
+        <div class="chip-grid">
+          ${PRACTICAL_3D_OSCE.map((_, i) => {
+            const ans = practicalAnswered.get(i);
+            const cls = i === practicalIdx ? 'active' : '';
+            const mark = ans === undefined ? '' : ans.correct ? ' ✓' : ' ✗';
+            return `<button class="chip-btn ${cls}" data-pjump="${i}">P${i + 1}${mark}</button>`;
+          }).join('')}
+        </div>
+      `
+          : `
+        <div class="info-card teal">
+          <h3>Male Urology &amp; Anatomy OSCE</h3>
+          <p>15 clinical Single-Best-Answer (SBA) stations aligned with <strong>NHS</strong>, <strong>BAUS</strong>, <strong>WHO VMMC</strong> &amp; <strong>MRCS</strong> curricula.</p>
+          <p><strong>Progress:</strong> ${quizAnswered.size} / ${OSCE_QUIZ.length} answered</p>
+          <p><strong>Score:</strong> ${quizScore} / ${quizAnswered.size || 0}</p>
+        </div>
+        <button class="btn btn-primary" id="resetQuizBtn">↻ Restart All 15 Stations</button>
+        <div class="section-label">Jump to Station</div>
+        <div class="chip-grid">
+          ${OSCE_QUIZ.map((_, i) => {
+            const ans = quizAnswered.get(i);
+            const cls = i === quizIdx ? 'active' : '';
+            const mark = ans === undefined ? '' : ans.correct ? ' ✓' : ' ✗';
+            return `<button class="chip-btn ${cls}" data-qjump="${i}">Q${i + 1}${mark}</button>`;
+          }).join('')}
+        </div>
+      `
+      }
     `;
-    document.getElementById('resetQuizBtn').onclick = () => {
-      quizIdx = 0;
-      quizScore = 0;
-      quizAnswered.clear();
+    document.getElementById('qModeSbaBtn').onclick = () => {
+      quizSubMode = 'sba';
+      engine.setQuizScene('pelvis', engine.showLabels);
       renderLeftPanel();
       renderRightPanel();
     };
-    leftPanelBody.querySelectorAll('[data-qjump]').forEach((b) => {
-      b.onclick = () => { quizIdx = Number(b.dataset.qjump); renderLeftPanel(); renderRightPanel(); };
-    });
+    document.getElementById('qModePractBtn').onclick = () => {
+      quizSubMode = 'practical';
+      loadPracticalStation(practicalIdx);
+    };
+    if (isPract) {
+      document.getElementById('resetPractBtn').onclick = () => {
+        practicalIdx = 0;
+        practicalScore = 0;
+        practicalAnswered.clear();
+        loadPracticalStation(0);
+      };
+      leftPanelBody.querySelectorAll('[data-pjump]').forEach((b) => {
+        b.onclick = () => loadPracticalStation(Number(b.dataset.pjump));
+      });
+    } else {
+      document.getElementById('resetQuizBtn').onclick = () => {
+        quizIdx = 0;
+        quizScore = 0;
+        quizAnswered.clear();
+        renderLeftPanel();
+        renderRightPanel();
+      };
+      leftPanelBody.querySelectorAll('[data-qjump]').forEach((b) => {
+        b.onclick = () => { quizIdx = Number(b.dataset.qjump); renderLeftPanel(); renderRightPanel(); };
+      });
+    }
   }
 }
 
@@ -564,14 +681,37 @@ function renderRightPanel() {
       ${renderStructInspectorCard(selectedStructKey)}
     `;
   } else if (currentMode === 'layers') {
-    const depth = engine.modules.layers.state.peelDepth;
+    const lst = engine.modules.layers.state;
+    const depth = lst.peelDepth;
     const curLayer = SCROTAL_LAYERS[depth - 1] || SCROTAL_LAYERS[0];
     rightPanelTitle.textContent = '📋 Scrotal & Fascial Layers';
+    const emergencyBanner = lst.torsion
+      ? `<div class="info-card rose">
+          <h4>🚨 ACUTE TESTICULAR TORSION — SURGICAL EMERGENCY</h4>
+          <p><strong>3D Findings:</strong> 360° spiral twisted spermatic cord knot occluding venous outflow → arterial ischemia; high-riding transverse ("bell-clapper") dusky cyanotic Left Testis.</p>
+          <ul>
+            <li><strong>Salvage Window:</strong> &gt;90% salvage if detorted within <strong>&lt;6 hours</strong>; drops sharply after 12 hours!</li>
+            <li><strong>Exam Signs:</strong> Sudden severe onset, nausea/vomiting, <strong>ABSENT cremasteric reflex (L1–L2)</strong>, Negative Prehn’s sign.</li>
+            <li><strong>NHS / BAUS Rule:</strong> Urgent surgical exploration &amp; bilateral orchidopexy — <strong>do NOT delay theater for ultrasound</strong> when clinical suspicion is high!</li>
+          </ul>
+        </div>`
+      : lst.orchitis
+        ? `<div class="info-card amber">
+            <h4>🔥 Acute Epididymo-orchitis (Differential vs. Torsion)</h4>
+            <p><strong>3D Findings:</strong> Swollen, tender, hyperemic Epididymis (Caput/Corpus/Cauda) &amp; Testis in normal vertical lie (no cord twist).</p>
+            <ul>
+              <li><strong>Exam vs. Torsion:</strong> Gradual onset over days, dysuria/fever, <strong>INTACT cremasteric reflex</strong>, Positive Prehn’s sign (pain eases on elevation), <strong>Hyperemic increased flow</strong> on Color Doppler.</li>
+              <li><strong>NHS Pathway:</strong> STI screen (&lt;35 yrs: Ceftriaxone + Doxycycline) or enteric UTI cover (&gt;35 yrs: Ofloxacin/Levofloxacin) + analgesia &amp; scrotal support.</li>
+            </ul>
+          </div>`
+        : '';
+
     rightPanelBody.innerHTML = `
       <div class="badge-row">
-        <span class="badge">Thieme / IMAIOS Dissection</span>
-        <span class="badge nhs">Urology Emergency Signs</span>
+        <span class="badge">Unified Scrotal Sac (Layers 1–2)</span>
+        <span class="badge nhs">Paired Compartments (3–7)</span>
       </div>
+      ${emergencyBanner}
       <div class="info-card teal">
         <h3>Layer ${curLayer.layer}: ${curLayer.name}</h3>
         <div class="latin-tag">${curLayer.latin} · Abdominal Homologue: ${curLayer.homologue}</div>
@@ -583,6 +723,7 @@ function renderRightPanel() {
         <p>${curLayer.summary}</p>
         <p><strong>Clinical Significance:</strong> ${curLayer.clinical}</p>
       </div>
+      ${renderHistologyCard(depth <= 5 ? 'spermatic_cord' : 'testis')}
       <div class="info-card rose">
         <h4>🚨 Acute Scrotum Red Flags (NHS / BAUS)</h4>
         <ul>
@@ -610,6 +751,7 @@ function renderRightPanel() {
         <p><strong>NHS / BAUS Management Pathway:</strong> ${cur.nhsPathway}</p>
         <p><strong>Clinical Note:</strong> ${cur.differential}</p>
       </div>
+      ${renderHistologyCard(cur.id === 'bxo' ? 'bxo' : 'prepuce')}
       <div class="info-card green">
         <h4>NHS Summary: Physiological vs. Pathological</h4>
         <ul>
@@ -657,6 +799,49 @@ function renderRightPanel() {
       </div>
     `;
   } else if (currentMode === 'quiz') {
+    if (quizSubMode === 'practical') {
+      const station = PRACTICAL_3D_OSCE[practicalIdx];
+      const rec = practicalAnswered.get(practicalIdx);
+      rightPanelTitle.textContent = `🎯 3D Pin Station ${practicalIdx + 1} / ${PRACTICAL_3D_OSCE.length}`;
+      rightPanelBody.innerHTML = `
+        <div class="badge-row">
+          <span class="badge nhs">3D Anatomy Spotter</span>
+          <span class="badge who">Click Directly on 3D Model</span>
+        </div>
+        <div class="practical-banner">
+          <h4>Station ${practicalIdx + 1}: Identify on the 3D Specimen</h4>
+          <p style="font-size:12.4px; line-height:1.45; color:var(--text-main); margin:0">${station.prompt}</p>
+          ${!rec ? `<button class="chip-btn" id="pHintBtn" style="align-self:flex-start">${practicalHintShown ? '💡 ' + station.hint : '💡 Show Anatomical Hint'}</button>` : ''}
+        </div>
+        ${
+          rec
+            ? `<div class="info-card ${rec.correct ? 'green' : 'rose'}">
+                <h4>${rec.correct ? '✓ Exact 3D Identification!' : '✗ Incorrect Structure Clicked'}</h4>
+                <p><strong>You clicked:</strong> ${rec.clickedLabel}</p>
+                <p>${station.rationale}</p>
+              </div>`
+            : `<div class="info-card">
+                <p>🖱️ Rotate freely if needed, then <strong>left-click directly on the target 3D organ/structure</strong> in the center viewport to submit your answer.</p>
+              </div>`
+        }
+        <div class="seg-switch" style="margin-top:6px">
+          <button class="btn" id="pPrevBtn" ${practicalIdx === 0 ? 'disabled' : ''}>← Previous</button>
+          <button class="btn btn-primary" id="pNextBtn">${practicalIdx < PRACTICAL_3D_OSCE.length - 1 ? 'Next 3D Station →' : 'Finish Spotter'}</button>
+        </div>
+      `;
+      document.getElementById('pHintBtn')?.addEventListener('click', () => {
+        practicalHintShown = true;
+        renderRightPanel();
+      });
+      document.getElementById('pPrevBtn').onclick = () => {
+        if (practicalIdx > 0) loadPracticalStation(practicalIdx - 1);
+      };
+      document.getElementById('pNextBtn').onclick = () => {
+        if (practicalIdx < PRACTICAL_3D_OSCE.length - 1) loadPracticalStation(practicalIdx + 1);
+      };
+      return;
+    }
+
     rightPanelTitle.textContent = `🎯 OSCE Station ${quizIdx + 1} / ${OSCE_QUIZ.length}`;
     const q = OSCE_QUIZ[quizIdx];
     const record = quizAnswered.get(quizIdx);
@@ -731,6 +916,7 @@ function renderBottomDock() {
     posterior: 'Posterior (DRE)',
     scrotal: 'Scrotal Zoom',
     ventral: 'Ventral (Frenulum)',
+    side_90: 'Side 90° Profile',
     intact_zoom: 'Zoom Intact',
     circ_zoom: 'Zoom Circumcised',
     frenulum_close: 'Frenulum Exam',
@@ -764,6 +950,12 @@ function switchMode(mode) {
   document.querySelectorAll('#modeTabs .mode-btn').forEach((b) => {
     b.classList.toggle('active', b.dataset.mode === mode);
   });
+  if (mode === 'quiz' && quizSubMode === 'practical') {
+    engine.mode = 'quiz';
+    loadPracticalStation(practicalIdx);
+    renderBottomDock();
+    return;
+  }
   engine.setMode(mode);
   renderLeftPanel();
   renderRightPanel();
