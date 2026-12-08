@@ -61,10 +61,10 @@ export function createAnatomicalGlansGeometry({
         rProfile = v === 1 ? 0.001 : baseRadius * 1.05 * Math.pow(Math.max(0.0001, dome), 0.66);
       }
 
-      // Authentic ventral glans anatomy: gentle bilateral rounded lobes flanking the ventral frenular groove
-      const ventralGroove = Math.exp(-Math.pow((v - 0.34) / 0.32, 2)) * ventralMidline;
-      const ventralLobes = Math.exp(-Math.pow((v - 0.38) / 0.28, 2)) * Math.max(0, -sinT) * Math.exp(-Math.pow((Math.abs(cosT) - 0.45) / 0.35, 2));
-      rProfile *= 1 - ventralGroove * 0.12 + ventralLobes * 0.045;
+      // Authentic ventral glans anatomy: prominent bilateral rounded coronal wings sweeping into V-shaped ventral frenular notch
+      const ventralGroove = Math.exp(-Math.pow((v - 0.28) / 0.26, 2)) * ventralMidline;
+      const ventralLobes = Math.exp(-Math.pow((v - 0.30) / 0.26, 2)) * Math.max(0, -sinT) * Math.exp(-Math.pow((Math.abs(cosT) - 0.46) / 0.34, 2));
+      rProfile *= 1 - ventralGroove * 0.15 + ventralLobes * 0.06;
 
       // Carved recessed vertical External Urethral Meatus slit at the slightly-ventral tip!
       const slitLen = meatalStenosis ? 0.045 : 0.11;
@@ -183,16 +183,19 @@ export function createAnatomicalPrepuceGeometry({
   glansLength = 0.62,
   retraction = 0.0,
   apertureFactor = 1.0,
-  ventralTent = 0.0, // 0..1 lifts ventral (-Z) prepuce rim outward to expose triangular Frenulum web!
+  ventralTent = 0.0, // 0..1 ventral frenular V-tether tension when retracted
+  corrugatedFolds = false, // true for clinical retracted foreskin exam (soft gathered circumferential folds behind corona)
   radialSegs = 56,
-  heightSegs = 40,
+  heightSegs = 44,
 } = {}) {
   const geo = new THREE.BufferGeometry();
   const positions = [];
   const uvs = [];
   const indices = [];
 
-  const overhang = THREE.MathUtils.lerp(glansLength * 1.12, 0.16, retraction);
+  const overhang = corrugatedFolds
+    ? THREE.MathUtils.lerp(glansLength * 0.72, 0.02, retraction)
+    : THREE.MathUtils.lerp(glansLength * 1.12, 0.16, retraction);
 
   for (let iy = 0; iy <= heightSegs; iy++) {
     const v = iy / heightSegs;
@@ -202,11 +205,34 @@ export function createAnatomicalPrepuceGeometry({
       const cosT = Math.cos(theta);
       const sinT = Math.sin(theta);
       const dorsalFactor = (sinT + 1) * 0.5;
-      const ventralPullMask = Math.exp(-Math.pow(cosT / 0.55, 2)) * Math.max(0, -sinT);
+      const ventralMidline = Math.exp(-Math.pow(cosT / 0.34, 2)) * Math.max(0, -sinT);
+      const ventralWide = Math.exp(-Math.pow(cosT / 0.65, 2)) * Math.max(0, -sinT);
 
       let y;
       let r;
-      if (v <= 0.82) {
+      if (corrugatedFolds) {
+        // Clinical retracted foreskin collar: soft overlapping circumferential skin folds gathered cleanly behind the corona,
+        // with natural V-shaped ventral convergence where the frenulum tethers the inner foreskin at 6 o'clock!
+        const topY = 0.34 + retraction * 0.14;
+        const botY = 0.06 + retraction * 0.04 - overhang;
+        const slant = (dorsalFactor - 0.5) * 0.06;
+        // Ventral frenular V-pull: midline inner edge gently tethered distally toward the glans V-notch
+        const vPull = ventralMidline * (0.045 + ventralTent * 0.065) * Math.pow(v, 1.35);
+        y = THREE.MathUtils.lerp(topY, botY, v) + slant - vPull;
+
+        const baseR = THREE.MathUtils.lerp(shaftRadius * 1.005, shaftRadius * 1.05, Math.sin(v * Math.PI));
+        // 4–5 authentic corrugated circumferential skin folds strongest when retracted behind the corona
+        const foldStrength = (0.35 + retraction * 0.65) * Math.sin(v * Math.PI);
+        const corrugation =
+          Math.sin(v * Math.PI * 7.5 + ventralWide * 1.2) * 0.017 * foldStrength +
+          Math.sin(v * Math.PI * 3.5) * 0.012 * foldStrength;
+        // Slight outward roll of gathered collar + tapered distal inner rim hugging sulcus cleanly
+        const collarBulge = Math.sin(v * Math.PI) * (0.022 + retraction * 0.018);
+        const rimTuck = v > 0.88 ? -((v - 0.88) / 0.12) * 0.022 : 0;
+        const drapeOverGlans = (1 - retraction) * Math.sin(v * Math.PI) * (glansMaxRadius - shaftRadius) * 0.65;
+
+        r = Math.max(shaftRadius * 0.92, baseR + collarBulge + corrugation + drapeOverGlans + rimTuck);
+      } else if (v <= 0.82) {
         const t = v / 0.82;
         const slant = (dorsalFactor - 0.5) * 0.05 * (1 - retraction * 0.5);
         y = 0.03 + retraction * 0.15 - t * overhang + slant;
@@ -223,11 +249,10 @@ export function createAnatomicalPrepuceGeometry({
           drape * (glansMaxRadius - shaftRadius) * (1 - retraction * 0.65) +
           softRoll;
 
-        // Ventral clinical examination tenting (pulls ventral foreskin lip gently outward & distally like exam photo!)
         if (ventralTent > 0.01) {
-          const tentProfile = Math.pow(t, 1.4) * ventralPullMask * ventralTent;
-          r += tentProfile * 0.22;
-          y -= tentProfile * 0.18;
+          const tentProfile = Math.pow(t, 1.4) * ventralWide * ventralTent;
+          r += tentProfile * 0.06;
+          y -= tentProfile * 0.06;
         }
 
         const pucker = Math.pow(t, 3.2) * (1 - retraction) * (1 - ventralTent) * 0.008 * Math.cos(theta * 6);
@@ -243,8 +268,8 @@ export function createAnatomicalPrepuceGeometry({
           retraction
         );
         if (ventralTent > 0.01) {
-          tipRadius += ventralPullMask * ventralTent * 0.22;
-          tipY -= ventralPullMask * ventralTent * 0.18;
+          tipRadius += ventralWide * ventralTent * 0.06;
+          tipY -= ventralWide * ventralTent * 0.06;
         }
         y = tipY + t * 0.095;
         r = Math.max(0.038, tipRadius - t * 0.038);
@@ -273,97 +298,89 @@ export function createAnatomicalPrepuceGeometry({
 }
 
 /**
- * Builds a realistic, organically flared & tapered Ventral Frenulum mucosal membrane!
- * Mathematically anchored strictly between:
- *   1) Ventral glans midline (from Coronal Sulcus to right beneath the External Urethral Meatus)
- *   2) The EXACT inner mucosal lip of the ventral foreskin (lipY, lipR) —
- * so it NEVER pokes or stabs through the outer cutaneous foreskin skin at any lift/retraction angle!
+ * Builds a realistic, anatomically continuous Ventral Frenulum (Frenulum Preputii) mucosal tether fold
+ * matching clinical urology diagrams:
+ *  - Proximal delta flare emerging seamlessly out of the retracted ventral inner foreskin folds behind the corona
+ *  - Taut, smoothly rounded midline elastic mucosal ridge bridging the ventral coronal V-notch
+ *  - Smooth distal taper inserting flush into the ventral glans midline groove just below the external urethral meatus
+ * Zero sharp slab corners, zero z-fighting, zero protrusion through outer foreskin!
  */
 export function createAnatomicalFrenulumGeometry({
-  glansRadius = 0.242,
-  glansLength = 0.62,
-  retraction = 0.62,
-  ventralTent = 0.0,
-  shaftRadius = 0.288,
+  glansRadius = 0.275,
+  glansLength = 0.72,
+  retraction = 0.92,
+  ventralTent = 0.85, // 0..1 clinical tension as foreskin retracts
+  shaftRadius = 0.282,
 } = {}) {
-  // Compute exact ventral (-Z) inner foreskin lip coordinates matching createAnatomicalPrepuceGeometry!
-  const overhang = THREE.MathUtils.lerp(glansLength * 1.12, 0.16, retraction);
-  const slant = -0.5 * 0.05 * (1 - retraction * 0.5);
-  const lipY = 0.03 + retraction * 0.15 - overhang + slant - ventralTent * 0.18;
-  const lipR =
-    THREE.MathUtils.lerp(Math.max(0.052, shaftRadius * 0.36), shaftRadius * 1.06, retraction) +
-    ventralTent * 0.22;
-
-  // Inner lip point tucked strictly INSIDE the inner mucosal fold (zero protrusion through outer skin!)
-  const rimZ = -(lipR * 0.95 - 0.022);
-  const rimY = lipY + 0.025;
-
-  // Glans ventral attachment curve points (from coronal sulcus down to just below urethral meatus)
-  const pTop = new THREE.Vector3(0, Math.min(-0.04, rimY + 0.06), -glansRadius * 0.84);
-  const pMid = new THREE.Vector3(0, -glansLength * 0.42, -glansRadius * 0.82);
-  const pMeatus = new THREE.Vector3(0, -glansLength * 0.78, -glansRadius * 0.48);
-  const pRim = new THREE.Vector3(0, rimY, rimZ);
-
-  // Smooth parametric organic membrane surface (u = 0..1 along glans-to-rim, v = 0..1 along length)
-  const uSegs = 16;
-  const vSegs = 20;
+  const uSegs = 22; // Cross-sectional arch from left groove (-X) -> rounded ventral crest -> right groove (+X)
+  const vSegs = 28; // Longitudinal path from proximal inner foreskin delta (v=0) -> distal glans insertion (v=1)
   const positions = [];
   const uvs = [];
   const indices = [];
 
-  // Build closed double-sided smooth organic web (left face + right face stitched along delicate rounded free margin!)
-  const buildHalf = (sideSign) => {
-    const baseIdx = positions.length / 3;
-    for (let iv = 0; iv <= vSegs; iv++) {
-      const v = iv / vSegs; // 0 = proximal sulcus, 1 = distal meatus
-      // Point along glans ventral midline curve
-      const gx = 0;
-      const gy = (1 - v) * (1 - v) * pTop.y + 2 * (1 - v) * v * pMid.y + v * v * pMeatus.y;
-      const gz = (1 - v) * (1 - v) * pTop.z + 2 * (1 - v) * v * pMid.z + v * v * pMeatus.z;
+  const tension = THREE.MathUtils.clamp(ventralTent, 0, 1);
+  // Proximal anchor starts inside the retracted ventral foreskin fold; distal anchor ends just below the urethral meatus!
+  const yStart = 0.16 + retraction * 0.06;
+  const yEnd = -glansLength * 0.62;
 
-      // Corresponding point along taut concave free margin from inner foreskin rim to meatus
-      // At v = 0 -> rim apex; at v = 1 -> merges smoothly into meatus!
-      const tEdge = v;
-      const ctrlY = (pRim.y + pMeatus.y) * 0.52;
-      const ctrlZ = (pRim.z + pMeatus.z) * 0.46;
-      const ex = 0;
-      const ey = (1 - tEdge) * (1 - tEdge) * pRim.y + 2 * (1 - tEdge) * tEdge * ctrlY + tEdge * tEdge * pMeatus.y;
-      const ez = (1 - tEdge) * (1 - tEdge) * pRim.z + 2 * (1 - tEdge) * tEdge * ctrlZ + tEdge * tEdge * pMeatus.z;
+  for (let iv = 0; iv <= vSegs; iv++) {
+    const v = iv / vSegs; // 0 = proximal delta on inner foreskin, 1 = distal insertion under meatus
+    const y = THREE.MathUtils.lerp(yStart, yEnd, v);
 
-      for (let iu = 0; iu <= uSegs; iu++) {
-        const u = iu / uSegs; // 0 = attached to glans, 1 = free delicate ventral edge
-        const py = THREE.MathUtils.lerp(gy, ey, u);
-        const pz = THREE.MathUtils.lerp(gz, ez, u);
-
-        // Organic mucosal thickness: flares gently where it merges into glans & rim, tapers thin along free edge!
-        const rootFlare = Math.pow(1 - u, 2.2) * 0.036;
-        const rimFlare = Math.pow(1 - v, 2.5) * u * 0.024;
-        const freeTip = Math.sin(u * Math.PI) * (1 - v * 0.7) * 0.008;
-        const halfThick = (0.005 + rootFlare + rimFlare + freeTip) * (1 - Math.pow(v, 3.0) * 0.75);
-        const px = sideSign * (u === 1 ? 0.002 * sideSign : halfThick);
-
-        positions.push(px, py, pz);
-        uvs.push(u, v);
-      }
+    // Follow exact ventral (-Z) surface contour from retracted inner foreskin -> recessed coronal notch -> ventral glans groove
+    let baseZ;
+    if (y >= 0.0) {
+      // Ventral inner foreskin / proximal shaft surface
+      const tProx = THREE.MathUtils.clamp(y / Math.max(0.05, yStart), 0, 1);
+      baseZ = -(shaftRadius * (0.93 + 0.05 * Math.sin(tProx * Math.PI)));
+    } else {
+      // Ventral glans surface dipping cleanly into coronal groove & rising smoothly toward meatus
+      const vg = THREE.MathUtils.clamp(-y / glansLength, 0, 1);
+      const glansProfile =
+        vg < 0.34
+          ? THREE.MathUtils.lerp(glansRadius * 0.84, glansRadius * 0.90, vg / 0.34)
+          : glansRadius * 0.90 * Math.pow(Math.max(0.05, Math.cos(((vg - 0.34) / 0.66) * Math.PI * 0.5)), 0.66);
+      baseZ = -(glansProfile * 0.86);
     }
 
-    for (let iv = 0; iv < vSegs; iv++) {
-      for (let iu = 0; iu < uSegs; iu++) {
-        const a = baseIdx + iv * (uSegs + 1) + iu;
-        const b = a + 1;
-        const c = a + (uSegs + 1);
-        const d = c + 1;
-        if (sideSign > 0) {
-          indices.push(a, c, b, b, c, d);
-        } else {
-          indices.push(a, b, c, b, d, c);
-        }
-      }
-    }
-  };
+    // Organic width profile: wide delta flare at proximal foreskin origin -> taut slender cord across coronal V-notch -> fine taper at meatus
+    const proximalDelta = Math.pow(1 - v, 2.6) * 0.095;
+    const midCord = Math.sin(v * Math.PI) * (0.030 - tension * 0.006);
+    const halfWidth = 0.011 + proximalDelta + midCord;
 
-  buildHalf(1);
-  buildHalf(-1);
+    // Smoothly raised rounded mucosal tether crest: tightest & clearest across coronal V-notch (v = 0.25..0.72), flushing to 0 at both ends!
+    const bell = Math.sin(Math.pow(v, 0.88) * Math.PI);
+    const notchBridge = Math.exp(-Math.pow((v - 0.44) / 0.24, 2));
+    const crestHeight = (0.016 + tension * 0.022) * bell + (0.014 + tension * 0.016) * notchBridge;
+
+    for (let iu = 0; iu <= uSegs; iu++) {
+      const u = iu / uSegs; // 0..1 across width
+      const s = u * 2 - 1; // -1..+1
+      const x = s * halfWidth;
+
+      // Smooth rounded Gaussian-bell arch across the mucosal ridge (zero sharp corners!)
+      const arch = Math.pow(Math.max(0, Math.cos(s * Math.PI * 0.5)), 1.65);
+      // Slight lateral curvature hugging the rounded cylindrical shaft/glans radius cleanly
+      const cylWrap = (s * s) * halfWidth * 0.42;
+      // Subtle flanking ventral tension creases near proximal delta base (just like Picture 3!)
+      const sideCrease = Math.sin(Math.abs(s) * Math.PI * 2.0) * Math.pow(1 - v, 2.0) * 0.006;
+
+      const z = baseZ - arch * crestHeight + cylWrap + sideCrease;
+      positions.push(x, y, z);
+      uvs.push(u, v);
+    }
+  }
+
+  for (let iv = 0; iv < vSegs; iv++) {
+    for (let iu = 0; iu < uSegs; iu++) {
+      const a = iv * (uSegs + 1) + iu;
+      const b = a + 1;
+      const c = a + (uSegs + 1);
+      const d = c + 1;
+      // Outward CCW normals facing -Z (ventral): T_u (+X) x T_v (-Y) = (0, 0, -1)
+      indices.push(a, b, c, b, d, c);
+    }
+  }
 
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));

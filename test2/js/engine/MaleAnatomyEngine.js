@@ -3,7 +3,7 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { setGroupLabelsVisible } from './labels.js?v=12';
 import { buildFullPelvisLab } from './builders/buildFullPelvisLab.js?v=12';
-import { buildComparisonLab } from './builders/buildComparisonLab.js?v=14';
+import { buildComparisonLab } from './builders/buildComparisonLab.js?v=18';
 import { buildScrotalLayersLab } from './builders/buildScrotalLayersLab.js?v=12';
 import { buildPhimosisLab } from './builders/buildPhimosisLab.js?v=15';
 import { buildWhoMethodsLab } from './builders/buildWhoMethodsLab.js?v=15';
