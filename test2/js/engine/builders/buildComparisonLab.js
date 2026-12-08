@@ -8,7 +8,7 @@ import {
   createAnatomicalPrepuceGeometry,
   createAnatomicalFrenulumGeometry,
   createAnatomicalScrotumGeometry,
-} from '../anatomyGeometry.js?v=14';
+} from '../anatomyGeometry.js?v=16';
 
 function tagTree(obj, label, structKey) {
   obj.userData.anatomyLabel = label;
@@ -121,12 +121,26 @@ export function buildComparisonLab({ onSelect }) {
     side: THREE.DoubleSide,
   });
   const frenMat = new THREE.MeshPhysicalMaterial({
-    color: 0xe2929c,
+    color: 0xe09a8e,
+    map: tex.skin,
+    bumpMap: tex.skinBump,
+    bumpScale: 0.006,
+    roughness: 0.36,
+    clearcoat: 0.18,
+    sheen: 0.34,
+    sheenColor: new THREE.Color(0xffc9be),
+    side: THREE.DoubleSide,
+  });
+  const examGlansMat = new THREE.MeshPhysicalMaterial({
+    color: 0xdc938c,
     map: tex.glans,
+    bumpMap: tex.skinBump,
+    bumpScale: 0.005,
     roughness: 0.30,
     clearcoat: 0.28,
-    sheen: 0.38,
-    sheenColor: new THREE.Color(0xffc2ce),
+    clearcoatRoughness: 0.24,
+    sheen: 0.34,
+    sheenColor: new THREE.Color(0xffc0c4),
   });
   const meatusInnerMat = new THREE.MeshStandardMaterial({ color: 0x6d1f2f, roughness: 0.5 });
 
@@ -150,23 +164,25 @@ export function buildComparisonLab({ onSelect }) {
     pubicPlaque.position.set(0, 0.08, -0.44);
     unit.add(pubicPlaque);
 
-    const scrotum = new THREE.Mesh(createAnatomicalScrotumGeometry({ width: 0.58, height: 0.94, depth: 0.28 }), scrotumMat);
-    scrotum.position.set(0, -0.40, -0.26);
+    const scrotum = new THREE.Mesh(createAnatomicalScrotumGeometry({ width: 0.58, height: 0.94, depth: 0.30 }), scrotumMat);
+    scrotum.position.set(0, -0.44, -0.20);
     tagTree(scrotum, 'Bilobed Scrotum (Right & Left Testicles · Median Raphe)', 'testis');
     unit.add(scrotum);
 
-    const rootBlend = new THREE.Mesh(new THREE.SphereGeometry(0.32, 24, 18), skinMat);
-    rootBlend.scale.set(1.06, 0.85, 0.95);
-    rootBlend.position.set(0, 0.22, -0.02);
+    const rootBlend = new THREE.Mesh(new THREE.SphereGeometry(0.35, 24, 18), skinMat);
+    rootBlend.scale.set(1.06, 0.95, 1.05);
+    rootBlend.position.set(0, 0.14, -0.14);
     unit.add(rootBlend);
 
+    // ~90° anatomical angle between hanging bilobed scrotum and forward-projecting penile shaft
+    // so ventral shaft, corona & Frenulum are 100% unobstructed when viewing from below or rotating 360°!
     const penileAxis = new THREE.Group();
-    penileAxis.position.set(0, 0.12, 0.26);
-    penileAxis.rotation.x = 0.06;
+    penileAxis.position.set(0, 0.14, 0.14);
+    penileAxis.rotation.x = -Math.PI * 0.45;
     unit.add(penileAxis);
 
     const shaftMesh = new THREE.Mesh(
-      createAnatomicalShaftGeometry({ topRadius: 0.275, botRadius: 0.242, yTop: 0.28, yBot: -0.32, capTop: true }),
+      createAnatomicalShaftGeometry({ topRadius: 0.285, botRadius: 0.242, yTop: 0.44, yBot: -0.44, capTop: false }),
       skinMat
     );
     tagTree(shaftMesh, 'Penile Shaft Skin (Corpora Cavernosa & Median Raphe)', 'dorsal_nvb');
@@ -194,13 +210,13 @@ export function buildComparisonLab({ onSelect }) {
     tagTree(meatusShadow, 'External Urethral Opening (Meatus)', 'urethra');
     penileAxis.add(meatusShadow);
 
-    // Sculpted Organic Ventral Frenulum Membrane tucked strictly inside ventral coronal sulcus!
+    // Sculpted Organic Ventral Frenulum ridge clearly visible on unobstructed underside (90° angle above scrotum!)
     const frenulum = new THREE.Mesh(
-      createAnatomicalFrenulumGeometry({ glansRadius: 0.242, glansLength: 0.62, retraction: 0.92, ventralTent: 0.0, shaftRadius: 0.242 }),
+      createAnatomicalFrenulumGeometry({ glansRadius: 0.242, glansLength: 0.62, retraction: 0.92, ventralTent: 0.78, shaftRadius: 0.246 }),
       frenMat
     );
     frenulum.position.set(0, -0.32, 0);
-    tagTree(frenulum, 'Ventral Frenulum (Elastic Triangular Mucosal Web & Frenular Artery)', 'prepuce');
+    tagTree(frenulum, 'Ventral Frenulum (Elastic Midline Mucosal Tether Band & Frenular Artery)', 'prepuce');
     penileAxis.add(frenulum);
 
     // Optional Dorsal Penile Fascial Cutaway Window (Plate 3)
@@ -268,71 +284,100 @@ export function buildComparisonLab({ onSelect }) {
     return p;
   };
 
-  addSidePin('UNCIRCUMCISED (Intact)', [-0.98, 0.86, 0.14], [-1.02, 0.36, 0.24], '#0f766e', 'prepuce');
-  addSidePin('Intact Prepuce', [-1.34, -0.44, 0.34], [-1.02, -0.44, 0.56], '#0f766e', 'prepuce');
-  addSidePin('Bilobed Scrotum (2 Testes)', [-1.26, -0.94, -0.02], [-1.22, -0.58, -0.02], '#b45309', 'testis');
+  root.updateMatrixWorld(true);
+  const wIntact = (x, y, z) => new THREE.Vector3(x, y, z).applyMatrix4(intact.penileAxis.matrixWorld).toArray();
+  const wCirc = (x, y, z) => new THREE.Vector3(x, y, z).applyMatrix4(circ.penileAxis.matrixWorld).toArray();
 
-  addSidePin('CIRCUMCISED (Exposed)', [0.98, 0.86, 0.14], [1.02, 0.36, 0.24], '#0369a1', 'glans');
-  const pinScar = addSidePin('Scar Line (High/Low)', [1.38, 0.16, 0.34], [1.02, -0.04, 0.52], '#be123c', 'prepuce');
-  const pinInnerCuff = addSidePin('Inner Foreskin', [1.40, -0.16, 0.36], [1.02, -0.16, 0.52], '#d97706', 'prepuce');
-  addSidePin('Corona & Sulcus', [1.40, -0.48, 0.38], [1.02, -0.24, 0.56], '#0369a1', 'glans');
-  addSidePin('Glans & Meatus', [1.36, -0.84, 0.38], [1.02, -0.68, 0.38], '#0284c7', 'urethra');
+  addSidePin('UNCIRCUMCISED (Intact)', [-1.02, 0.86, 0.24], wIntact(0, 0.06, 0.27), '#0f766e', 'prepuce');
+  addSidePin('Intact Prepuce', [-1.36, -0.14, 0.72], wIntact(-0.18, -0.24, 0.22), '#0f766e', 'prepuce');
+  addSidePin('Bilobed Scrotum (2 Testes)', [-1.26, -0.84, -0.08], [-1.06, -0.44, -0.02], '#b45309', 'testis');
+
+  addSidePin('CIRCUMCISED (Exposed)', [1.02, 0.86, 0.24], wCirc(0, 0.06, 0.27), '#0369a1', 'glans');
+  const pinScar = addSidePin('Scar Line (High/Low)', [1.40, 0.42, 0.46], wCirc(0, -0.18, 0.25), '#be123c', 'prepuce');
+  const pinInnerCuff = addSidePin('Inner Foreskin', [1.42, 0.06, 0.56], wCirc(0, -0.25, 0.24), '#d97706', 'prepuce');
+  addSidePin('Corona & Sulcus', [1.40, -0.30, 0.68], wCirc(0.14, -0.44, 0.22), '#0369a1', 'glans');
+  addSidePin('Glans & Meatus', [1.34, -0.72, 0.86], wCirc(0, -0.92, -0.05), '#0284c7', 'urethra');
 
   // =========================================================================
-  // VIEW B: DEDICATED VENTRAL PENIS, FORESKIN & FRENULUM CLINICAL EXAM (FULL 360° — NO WHITE CIRCLE PEDESTAL!)
+  // VIEW B: DEDICATED VENTRAL PENIS, FORESKIN & FRENULUM CLINICAL EXAM
+  // Natural upright-right clinical posture (matching urology reference atlas) — FULL 360° ORBIT, ZERO WHITE PLATE!
   // =========================================================================
   const examStage = new THREE.Group();
   examStage.position.set(0, -0.04, 0);
   frenulumExamGroup.add(examStage);
 
-  // Bilobed Scrotum positioned superiorly/proximally (matching supine patient ventral examination view!)
-  const examScrotum = new THREE.Mesh(createAnatomicalScrotumGeometry({ width: 0.64, height: 0.88, depth: 0.38 }), scrotumMat);
-  examScrotum.position.set(0, 0.72, -0.22);
-  examScrotum.rotation.x = 0.35;
+  // Smooth anatomical perineal / pubic soft-tissue transition tucked cleanly behind penoscrotal junction
+  const examBodyMount = new THREE.Mesh(
+    new THREE.SphereGeometry(0.46, 32, 24),
+    baseContourMat
+  );
+  examBodyMount.scale.set(0.95, 1.02, 0.72);
+  examBodyMount.position.set(-0.28, -0.28, -0.32);
+  tagTree(examBodyMount, 'Suprapubic & Perineal Soft Tissue Base', 'pelvic_body');
+  examStage.add(examBodyMount);
+
+  // Hanging Bilobed Scrotum positioned naturally inferiorly below the ventral shaft base!
+  const examScrotum = new THREE.Mesh(createAnatomicalScrotumGeometry({ width: 0.56, height: 0.90, depth: 0.44 }), scrotumMat);
+  examScrotum.position.set(-0.20, -0.62, -0.08);
+  examScrotum.rotation.set(0.16, 0.12, -0.06);
   tagTree(examScrotum, 'Scrotum (Bilobed · Paired Testes & Median Raphe)', 'testis');
   examStage.add(examScrotum);
 
-  // Ventral Bulbospongiosus / Corpus Spongiosum proximal contour bridging scrotum to ventral shaft!
+  // Ventral Bulbospongiosus / Corpus Spongiosum junction smoothly enveloping the proximal shaft base (ZERO cut edge!)
   const examBulbo = new THREE.Mesh(
-    new THREE.SphereGeometry(0.32, 28, 20),
-    new THREE.MeshPhysicalMaterial({ color: 0xd9a185, map: tex.skin, bumpMap: tex.skinBump, bumpScale: 0.012, roughness: 0.58 })
+    new THREE.SphereGeometry(0.38, 28, 20),
+    skinMat
   );
-  examBulbo.scale.set(0.95, 1.15, 0.82);
-  examBulbo.position.set(0, 0.44, 0.02);
+  examBulbo.scale.set(1.14, 1.24, 1.12);
+  examBulbo.position.set(-0.08, -0.30, -0.02);
   tagTree(examBulbo, 'Bulbospongiosus Muscle Region & Corpus Spongiosum', 'perineal_muscles');
   examStage.add(examBulbo);
 
-  // Ventral-Facing Penis Specimen (rotate Y by Math.PI so Ventral -Z faces STRAIGHT TOWARD THE FRONT CAMERA +Z!)
+  // Upright-Angled Ventral-Facing Penis Specimen (matching Picture 3 clinical angle):
+  // rotation.x = Math.PI - 0.16 flips local -Y (glans) -> +Y (UP) & local -Z (ventral) -> +Z (FRONT CAMERA!)
+  // rotation.z = +0.34 tilts glans cleanly UP-RIGHT while proximal shaft base descends DOWN-LEFT seamlessly into bulbospongiosus & scrotum!
   const examPenis = new THREE.Group();
-  examPenis.position.set(0, 0.04, 0.14);
-  examPenis.rotation.y = Math.PI; // Ventral (-Z) now faces +Z (front camera)!
-  examPenis.rotation.x = -0.48; // Tilted smoothly upward-forward toward viewer for clear ventral & meatal inspection!
+  examPenis.position.set(0.10, 0.24, 0.08);
+  examPenis.rotation.set(Math.PI - 0.16, 0, 0.34);
   examStage.add(examPenis);
 
   const examShaft = new THREE.Mesh(
-    createAnatomicalShaftGeometry({ topRadius: 0.31, botRadius: 0.275, yTop: 0.58, yBot: -0.22, capTop: true }),
+    createAnatomicalShaftGeometry({ topRadius: 0.315, botRadius: 0.256, yTop: 0.86, yBot: -0.34, capTop: false, looseFolds: 0.25 }),
     skinMat
   );
   tagTree(examShaft, 'Ventral Penile Shaft, Median Raphe & Corpus Spongiosum', 'corpus_spongiosum');
   examPenis.add(examShaft);
 
-  const examGlans = new THREE.Mesh(
-    createAnatomicalGlansGeometry({ baseRadius: 0.275, coronaRadius: 0.332, length: 0.72 }),
-    moistGlansMat
+  // Subtle anatomical Ventral Median Raphe tracing cleanly along the ventral midline of the shaft toward the frenulum
+  const rapheCurve = new THREE.CatmullRomCurve3([
+    new THREE.Vector3(0, 0.68, -0.302),
+    new THREE.Vector3(0, 0.36, -0.280),
+    new THREE.Vector3(0, 0.14, -0.264),
+  ]);
+  const examRaphe = new THREE.Mesh(
+    new THREE.TubeGeometry(rapheCurve, 18, 0.006, 8, false),
+    new THREE.MeshStandardMaterial({ color: 0xc58672, roughness: 0.62 })
   );
-  examGlans.position.set(0, -0.22, 0);
-  tagTree(examGlans, 'Glans of Penis (Ventral Lobes & Frenular Groove)', 'glans');
+  tagTree(examRaphe, 'Ventral Penile Median Raphe (Embryologic Fusion Seam)', 'corpus_spongiosum');
+  examPenis.add(examRaphe);
+
+  const examGlans = new THREE.Mesh(
+    createAnatomicalGlansGeometry({ baseRadius: 0.268, coronaRadius: 0.332, length: 0.72 }),
+    examGlansMat
+  );
+  examGlans.position.set(0, -0.18, 0);
+  tagTree(examGlans, 'Glans of Penis (Ventral Lobes & Frenular V-Notch)', 'glans');
   examPenis.add(examGlans);
 
-  const examMeatus = new THREE.Mesh(new THREE.BoxGeometry(0.014, 0.088, 0.016), meatusInnerMat);
-  examMeatus.position.set(0, -0.885, -0.068);
+  const examMeatus = new THREE.Mesh(new THREE.BoxGeometry(0.013, 0.085, 0.015), meatusInnerMat);
+  examMeatus.position.set(0, -0.845, -0.068);
   examMeatus.rotation.x = 0.35;
   tagTree(examMeatus, 'External Urethral Opening (Meatus)', 'urethra');
   examPenis.add(examMeatus);
 
-  // Dynamic Ventral Tenting Foreskin (Outer Skin + Inner Pink Mucosa) + Dynamic Stretched Triangular Frenulum Web!
+  // Dynamic Retracted Corrugated Foreskin + Continuous Organic Midline Frenulum Band!
   const examPrepuceHolder = new THREE.Group();
-  examPrepuceHolder.position.set(0, -0.22, 0);
+  examPrepuceHolder.position.set(0, -0.18, 0);
   examPenis.add(examPrepuceHolder);
   let examOuterPrepuce = null;
   let examInnerMucosa = null;
@@ -346,12 +391,16 @@ export function buildComparisonLab({ onSelect }) {
     return p;
   };
 
-  addExamPin('Scrotum (Bilobed)', [-0.88, 0.78, 0.14], [-0.26, 0.72, 0.04], '#b45309', 'testis');
-  addExamPin('Bulbospongiosus Region', [0.88, 0.62, 0.18], [0.06, 0.40, 0.22], '#b91c1c', 'perineal_muscles');
-  addExamPin('Foreskin (Outer & Inner)', [-0.94, 0.12, 0.42], [-0.14, -0.08, 0.62], '#0f766e', 'prepuce');
-  addExamPin('Frenulum & Frenular Artery', [0.94, -0.04, 0.46], [0.02, -0.24, 0.56], '#be123c', 'prepuce');
-  addExamPin('Glans of Penis (Ventral)', [-0.92, -0.56, 0.44], [-0.16, -0.44, 0.52], '#0369a1', 'glans');
-  addExamPin('External Urethral Opening', [0.92, -0.66, 0.46], [0.0, -0.66, 0.54], '#0284c7', 'urethra');
+  // Compute exact world-space anatomical anchor coordinates directly from examPenis.matrixWorld (sub-mm precision!)
+  frenulumExamGroup.updateMatrixWorld(true);
+  const wExam = (x, y, z) => new THREE.Vector3(x, y, z).applyMatrix4(examPenis.matrixWorld).toArray();
+
+  addExamPin('External Urethral Opening', [0.98, 0.88, 0.24], wExam(0, -0.84, -0.08), '#0284c7', 'urethra');
+  addExamPin('Glans of Penis (Ventral)', [-0.94, 0.78, 0.24], wExam(-0.14, -0.54, -0.22), '#0369a1', 'glans');
+  addExamPin('Frenulum & Frenular Artery', [-0.98, 0.36, 0.32], wExam(0, -0.28, -0.27), '#be123c', 'prepuce');
+  addExamPin('Retracted Foreskin Folds', [1.02, 0.26, 0.32], wExam(0.18, 0.02, -0.26), '#0f766e', 'prepuce');
+  addExamPin('Ventral Shaft & Median Raphe', [1.00, -0.20, 0.24], wExam(0.02, 0.36, -0.28), '#b91c1c', 'corpus_spongiosum');
+  addExamPin('Scrotum (Bilobed)', [-0.96, -0.62, 0.14], [-0.20, -0.64, 0.26], '#b45309', 'testis');
 
   function syncVentralExam() {
     if (examOuterPrepuce) { examPrepuceHolder.remove(examOuterPrepuce); examOuterPrepuce.geometry.dispose(); }
@@ -359,69 +408,70 @@ export function buildComparisonLab({ onSelect }) {
     if (examFrenulum) { examPrepuceHolder.remove(examFrenulum); examFrenulum.geometry.dispose(); }
     if (examFrenArtery) { examPrepuceHolder.remove(examFrenArtery); examFrenArtery.geometry.dispose(); }
 
-    const tent = state.ventralTent;
-    // Outer cutaneous foreskin gently retracted & tented ventrally to reveal inner mucosa + frenulum web!
+    const tent = state.ventralTent; // 0 = relaxed partial coverage, 1 = fully retracted behind corona (taut frenulum!)
+    const retr = THREE.MathUtils.lerp(0.28, 0.96, tent);
+
+    // Retracted corrugated circumferential foreskin folds gathered cleanly behind the corona, tethered ventrally at the frenulum!
     examOuterPrepuce = new THREE.Mesh(
       createAnatomicalPrepuceGeometry({
-        shaftRadius: 0.288,
-        glansMaxRadius: 0.378,
+        shaftRadius: 0.274,
+        glansMaxRadius: 0.356,
         glansLength: 0.72,
-        retraction: 0.62,
+        retraction: retr,
         apertureFactor: 1.0,
         ventralTent: tent,
+        corrugatedFolds: true,
       }),
       prepuceMat
     );
-    tagTree(examOuterPrepuce, 'Foreskin — Outer Cutaneous Lamina', 'prepuce');
+    tagTree(examOuterPrepuce, 'Foreskin (Prepuce) — Retracted Cutaneous & Inner Mucosal Folds', 'prepuce');
 
-    // Glistening pink Inner Preputial Mucosal Liner sitting cleanly inside the tented rim!
+    // Subtle rosy inner preputial mucosal collar sealing cleanly into the oblique coronal sulcus (zero white gap!)
     examInnerMucosa = new THREE.Mesh(
-      createAnatomicalPrepuceGeometry({
-        shaftRadius: 0.280,
-        glansMaxRadius: 0.368,
-        glansLength: 0.70,
-        retraction: 0.64,
-        apertureFactor: 1.0,
-        ventralTent: tent * 0.96,
+      createAnatomicalShaftGeometry({
+        topRadius: 0.268,
+        botRadius: 0.244,
+        yTop: 0.14,
+        yBot: -0.16,
+        capTop: false,
+        looseFolds: 0.30 * tent,
+        heightSegs: 16,
       }),
       innerMucosaMat
     );
-    tagTree(examInnerMucosa, 'Foreskin — Inner Pink Mucosal Lamina & Ridged Band', 'prepuce');
+    tagTree(examInnerMucosa, 'Inner Preputial Mucosa & Coronal Sulcus Junction', 'prepuce');
 
-    // Sculpted Organic Ventral Frenulum Membrane anchored strictly between Glans & Inner Foreskin Rim (ZERO poking through outer skin!)
+    // Continuous, organically rounded Ventral Frenulum band bridging retracted foreskin folds into the ventral glans V-notch!
     examFrenulum = new THREE.Mesh(
       createAnatomicalFrenulumGeometry({
-        glansRadius: 0.275,
+        glansRadius: 0.268,
         glansLength: 0.72,
-        retraction: 0.62,
+        retraction: retr,
         ventralTent: tent,
-        shaftRadius: 0.288,
+        shaftRadius: 0.274,
       }),
       frenMat
     );
-    tagTree(examFrenulum, 'Frenulum of Prepuce (Elastic Mucosal Membrane Connecting Glans to Inner Foreskin)', 'prepuce');
+    tagTree(examFrenulum, 'Frenulum of Prepuce (Elastic Midline Mucosal Tether Band Connecting Inner Foreskin to Ventral Glans)', 'prepuce');
 
-    // Fine Frenular Artery tracing the exact taut concave inner margin of the Frenulum!
-    const overhang = THREE.MathUtils.lerp(0.72 * 1.12, 0.16, 0.62);
-    const slant = -0.5 * 0.05 * (1 - 0.62 * 0.5);
-    const lipY = 0.03 + 0.62 * 0.15 - overhang + slant - tent * 0.18 + 0.025;
-    const lipR = THREE.MathUtils.lerp(0.288 * 0.36, 0.288 * 1.06, 0.62) + tent * 0.22;
-    const zEnd = -(lipR * 0.95 - 0.024);
-    const zStart = -0.275 * 0.48;
-    const yStart = -0.72 * 0.78;
+    // Delicate Frenular Artery landmark coursing smoothly inside the taut frenular ridge
+    const artYTop = 0.12 + retr * 0.04;
+    const artYMid = -0.14;
+    const artYBot = -0.72 * 0.56;
+    const artZCrest = -(0.268 * 0.88 + 0.016 + tent * 0.024);
     examFrenArtery = new THREE.Mesh(
       new THREE.TubeGeometry(
         new THREE.CatmullRomCurve3([
-          new THREE.Vector3(0, yStart, zStart),
-          new THREE.Vector3(0, (yStart + lipY) * 0.52, (zStart + zEnd) * 0.46),
-          new THREE.Vector3(0, lipY, zEnd),
+          new THREE.Vector3(0, artYTop, -0.272),
+          new THREE.Vector3(0, artYMid, artZCrest),
+          new THREE.Vector3(0, artYBot, -0.268 * 0.76),
         ]),
-        16,
-        0.006,
+        18,
+        0.0042,
         8,
         false
       ),
-      new THREE.MeshStandardMaterial({ color: 0xc82333, roughness: 0.32 })
+      new THREE.MeshStandardMaterial({ color: 0xc93a47, roughness: 0.38, transparent: true, opacity: 0.55 })
     );
     tagTree(examFrenArtery, 'Frenular Artery (6 o’clock Surgical Hemostasis Landmark)', 'prepuce');
 
@@ -437,12 +487,15 @@ export function buildComparisonLab({ onSelect }) {
       intactPrepuceMesh.geometry.dispose();
       intactPrepuceMesh = null;
     }
+    const useCorrugated = state.retraction > 0.52;
     const geo = createAnatomicalPrepuceGeometry({
-      shaftRadius: 0.272,
+      shaftRadius: useCorrugated ? 0.252 : 0.272,
       glansMaxRadius: 0.354,
       glansLength: 0.62,
       retraction: state.retraction,
       apertureFactor: 1.0,
+      ventralTent: useCorrugated ? 0.65 : 0.0,
+      corrugatedFolds: useCorrugated,
     });
     intactPrepuceMesh = new THREE.Mesh(geo, prepuceMat);
     tagTree(intactPrepuceMesh, 'Intact Prepuce / Foreskin (Retractable Double-Layered Fold)', 'prepuce');
@@ -454,16 +507,16 @@ export function buildComparisonLab({ onSelect }) {
     const cuffH = style.scarPos;
     const looseAmt = style.slack > 0.1 ? 0.9 : 0.0;
     const ySplit = -0.32 + cuffH;
-    const tFrac = THREE.MathUtils.clamp((0.28 - ySplit) / 0.60, 0, 1);
-    const rSplit = THREE.MathUtils.lerp(0.275, 0.242, Math.pow(tFrac, 0.85));
+    const tFrac = THREE.MathUtils.clamp((0.44 - ySplit) / 0.76, 0, 1);
+    const rSplit = THREE.MathUtils.lerp(0.285, 0.242, Math.pow(tFrac, 0.85));
 
     circ.shaftMesh.geometry.dispose();
     circ.shaftMesh.geometry = createAnatomicalShaftGeometry({
-      topRadius: 0.275,
+      topRadius: 0.285,
       botRadius: rSplit,
-      yTop: 0.28,
+      yTop: 0.44,
       yBot: ySplit,
-      capTop: true,
+      capTop: false,
       looseFolds: looseAmt,
     });
 
@@ -474,9 +527,9 @@ export function buildComparisonLab({ onSelect }) {
     }
     const cuffGeo = createAnatomicalShaftGeometry({
       topRadius: rSplit,
-      botRadius: 0.244,
+      botRadius: 0.236,
       yTop: ySplit,
-      yBot: -0.33,
+      yBot: -0.45,
       capTop: false,
       looseFolds: looseAmt * 0.65,
       heightSegs: 20,
@@ -534,13 +587,13 @@ export function buildComparisonLab({ onSelect }) {
   return {
     root,
     state,
-    defaultCamera: { pos: [0, 0.04, 5.45], target: [0, -0.14, 0] },
+    defaultCamera: { pos: [0, 0.72, 5.25], target: [0, -0.04, 0.32] },
     presets: {
-      anterior: { pos: [0, 0.04, 5.45], target: [0, -0.14, 0] },
-      ventral: { pos: [0, -0.88, -3.95], target: [0, -0.28, 0] },
-      intact_zoom: { pos: [-1.02, -0.20, 2.35], target: [-1.02, -0.32, 0.16] },
-      circ_zoom: { pos: [1.02, -0.20, 2.35], target: [1.02, -0.32, 0.16] },
-      frenulum_close: { pos: [0.18, -0.02, 4.15], target: [0, -0.02, 0.14] },
+      anterior: { pos: [0, 0.72, 5.25], target: [0, -0.04, 0.32] },
+      ventral: { pos: [0, -3.55, 3.30], target: [0, -0.04, 0.36] },
+      intact_zoom: { pos: [-1.02, 0.35, 2.65], target: [-1.02, 0.08, 0.56] },
+      circ_zoom: { pos: [1.02, 0.35, 2.65], target: [1.02, 0.08, 0.56] },
+      frenulum_close: { pos: [0.10, 0.24, 4.10], target: [0.06, 0.20, 0.04] },
     },
     setViewMode(m) {
       state.viewMode = m === 'frenulum_exam' ? 'frenulum_exam' : 'side_by_side';
