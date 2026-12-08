@@ -1,4 +1,4 @@
-import { MaleAnatomyEngine } from './engine/MaleAnatomyEngine.js?v=11';
+import { MaleAnatomyEngine } from './engine/MaleAnatomyEngine.js?v=15';
 import {
   STRUCTURE_DICT,
   CIRCUMCISION_STYLES,
@@ -9,7 +9,7 @@ import {
   PHIMOSIS_GRADES,
   WHO_METHODS,
   OSCE_QUIZ,
-} from './data/clinicalData.js?v=10';
+} from './data/clinicalData.js?v=12';
 
 const viewport = document.getElementById('viewport');
 const hoverTooltip = document.getElementById('hoverTooltip');
@@ -68,9 +68,24 @@ window.addEventListener('male-atlas-hover', (e) => {
     hoverTooltip.classList.remove('visible');
     return;
   }
-  hoverTooltip.innerHTML = `<div class="hover-tooltip-title">${d.title}</div><div class="hover-tooltip-body">${d.body}</div>`;
-  hoverTooltip.style.left = `${Math.min(window.innerWidth - 285, d.x + 14)}px`;
-  hoverTooltip.style.top = `${Math.min(window.innerHeight - 95, d.y + 14)}px`;
+  const info = d.key && STRUCTURE_DICT[d.key] ? STRUCTURE_DICT[d.key] : null;
+  if (info) {
+    hoverTooltip.innerHTML = `
+      <div class="hover-tooltip-title">${d.title}</div>
+      <div class="latin-tag">${info.latin}</div>
+      <div class="hover-tooltip-meta"><strong>Tissue:</strong> ${info.tissueType}</div>
+      <div class="hover-tooltip-meta"><strong>Cells:</strong> ${info.keyCells}</div>
+      <div class="hover-tooltip-meta"><strong>Function:</strong> ${info.function}</div>
+    `;
+  } else {
+    hoverTooltip.innerHTML = `<div class="hover-tooltip-title">${d.title}</div><div class="hover-tooltip-body">${d.body || 'Click to inspect histology, cells & clinical pearls.'}</div>`;
+  }
+  const tw = hoverTooltip.offsetWidth || 310;
+  const th = hoverTooltip.offsetHeight || 150;
+  const left = Math.max(10, Math.min(window.innerWidth - tw - 12, d.x + 14));
+  const top = Math.max(10, Math.min(window.innerHeight - th - 12, d.y + 14));
+  hoverTooltip.style.left = `${left}px`;
+  hoverTooltip.style.top = `${top}px`;
   hoverTooltip.classList.add('visible');
 });
 
@@ -110,6 +125,11 @@ function renderStructInspectorCard(key) {
       </div>
       <h3>${info.title}</h3>
       <div class="latin-tag">${info.latin}</div>
+      <div class="histo-grid">
+        <div class="histo-row"><strong>🔬 Tissue Type:</strong> ${info.tissueType}</div>
+        <div class="histo-row"><strong>🧬 Key Cells:</strong> ${info.keyCells}</div>
+        <div class="histo-row"><strong>⚙️ Function:</strong> ${info.function}</div>
+      </div>
       <p>${info.summary}</p>
       <h4>Surgical &amp; Clinical Landmarks</h4>
       <ul>${info.landmarks.map((l) => `<li>${l}</li>`).join('')}</ul>
@@ -244,10 +264,14 @@ function renderLeftPanel() {
       ${
         isExam
           ? `
-        <div class="section-label">Ventral Foreskin Lift &amp; Frenulum Exam</div>
+        <div class="section-label">Ventral Foreskin Lift &amp; 360° Rotation</div>
         <div class="slider-card">
           <div class="slider-top"><span>Ventral Foreskin Tent / Lift</span><span class="slider-val" id="vTentVal">${Math.round(st.ventralTent * 100)}%</span></div>
           <div class="slider-row"><span>Relaxed</span><input type="range" id="vTentSlider" min="0" max="1" step="0.02" value="${st.ventralTent}"/><span>Lifted</span></div>
+        </div>
+        <div class="slider-card">
+          <div class="slider-top"><span>360° Full Orbit Rotation</span><span class="slider-val" id="cTurnVal">0°</span></div>
+          <div class="slider-row"><span>0°</span><input type="range" id="cTurnSlider" min="0" max="360" step="1" value="0"/><span>360°</span></div>
         </div>
         <div class="info-card teal">
           <h4>Ventral Penis &amp; Foreskin Landmarks</h4>
@@ -322,6 +346,10 @@ function renderLeftPanel() {
       document.getElementById('vTentSlider').oninput = (e) => {
         mod.setVentralTent(e.target.value);
         document.getElementById('vTentVal').textContent = `${Math.round(e.target.value * 100)}%`;
+      };
+      document.getElementById('cTurnSlider').oninput = (e) => {
+        engine.setTurntableDeg(Number(e.target.value));
+        document.getElementById('cTurnVal').textContent = `${e.target.value}°`;
       };
     } else {
       document.getElementById('cRetSlider').oninput = (e) => {
@@ -547,6 +575,11 @@ function renderRightPanel() {
       <div class="info-card teal">
         <h3>Layer ${curLayer.layer}: ${curLayer.name}</h3>
         <div class="latin-tag">${curLayer.latin} · Abdominal Homologue: ${curLayer.homologue}</div>
+        <div class="histo-grid">
+          <div class="histo-row"><strong>🔬 Tissue:</strong> ${curLayer.tissueType}</div>
+          <div class="histo-row"><strong>🧬 Cells:</strong> ${curLayer.keyCells}</div>
+          <div class="histo-row"><strong>⚙️ Function:</strong> ${curLayer.function}</div>
+        </div>
         <p>${curLayer.summary}</p>
         <p><strong>Clinical Significance:</strong> ${curLayer.clinical}</p>
       </div>
@@ -570,6 +603,9 @@ function renderRightPanel() {
       </div>
       <div class="info-card ${cur.urgent ? 'rose' : ''}">
         <h3>${cur.grade} — ${cur.title}</h3>
+        <div class="histo-grid">
+          <div class="histo-row"><strong>🔬 Tissue &amp; Cellular Pathology:</strong> ${cur.histology}</div>
+        </div>
         <p><strong>Clinical Examination Appearance:</strong> ${cur.appearance}</p>
         <p><strong>NHS / BAUS Management Pathway:</strong> ${cur.nhsPathway}</p>
         <p><strong>Clinical Note:</strong> ${cur.differential}</p>
