@@ -278,6 +278,68 @@ export function buildComparisonLab({ onSelect }) {
   tagTree(scarLine, 'Circumcision Scar Line (Skin-to-Mucosa Anastomosis)', 'prepuce');
   circ.penileAxis.add(scarLine);
 
+  // Prominent Hypertrophic Scar Suture-Track Ring (visible when clinicalVariant === 'prominent_scar')
+  const prominentScarGroup = new THREE.Group();
+  prominentScarGroup.visible = false;
+  const hyperMat = new THREE.MeshPhysicalMaterial({ color: 0x9b4d5a, bumpMap: tex.skinBump, bumpScale: 0.024, roughness: 0.42 });
+  const stitchTrackMat = new THREE.MeshStandardMaterial({ color: 0x7c3642, roughness: 0.50 });
+  for (let i = 0; i < 14; i++) {
+    const a = (i / 14) * Math.PI * 2;
+    const nod = new THREE.Mesh(new THREE.SphereGeometry(0.017, 10, 8), hyperMat);
+    nod.scale.set(1.1, 0.72, 1.0);
+    nod.position.set(Math.cos(a) * 0.255, 0, Math.sin(a) * 0.238);
+    const track = new THREE.Mesh(new THREE.CylinderGeometry(0.0045, 0.0045, 0.055, 6), stitchTrackMat);
+    track.position.set(Math.cos(a) * 0.258, 0, Math.sin(a) * 0.241);
+    prominentScarGroup.add(nod, track);
+  }
+  tagTree(prominentScarGroup, 'Prominent / Hypertrophic Circumcision Scar (Fibrotic Suture-Track Ridge)', 'prepuce');
+  circ.penileAxis.add(prominentScarGroup);
+
+  // Clinical Meatal Stenosis 3D Pathology (visible when clinicalVariant === 'meatal_stenosis'):
+  // Chalky-pale fibrotic ventral meatal web + inflamed peri-meatal meatitis halo + pinhole orifice + upward deflected stream arc!
+  const meatalStenosisGroup = new THREE.Group();
+  meatalStenosisGroup.position.set(0, -0.922, -0.022);
+  meatalStenosisGroup.visible = false;
+
+  const meatitisHalo = new THREE.Mesh(
+    new THREE.TorusGeometry(0.052, 0.014, 12, 28),
+    new THREE.MeshPhysicalMaterial({ color: 0xbe123c, roughness: 0.34, clearcoat: 0.28, transparent: true, opacity: 0.72 })
+  );
+  meatitisHalo.rotation.x = Math.PI * 0.5 + 0.28;
+  meatitisHalo.scale.set(0.82, 1.15, 0.7);
+
+  const fibroticWeb = new THREE.Mesh(
+    new THREE.SphereGeometry(0.044, 20, 14),
+    new THREE.MeshPhysicalMaterial({ color: 0xf1ece9, roughness: 0.48, clearcoat: 0.14 })
+  );
+  fibroticWeb.scale.set(0.74, 0.45, 0.92);
+  fibroticWeb.position.set(0, 0.004, -0.012);
+
+  const pinholeDot = new THREE.Mesh(
+    new THREE.SphereGeometry(0.010, 14, 10),
+    new THREE.MeshStandardMaterial({ color: 0x3b0a14, roughness: 0.65 })
+  );
+  pinholeDot.position.set(0, -0.016, 0.008);
+
+  // Delicate clinical urinary stream trajectory indicator showing classic narrow upwardly-deflected stream!
+  const deflectedJet = new THREE.Mesh(
+    new THREE.TubeGeometry(
+      new THREE.CatmullRomCurve3([
+        new THREE.Vector3(0, -0.018, 0.010),
+        new THREE.Vector3(0, -0.18, 0.075),
+        new THREE.Vector3(0, -0.34, 0.165),
+      ]),
+      20,
+      0.0065,
+      8,
+      false
+    ),
+    new THREE.MeshPhysicalMaterial({ color: 0x38bdf8, emissive: 0x0284c7, emissiveIntensity: 0.35, roughness: 0.15, transparent: true, opacity: 0.75 })
+  );
+  meatalStenosisGroup.add(meatitisHalo, fibroticWeb, pinholeDot, deflectedJet);
+  tagTree(meatalStenosisGroup, 'Meatal Stenosis — Pale Fibrotic Ventral Web, Pinhole Orifice & Upwardly Deflected Narrow Stream', 'urethra');
+  circ.penileAxis.add(meatalStenosisGroup);
+
   const addSidePin = (text, labelPos, anchorPos, color, key) => {
     const p = makeClinicalPin(text, { color, key, anchor: anchorPos, onClick: (k) => onSelect?.(k) });
     p.position.set(...labelPos);
@@ -559,10 +621,13 @@ export function buildComparisonLab({ onSelect }) {
     scarLine.position.y = ySplit;
     const scarR = rSplit / 0.250;
     const isProminent = state.clinicalVariant === 'prominent_scar';
-    scarLine.scale.set(1.02 * scarR, 0.95 * scarR, isProminent ? 2.6 : 1.15);
-    scarMat.color.setHex(isProminent ? 0x8f3f4a : 0xb26d74);
+    scarLine.scale.set(1.02 * scarR, 0.95 * scarR, isProminent ? 3.2 : 1.15);
+    scarMat.color.setHex(isProminent ? 0x883543 : 0xb26d74);
+    prominentScarGroup.visible = isProminent;
+    prominentScarGroup.position.y = ySplit;
+    prominentScarGroup.scale.set(scarR, 1.0, scarR);
 
-    // Rebuild carved glans for Meatal Stenosis (pinhole narrowed meatus!) vs Normal slit
+    // Rebuild carved glans for Meatal Stenosis (pinhole narrowed meatus + pale fibrotic ventral web + deflected stream!)
     const isStenosis = state.clinicalVariant === 'meatal_stenosis';
     circ.glans.geometry.dispose();
     circ.glans.geometry = createAnatomicalGlansGeometry({
@@ -571,7 +636,8 @@ export function buildComparisonLab({ onSelect }) {
       length: 0.62,
       meatalStenosis: isStenosis,
     });
-    circ.meatusShadow.scale.set(isStenosis ? 0.45 : 1.0, isStenosis ? 0.36 : 1.0, 1.0);
+    circ.meatusShadow.visible = !isStenosis;
+    meatalStenosisGroup.visible = isStenosis;
 
     root.updateMatrixWorld(true);
     const scarWorld = new THREE.Vector3(0, ySplit, rSplit * 0.96).applyMatrix4(circ.penileAxis.matrixWorld);
@@ -612,6 +678,7 @@ export function buildComparisonLab({ onSelect }) {
       ventral: { pos: [0, -3.55, 3.30], target: [0, -0.04, 0.36] },
       intact_zoom: { pos: [-1.02, 0.35, 2.65], target: [-1.02, 0.08, 0.56] },
       circ_zoom: { pos: [1.02, 0.35, 2.65], target: [1.02, 0.08, 0.56] },
+      meatus_zoom: { pos: [1.18, 0.14, 2.02], target: [1.02, 0.02, 0.94] },
       frenulum_close: { pos: [0.10, 0.24, 4.10], target: [0.06, 0.20, 0.04] },
     },
     setViewMode(m) {
