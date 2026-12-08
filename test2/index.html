@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+    <title>AnatoLab 3D [Test 2] — Male Reproductive Anatomy, Phimosis &amp; WHO/NHS Clinical Atlas</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Space+Grotesk:wght@600;700&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="./css/styles.css?v=9" />
+    <script type="importmap">
+      {
+        "imports": {
+          "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+          "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+        }
+      }
+    </script>
+  </head>
+  <body>
+    <div id="viewport"></div>
+    <div id="hoverTooltip" class="hover-tooltip"></div>
+
+    <!-- Cloud Stream Status Pill -->
+    <div id="loadPill" class="load-pill">
+      <span class="spinner"></span>
+      <span id="loadText">Streaming NIH Visible Human 3D Male Pelvis, Bladder &amp; Prostate...</span>
+    </div>
+
+    <!-- Educational Medical Notice Bar -->
+    <div id="eduBanner" class="edu-banner">
+      <span class="edu-pill">MEDICAL EDUCATION ONLY</span>
+      <span class="edu-text">
+        Clinical 3D Anatomy Atlas for Medical Students &amp; Clinicians — Structured using <strong>NHS</strong>, <strong>BAUS</strong>, <strong>WHO VMMC</strong> &amp; <strong>NIH Visible Human</strong> open-source clinical references.
+      </span>
+      <button class="chip-btn" id="dismissEduBtn" title="Minimize notice">Understood</button>
+    </div>
+
+    <!-- Top Clinical Studio Bar -->
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-icon">MD</div>
+        <div>
+          <div class="brand-title">
+            Male Reproductive Atlas <span class="staging-badge">TEST 2 · NHS/WHO</span>
+          </div>
+          <div class="brand-sub">3D Clinical Dissection · NIH CT Pelvis · Urology Training</div>
+        </div>
+      </div>
+
+      <nav class="mode-tabs" id="modeTabs" role="tablist">
+        <button class="mode-btn active" data-mode="pelvis" role="tab">1. Full 3D Pelvis</button>
+        <button class="mode-btn" data-mode="compare" role="tab">2. Intact vs. Circumcised</button>
+        <button class="mode-btn" data-mode="layers" role="tab">3. 7-Layer Scrotum</button>
+        <button class="mode-btn" data-mode="phimosis" role="tab">4. Phimosis (NHS)</button>
+        <button class="mode-btn" data-mode="methods" role="tab">5. WHO/NHS Methods</button>
+        <button class="mode-btn" data-mode="quiz" role="tab">6. OSCE Quiz</button>
+      </nav>
+
+      <div class="top-actions">
+        <button class="chip-btn prof-launch-btn" id="startClassBtn" title="Launch 6-Step Guided Anatomy Professor Dissection Class">🎓 Dissection Class</button>
+        <button class="chip-btn active" id="toggleLeftTopBtn" title="Open / Close Left Controls Panel">☰ Controls</button>
+        <button class="chip-btn active" id="toggleRightTopBtn" title="Open / Close Right Clinical Panel">📋 Guide</button>
+        <button class="chip-btn active" id="labelsToggleBtn" title="Toggle 3D Anatomical Labels & Leader Lines">Labels</button>
+        <button class="chip-btn" id="spinToggleBtn" title="Auto-Rotate 360°">360°</button>
+        <button class="chip-btn" id="themeToggleBtn" title="Switch Light / Dark Clinical Studio">Dark</button>
+      </div>
+    </header>
+
+    <!-- Floating Re-Open Pills -->
+    <button class="panel-reopen reopen-left hidden" id="reopenLeftBtn" title="Show Controls">☰ Controls</button>
+    <button class="panel-reopen reopen-right hidden" id="reopenRightBtn" title="Show Clinical Reference">📋 Clinical Guide</button>
+
+    <!-- Left Panel: Mode-Specific 3D Dissection & Interactive Controls -->
+    <aside id="leftPanel" class="side-panel side-left">
+      <div class="panel-header">
+        <div class="panel-title" id="leftPanelTitle">3D Dissection Controls</div>
+        <div style="display: flex; gap: 5px; flex-shrink: 0">
+          <button class="chip-btn" id="resetViewBtn">Reset</button>
+          <button class="chip-btn close-btn" id="collapseLeftBtn" title="Close Controls Panel">✕</button>
+        </div>
+      </div>
+      <div class="panel-body" id="leftPanelBody"></div>
+    </aside>
+
+    <!-- Right Panel: Clinical Anatomy Inspector, NHS/WHO Guidelines & OSCE Quiz -->
+    <aside id="rightPanel" class="side-panel side-right">
+      <div class="panel-header">
+        <div class="panel-title" id="rightPanelTitle">📋 Clinical Reference (NHS / WHO)</div>
+        <button class="chip-btn close-btn" id="collapseRightBtn" title="Close Clinical Panel">✕</button>
+      </div>
+      <div class="panel-body" id="rightPanelBody"></div>
+    </aside>
+
+    <!-- Guided Professor Dissection Class Theatre Bar -->
+    <section id="classDock" class="class-dock hidden"></section>
+
+    <!-- Bottom Quick Action Dock -->
+    <div id="bottomDock" class="bottom-dock"></div>
+
+    <!-- Mobile Panel Bar -->
+    <div class="mobile-bar">
+      <button class="btn btn-primary" id="mobileLeftBtn">Controls</button>
+      <button class="btn btn-primary" id="mobileRightBtn">Clinical Guide</button>
+    </div>
+
+    <script type="module" src="./js/main.js?v=11"></script>
+  </body>
+</html>
