@@ -1,13 +1,14 @@
 import * as THREE from 'three';
-import { PHIMOSIS_GRADES } from '../../data/clinicalData.js';
+import { PHIMOSIS_GRADES } from '../../data/clinicalData.js?v=12';
 import { getClinicalTextures } from '../textures.js';
-import { makeClinicalPin } from '../labels.js';
+import { makeClinicalPin } from '../labels.js?v=12';
 import {
   createAnatomicalGlansGeometry,
   createAnatomicalShaftGeometry,
   createAnatomicalPrepuceGeometry,
   createAnatomicalFrenulumGeometry,
-} from '../anatomyGeometry.js?v=10';
+  createAnatomicalScrotumGeometry,
+} from '../anatomyGeometry.js?v=14';
 
 /**
  * TAB 4: DOCTOR-GRADE INTERACTIVE 3D PHIMOSIS (KIKIROS 0–5), BXO (LICHEN SCLEROSUS) & PARAPHIMOSIS
@@ -23,19 +24,31 @@ export function buildPhimosisLab({ onSelect }) {
     gradeId: 'k3',
   };
 
-  const tray = new THREE.Mesh(
-    new THREE.CylinderGeometry(1.48, 1.56, 0.10, 48),
-    new THREE.MeshStandardMaterial({ color: 0x0f766e, map: tex.drape, roughness: 0.84 })
+  // Clean contoured anatomical pubic-body & bilobed scrotal base (connects shaft seamlessly to the body!)
+  const bodyMount = new THREE.Mesh(
+    new THREE.SphereGeometry(0.84, 36, 28),
+    new THREE.MeshPhysicalMaterial({ color: 0xd9a68a, map: tex.skin, bumpMap: tex.skinBump, bumpScale: 0.01, roughness: 0.58 })
   );
-  tray.scale.set(1.25, 1, 0.82);
-  tray.position.set(0, -0.54, 0);
-  root.add(tray);
+  bodyMount.scale.set(0.68, 0.92, 1.18);
+  bodyMount.position.set(-1.12, -0.02, 0);
+  root.add(bodyMount);
 
-  // Horizontal clinical exam orientation: Proximal = -X, Distal Glans = +X, Dorsal = +Y (upward!)
+  const scrotumBase = new THREE.Mesh(
+    createAnatomicalScrotumGeometry({ width: 0.54, height: 0.84, depth: 0.36 }),
+    new THREE.MeshPhysicalMaterial({ color: 0xcf957b, map: tex.scrotum, bumpMap: tex.scrotumBump, bumpScale: 0.02, roughness: 0.62 })
+  );
+  scrotumBase.rotation.y = Math.PI / 2;
+  scrotumBase.rotation.z = 0.28;
+  scrotumBase.position.set(-0.78, -0.44, 0);
+  scrotumBase.userData.anatomyLabel = 'Bilobed Scrotum (Right & Left Testicles)';
+  scrotumBase.userData.structKey = 'testis';
+  root.add(scrotumBase);
+
+  // Horizontal clinical exam orientation (Proximal = -X rooted into bodyMount, Distal Glans = +X, Dorsal = +Y)
   const model = new THREE.Group();
-  model.position.set(-0.22, 0.04, 0);
-  model.rotation.z = Math.PI / 2; // Maps -Y (glans direction) -> +X!
-  model.rotation.x = -Math.PI / 2; // Maps +Z (dorsal) -> +Y (top)!
+  model.position.set(-0.18, 0.04, 0);
+  model.rotation.z = Math.PI / 2;
+  model.rotation.x = -Math.PI / 2;
   root.add(model);
 
   const skinMat = new THREE.MeshPhysicalMaterial({
@@ -62,9 +75,9 @@ export function buildPhimosisLab({ onSelect }) {
   const edemaMat = new THREE.MeshPhysicalMaterial({ color: 0xb91c3c, roughness: 0.22, clearcoat: 0.52, transparent: true, opacity: 0.84 });
   const tourniquetMat = new THREE.MeshStandardMaterial({ color: 0x7f1131, roughness: 0.4 });
 
-  // Sculpted Proximal Shaft
+  // Sculpted Proximal Shaft seamlessly anchored inside the suprapubic body base (capTop: false -> blends smoothly!)
   const shaft = new THREE.Mesh(
-    createAnatomicalShaftGeometry({ topRadius: 0.35, botRadius: 0.295, yTop: 0.84, yBot: 0.0 }),
+    createAnatomicalShaftGeometry({ topRadius: 0.36, botRadius: 0.295, yTop: 0.96, yBot: 0.0, capTop: false }),
     skinMat
   );
   shaft.userData.anatomyLabel = 'Penile Shaft Skin (Clinical Exam Model)';
@@ -91,7 +104,7 @@ export function buildPhimosisLab({ onSelect }) {
   model.add(meatus);
 
   const frenulum = new THREE.Mesh(
-    createAnatomicalFrenulumGeometry({ glansRadius: 0.295, glansLength: 0.82, tentAmount: 0.08 }),
+    createAnatomicalFrenulumGeometry({ glansRadius: 0.295, glansLength: 0.82, retraction: 0.92, ventralTent: 0.0, shaftRadius: 0.295 }),
     new THREE.MeshPhysicalMaterial({ color: 0xe0909a, map: tex.glans, roughness: 0.34, clearcoat: 0.2 })
   );
   frenulum.userData.anatomyLabel = 'Ventral Frenulum of Prepuce';
@@ -161,11 +174,11 @@ export function buildPhimosisLab({ onSelect }) {
     }
 
     const geo = createAnatomicalPrepuceGeometry({
-      shaftRadius: 0.312,
-      glansMaxRadius: 0.392,
-      glansLength: 0.82,
+      shaftRadius: 0.324,
+      glansMaxRadius: 0.452,
+      glansLength: 0.94,
       retraction: isPara ? 0.96 : g.retract,
-      apertureFactor: isPara ? 0.72 : Math.max(0.18, g.aperture),
+      apertureFactor: isPara ? 0.72 : Math.max(0.20, g.aperture),
     });
     prepuceMesh = new THREE.Mesh(geo, skinMat);
     prepuceMesh.userData.anatomyLabel = `${g.grade}: ${g.title}`;
@@ -173,9 +186,9 @@ export function buildPhimosisLab({ onSelect }) {
     prepuceHolder.add(prepuceMesh);
 
     if (!isPara && g.scarring > 0.3) {
-      const overhang = THREE.MathUtils.lerp(0.82 * 1.16, 0.05, g.retract);
-      const yTip = 0.04 + g.retract * 0.18 - overhang;
-      const tipR = THREE.MathUtils.lerp(Math.max(0.052, 0.302 * 0.38 * Math.max(0.18, g.aperture)), 0.32, g.retract);
+      const overhang = THREE.MathUtils.lerp(0.94 * 1.12, 0.16, g.retract);
+      const yTip = 0.03 + g.retract * 0.15 - overhang;
+      const tipR = THREE.MathUtils.lerp(Math.max(0.052, 0.324 * 0.36 * Math.max(0.20, g.aperture)), 0.34, g.retract);
       bxoRing.visible = true;
       bxoRing.position.y = yTip + 0.02;
       bxoRing.scale.setScalar(Math.max(0.45, tipR / 0.14));

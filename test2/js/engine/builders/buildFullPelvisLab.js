@@ -1,8 +1,8 @@
 import * as THREE from 'three';
-import { NIH_MALE_MODELS } from '../../data/clinicalData.js';
+import { NIH_MALE_MODELS } from '../../data/clinicalData.js?v=12';
 import { loadNihOrganAligned } from '../nihLoader.js';
 import { getClinicalTextures } from '../textures.js';
-import { makeClinicalPin } from '../labels.js';
+import { makeClinicalPin } from '../labels.js?v=12';
 import {
   createAnatomicalGlansGeometry,
   createAnatomicalShaftGeometry,

@@ -1,14 +1,14 @@
 import * as THREE from 'three';
-import { CIRCUMCISION_STYLES } from '../../data/clinicalData.js?v=10';
+import { CIRCUMCISION_STYLES } from '../../data/clinicalData.js?v=12';
 import { getClinicalTextures } from '../textures.js?v=10';
-import { makeClinicalPin } from '../labels.js?v=2';
+import { makeClinicalPin } from '../labels.js?v=12';
 import {
   createAnatomicalGlansGeometry,
   createAnatomicalShaftGeometry,
   createAnatomicalPrepuceGeometry,
   createAnatomicalFrenulumGeometry,
   createAnatomicalScrotumGeometry,
-} from '../anatomyGeometry.js?v=10';
+} from '../anatomyGeometry.js?v=14';
 
 function tagTree(obj, label, structKey) {
   obj.userData.anatomyLabel = label;
@@ -131,23 +131,8 @@ export function buildComparisonLab({ onSelect }) {
   const meatusInnerMat = new THREE.MeshStandardMaterial({ color: 0x6d1f2f, roughness: 0.5 });
 
   // =========================================================================
-  // VIEW A: SIDE-BY-SIDE UNCIRCUMCISED vs. CIRCUMCISED
+  // VIEW A: SIDE-BY-SIDE UNCIRCUMCISED vs. CIRCUMCISED (Clean floating 360° studio view — zero obstructing pedestals!)
   // =========================================================================
-  const baseMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.28, metalness: 0.22 });
-  const rimIntact = new THREE.MeshStandardMaterial({ color: 0x0f766e, roughness: 0.4 });
-  const rimCirc = new THREE.MeshStandardMaterial({ color: 0x0369a1, roughness: 0.4 });
-
-  function makePedestal(x, rimMat) {
-    const g = new THREE.Group();
-    const disc = new THREE.Mesh(new THREE.CylinderGeometry(0.76, 0.82, 0.055, 48), baseMat);
-    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.76, 0.016, 10, 48), rimMat);
-    ring.rotation.x = Math.PI / 2;
-    ring.position.y = 0.03;
-    g.add(disc, ring);
-    g.position.set(x, -1.16, 0);
-    return g;
-  }
-  sideBySideGroup.add(makePedestal(-1.02, rimIntact), makePedestal(1.02, rimCirc));
 
   function buildExternalUnit({ isCircumcised }) {
     const unit = new THREE.Group();
@@ -209,9 +194,9 @@ export function buildComparisonLab({ onSelect }) {
     tagTree(meatusShadow, 'External Urethral Opening (Meatus)', 'urethra');
     penileAxis.add(meatusShadow);
 
-    // Sculpted Triangular Elastic Ventral Frenulum Web!
+    // Sculpted Organic Ventral Frenulum Membrane tucked strictly inside ventral coronal sulcus!
     const frenulum = new THREE.Mesh(
-      createAnatomicalFrenulumGeometry({ glansRadius: 0.242, glansLength: 0.62, tentAmount: 0.08 }),
+      createAnatomicalFrenulumGeometry({ glansRadius: 0.242, glansLength: 0.62, retraction: 0.92, ventralTent: 0.0, shaftRadius: 0.242 }),
       frenMat
     );
     frenulum.position.set(0, -0.32, 0);
@@ -294,21 +279,11 @@ export function buildComparisonLab({ onSelect }) {
   addSidePin('Glans & Meatus', [1.36, -0.84, 0.38], [1.02, -0.68, 0.38], '#0284c7', 'urethra');
 
   // =========================================================================
-  // VIEW B: DEDICATED VENTRAL PENIS, FORESKIN & FRENULUM CLINICAL EXAM
-  // (Directly matches the user's ventral clinical reference photo!)
+  // VIEW B: DEDICATED VENTRAL PENIS, FORESKIN & FRENULUM CLINICAL EXAM (FULL 360° — NO WHITE CIRCLE PEDESTAL!)
   // =========================================================================
   const examStage = new THREE.Group();
-  examStage.position.set(0, -0.08, 0);
+  examStage.position.set(0, -0.04, 0);
   frenulumExamGroup.add(examStage);
-
-  // Subtle anatomical lower-abdominal / inguinal clinical exam base
-  const examBed = new THREE.Mesh(
-    new THREE.CylinderGeometry(1.48, 1.56, 0.16, 48),
-    new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.35, metalness: 0.15 })
-  );
-  examBed.scale.set(1.15, 1, 0.92);
-  examBed.position.set(0, -0.78, -0.18);
-  examStage.add(examBed);
 
   // Bilobed Scrotum positioned superiorly/proximally (matching supine patient ventral examination view!)
   const examScrotum = new THREE.Mesh(createAnatomicalScrotumGeometry({ width: 0.64, height: 0.88, depth: 0.38 }), scrotumMat);
@@ -413,31 +388,40 @@ export function buildComparisonLab({ onSelect }) {
     );
     tagTree(examInnerMucosa, 'Foreskin — Inner Pink Mucosal Lamina & Ridged Band', 'prepuce');
 
-    // Sculpted Triangular Elastic Frenulum Web stretching straight from below Meatus to tented Foreskin rim!
+    // Sculpted Organic Ventral Frenulum Membrane anchored strictly between Glans & Inner Foreskin Rim (ZERO poking through outer skin!)
     examFrenulum = new THREE.Mesh(
-      createAnatomicalFrenulumGeometry({ glansRadius: 0.275, glansLength: 0.72, tentAmount: tent }),
+      createAnatomicalFrenulumGeometry({
+        glansRadius: 0.275,
+        glansLength: 0.72,
+        retraction: 0.62,
+        ventralTent: tent,
+        shaftRadius: 0.288,
+      }),
       frenMat
     );
-    tagTree(examFrenulum, 'Frenulum of Prepuce (Elastic Triangular Mucosal Web)', 'prepuce');
+    tagTree(examFrenulum, 'Frenulum of Prepuce (Elastic Mucosal Membrane Connecting Glans to Inner Foreskin)', 'prepuce');
 
-    // Fine Frenular Artery tracing the free concave edge of the Frenulum (critical surgical landmark!)
-    const zStart = -0.275 * 0.44;
-    const zEnd = -0.275 * (1.0 + tent * 0.82);
-    const yStart = -0.72 * 0.76;
-    const yEnd = -0.72 * (0.28 + tent * 0.26);
+    // Fine Frenular Artery tracing the exact taut concave inner margin of the Frenulum!
+    const overhang = THREE.MathUtils.lerp(0.72 * 1.12, 0.16, 0.62);
+    const slant = -0.5 * 0.05 * (1 - 0.62 * 0.5);
+    const lipY = 0.03 + 0.62 * 0.15 - overhang + slant - tent * 0.18 + 0.025;
+    const lipR = THREE.MathUtils.lerp(0.288 * 0.36, 0.288 * 1.06, 0.62) + tent * 0.22;
+    const zEnd = -(lipR * 0.95 - 0.024);
+    const zStart = -0.275 * 0.48;
+    const yStart = -0.72 * 0.78;
     examFrenArtery = new THREE.Mesh(
       new THREE.TubeGeometry(
         new THREE.CatmullRomCurve3([
           new THREE.Vector3(0, yStart, zStart),
-          new THREE.Vector3(0, (yStart + yEnd) * 0.48, (zStart + zEnd) * 0.52),
-          new THREE.Vector3(0, yEnd, zEnd),
+          new THREE.Vector3(0, (yStart + lipY) * 0.52, (zStart + zEnd) * 0.46),
+          new THREE.Vector3(0, lipY, zEnd),
         ]),
         16,
-        0.008,
+        0.006,
         8,
         false
       ),
-      new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.3 })
+      new THREE.MeshStandardMaterial({ color: 0xc82333, roughness: 0.32 })
     );
     tagTree(examFrenArtery, 'Frenular Artery (6 o’clock Surgical Hemostasis Landmark)', 'prepuce');
 

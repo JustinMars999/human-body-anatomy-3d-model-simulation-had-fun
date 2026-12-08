@@ -1,12 +1,13 @@
 import * as THREE from 'three';
 import { getClinicalTextures } from '../textures.js';
-import { makeClinicalPin } from '../labels.js';
+import { makeClinicalPin } from '../labels.js?v=12';
 import {
   createAnatomicalGlansGeometry,
   createAnatomicalShaftGeometry,
   createAnatomicalPrepuceGeometry,
   createAnatomicalFrenulumGeometry,
-} from '../anatomyGeometry.js?v=10';
+  createAnatomicalScrotumGeometry,
+} from '../anatomyGeometry.js?v=14';
 
 /**
  * TAB 5: WHO & NHS CLINICAL CIRCUMCISION METHODS TRAINER (ZERO OVERLAP, CLEAN STAGES)
@@ -26,29 +27,33 @@ export function buildWhoMethodsLab({ onSelect }) {
     timer: 0,
   };
 
-  // Sterile OR Stainless Tray & Teal Fenestrated Drape
-  const tray = new THREE.Mesh(
-    new THREE.CylinderGeometry(1.62, 1.70, 0.08, 48),
-    new THREE.MeshStandardMaterial({ color: 0xcbd5e1, roughness: 0.24, metalness: 0.72 })
-  );
-  tray.scale.set(1.22, 1, 0.80);
-  tray.position.set(0.10, -0.44, 0);
-
+  // Sterile Fenestrated OR Surgical Drape resting naturally beneath an anatomically connected suprapubic body + scrotal base!
   const drape = new THREE.Mesh(
-    new THREE.CylinderGeometry(1.54, 1.60, 0.10, 48),
-    new THREE.MeshStandardMaterial({ color: 0x0f766e, map: tex.drape, roughness: 0.84 })
+    new THREE.CylinderGeometry(1.58, 1.66, 0.08, 48),
+    new THREE.MeshStandardMaterial({ color: 0x0f766e, map: tex.drape, roughness: 0.86 })
   );
-  drape.scale.set(1.2, 1, 0.78);
-  drape.position.set(0.10, -0.37, 0);
+  drape.scale.set(1.22, 1, 0.82);
+  drape.position.set(0.08, -0.58, 0);
 
-  // Clean Sterile Fenestration Collar where shaft emerges through OR drape
-  const fenCollar = new THREE.Mesh(
-    new THREE.TorusGeometry(0.32, 0.032, 14, 36),
-    new THREE.MeshStandardMaterial({ color: 0x14b8a6, roughness: 0.65 })
+  // Connected Suprapubic Body Contour + Bilobed Scrotum emerging cleanly into the sterile surgical field (NO floating cut-off cylinder!)
+  const bodyMount = new THREE.Mesh(
+    new THREE.SphereGeometry(0.76, 36, 26),
+    new THREE.MeshPhysicalMaterial({ color: 0xd9a68a, map: tex.skin, bumpMap: tex.skinBump, bumpScale: 0.01, roughness: 0.58 })
   );
-  fenCollar.rotation.y = Math.PI / 2;
-  fenCollar.position.set(-1.14, 0.04, 0);
-  root.add(tray, drape, fenCollar);
+  bodyMount.scale.set(0.66, 0.86, 1.12);
+  bodyMount.position.set(-1.14, 0.02, 0);
+
+  const scrotumBase = new THREE.Mesh(
+    createAnatomicalScrotumGeometry({ width: 0.50, height: 0.78, depth: 0.32 }),
+    new THREE.MeshPhysicalMaterial({ color: 0xcf957b, map: tex.scrotum, bumpMap: tex.scrotumBump, bumpScale: 0.02, roughness: 0.62 })
+  );
+  scrotumBase.rotation.y = Math.PI / 2;
+  scrotumBase.rotation.z = 0.25;
+  scrotumBase.position.set(-0.82, -0.36, 0);
+  scrotumBase.userData.anatomyLabel = 'Bilobed Scrotum (Protected Below Sterile Field)';
+  scrotumBase.userData.structKey = 'testis';
+
+  root.add(drape, bodyMount, scrotumBase);
 
   // Anatomical Silicone Skills Trainer (Proximal = -X, Distal Glans = +X, Dorsal = +Y)
   const trainer = new THREE.Group();
@@ -73,13 +78,21 @@ export function buildWhoMethodsLab({ onSelect }) {
   const stWhite = new THREE.MeshPhysicalMaterial({ color: 0xf8fafc, roughness: 0.22, clearcoat: 0.3 });
   const stRed = new THREE.MeshPhysicalMaterial({ color: 0xdc2626, roughness: 0.26, clearcoat: 0.25 });
 
-  // Sculpted Shaft + 5 mm Inner Mucosal Cuff + Outward-Lit Oblique-Corona Glans
+  // Sculpted Shaft anchored seamlessly into suprapubic body mount (yTop: 1.02)
   const shaft = new THREE.Mesh(
-    createAnatomicalShaftGeometry({ topRadius: 0.295, botRadius: 0.258, yTop: 0.92, yBot: 0.12, capTop: false }),
+    createAnatomicalShaftGeometry({ topRadius: 0.305, botRadius: 0.258, yTop: 1.02, yBot: 0.10, capTop: false }),
     skinMat
   );
   shaft.userData.structKey = 'dorsal_nvb';
   shaft.userData.anatomyLabel = 'Proximal Penile Shaft Skin (Preserved)';
+
+  // Continuous outer shaft skin bridge covering the 5 mm mucosal cuff while prepuce is STILL INTACT (Stages 0–2)!
+  const intactBridge = new THREE.Mesh(
+    createAnatomicalShaftGeometry({ topRadius: 0.268, botRadius: 0.282, yTop: 0.14, yBot: 0.0, capTop: false, heightSegs: 10 }),
+    prepMat
+  );
+  intactBridge.userData.structKey = 'prepuce';
+  intactBridge.userData.anatomyLabel = 'Continuous Intact Outer Prepuce Skin';
 
   const cuff = new THREE.Mesh(
     createAnatomicalShaftGeometry({ topRadius: 0.260, botRadius: 0.248, yTop: 0.12, yBot: -0.07, capTop: false, heightSegs: 14 }),
@@ -103,7 +116,7 @@ export function buildWhoMethodsLab({ onSelect }) {
   meatus.rotation.x = 0.35;
 
   const frenulum = new THREE.Mesh(
-    createAnatomicalFrenulumGeometry({ glansRadius: 0.256, glansLength: 0.68, tentAmount: 0.08 }),
+    createAnatomicalFrenulumGeometry({ glansRadius: 0.256, glansLength: 0.68, retraction: 0.92, ventralTent: 0.0, shaftRadius: 0.256 }),
     cuffMat
   );
   frenulum.userData.anatomyLabel = 'Ventral Frenulum & 6 o’clock Frenular Artery (Hemostasis Site)';
@@ -126,11 +139,11 @@ export function buildWhoMethodsLab({ onSelect }) {
   prepuceHalf.visible = false;
   prepuceHalf.userData.structKey = 'prepuce';
 
-  anatFrame.add(shaft, cuff, glans, meatus, prepuce, prepuceHalf);
+  anatFrame.add(shaft, intactBridge, cuff, glans, meatus, prepuce, prepuceHalf);
 
-  // Excised Foreskin Specimen Dish placed cleanly ASIDE on the sterile surgical tray (NEVER overlapping glans!)
+  // Excised Foreskin Specimen Dish placed cleanly ASIDE on the sterile surgical drape
   const specimenGroup = new THREE.Group();
-  specimenGroup.position.set(0.55, -0.26, 0.62);
+  specimenGroup.position.set(0.55, -0.48, 0.62);
   const dish = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.28, 0.04, 32), steelMat);
   const excisedCuff = new THREE.Mesh(new THREE.TorusGeometry(0.16, 0.055, 16, 36), prepMat);
   excisedCuff.rotation.x = Math.PI / 2;
@@ -313,12 +326,13 @@ export function buildWhoMethodsLab({ onSelect }) {
     // ZERO OVERLAP: Never show intact prepuce AND excised specimen on top of glans simultaneously!
     const useHalf = s === 2 && (m === 'dorsal_slit' || m === 'sleeve_resection');
     prepuce.visible = s < 3 && !useHalf;
+    intactBridge.visible = s < 3 && !useHalf;
+    cuff.visible = s >= 3 || useHalf;
     prepuceHalf.visible = useHalf;
     specimenGroup.visible = s >= 3;
     sutureGroup.visible = s === 3 && (m === 'forceps_guided' || m === 'dorsal_slit' || m === 'sleeve_resection');
-    // Dynamically point Surgical Field / Specimen leader dot straight to the steel specimen dish once resected!
     if (s >= 3) {
-      pinSpec.userData.anchorLocal.set(0.55, -0.20, 0.62);
+      pinSpec.userData.anchorLocal.set(0.55, -0.44, 0.62);
     } else {
       pinSpec.userData.anchorLocal.set(0.44, 0.18, 0.10);
     }

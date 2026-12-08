@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { getClinicalTextures } from '../textures.js';
-import { makeClinicalPin } from '../labels.js';
+import { makeClinicalPin } from '../labels.js?v=12';
 import { createAnatomicalGlansGeometry, createAnatomicalShaftGeometry } from '../anatomyGeometry.js?v=10';
 
 function tagTree(obj, label, structKey) {
@@ -88,9 +88,18 @@ export function buildScrotalLayersLab({ onSelect }) {
   const fasciaBedMat = new THREE.MeshPhysicalMaterial({ color: 0xe2d3be, map: tex.skin, roughness: 0.68 });
   const thighMuscMat = new THREE.MeshPhysicalMaterial({ color: 0xc27b72, map: tex.muscle, roughness: 0.62 });
 
-  // Abdominal aponeurosis superior wall framing both inguinal ligaments
-  const abdWall = new THREE.Mesh(new THREE.BoxGeometry(3.05, 0.72, 0.14), fasciaBedMat);
-  abdWall.position.set(0, 1.38, -0.06);
+  // Smooth sculpted lower-abdominal aponeurosis contour framing both inguinal ligaments (zero sharp box edges!)
+  const abdShape = new THREE.Shape();
+  abdShape.moveTo(-1.62, 0.36);
+  abdShape.quadraticCurveTo(0, 0.56, 1.62, 0.36);
+  abdShape.quadraticCurveTo(1.74, 0.0, 1.48, -0.34);
+  abdShape.quadraticCurveTo(0, -0.52, -1.48, -0.34);
+  abdShape.quadraticCurveTo(-1.74, 0.0, -1.62, 0.36);
+  const abdWall = new THREE.Mesh(
+    new THREE.ExtrudeGeometry(abdShape, { depth: 0.10, bevelEnabled: true, bevelThickness: 0.08, bevelSize: 0.08, bevelSegments: 4 }),
+    fasciaBedMat
+  );
+  abdWall.position.set(0, 1.24, -0.14);
   bedGroup.add(abdWall);
 
   // Bilateral upper medial thigh muscular contours (Sartorius / Adductor Longus / Gracilis bed!)
