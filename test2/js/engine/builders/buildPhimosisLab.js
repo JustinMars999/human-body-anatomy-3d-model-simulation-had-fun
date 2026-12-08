@@ -1,0 +1,209 @@
+import * as THREE from 'three';
+import { PHIMOSIS_GRADES } from '../../data/clinicalData.js';
+import { getClinicalTextures } from '../textures.js';
+import { makeClinicalPin } from '../labels.js';
+import {
+  createAnatomicalGlansGeometry,
+  createAnatomicalShaftGeometry,
+  createAnatomicalPrepuceGeometry,
+  createAnatomicalFrenulumGeometry,
+} from '../anatomyGeometry.js?v=10';
+
+/**
+ * TAB 4: DOCTOR-GRADE INTERACTIVE 3D PHIMOSIS (KIKIROS 0–5), BXO (LICHEN SCLEROSUS) & PARAPHIMOSIS
+ * Uses sculpted oblique-corona Glans + vertex-morphed Prepuce whose orifice tightness, retraction,
+ * white fibrotic BXO scarring ring, and acute Paraphimosis tourniquet edema morph accurately!
+ */
+export function buildPhimosisLab({ onSelect }) {
+  const root = new THREE.Group();
+  root.name = 'PhimosisLabRoot';
+  const tex = getClinicalTextures();
+
+  const state = {
+    gradeId: 'k3',
+  };
+
+  const tray = new THREE.Mesh(
+    new THREE.CylinderGeometry(1.48, 1.56, 0.10, 48),
+    new THREE.MeshStandardMaterial({ color: 0x0f766e, map: tex.drape, roughness: 0.84 })
+  );
+  tray.scale.set(1.25, 1, 0.82);
+  tray.position.set(0, -0.54, 0);
+  root.add(tray);
+
+  // Horizontal clinical exam orientation: Proximal = -X, Distal Glans = +X, Dorsal = +Y (upward!)
+  const model = new THREE.Group();
+  model.position.set(-0.22, 0.04, 0);
+  model.rotation.z = Math.PI / 2; // Maps -Y (glans direction) -> +X!
+  model.rotation.x = -Math.PI / 2; // Maps +Z (dorsal) -> +Y (top)!
+  root.add(model);
+
+  const skinMat = new THREE.MeshPhysicalMaterial({
+    color: 0xe0ae92,
+    map: tex.skin,
+    bumpMap: tex.skinBump,
+    bumpScale: 0.014,
+    roughness: 0.54,
+    sheen: 0.34,
+    sheenColor: new THREE.Color(0xffc7b5),
+    side: THREE.DoubleSide,
+  });
+  const glansMat = new THREE.MeshPhysicalMaterial({
+    color: 0xd88592,
+    map: tex.glans,
+    bumpMap: tex.skinBump,
+    bumpScale: 0.004,
+    roughness: 0.28,
+    clearcoat: 0.34,
+    sheen: 0.34,
+    sheenColor: new THREE.Color(0xffb5c2),
+  });
+  const bxoRingMat = new THREE.MeshPhysicalMaterial({ color: 0xf1f5f9, bumpMap: tex.skinBump, bumpScale: 0.02, roughness: 0.68, transparent: true, opacity: 0.0 });
+  const edemaMat = new THREE.MeshPhysicalMaterial({ color: 0xb91c3c, roughness: 0.22, clearcoat: 0.52, transparent: true, opacity: 0.84 });
+  const tourniquetMat = new THREE.MeshStandardMaterial({ color: 0x7f1131, roughness: 0.4 });
+
+  // Sculpted Proximal Shaft
+  const shaft = new THREE.Mesh(
+    createAnatomicalShaftGeometry({ topRadius: 0.35, botRadius: 0.295, yTop: 0.84, yBot: 0.0 }),
+    skinMat
+  );
+  shaft.userData.anatomyLabel = 'Penile Shaft Skin (Clinical Exam Model)';
+  shaft.userData.structKey = 'dorsal_nvb';
+  model.add(shaft);
+
+  // Sculpted Oblique-Corona Glans
+  const glans = new THREE.Mesh(
+    createAnatomicalGlansGeometry({ baseRadius: 0.295, coronaRadius: 0.355, length: 0.82 }),
+    glansMat
+  );
+  glans.userData.anatomyLabel = 'Glans Penis & Oblique Corona (Assess for Engorgement / BXO)';
+  glans.userData.structKey = 'glans';
+  model.add(glans);
+
+  const meatus = new THREE.Mesh(
+    new THREE.BoxGeometry(0.015, 0.082, 0.014),
+    new THREE.MeshStandardMaterial({ color: 0x6b1d2b, roughness: 0.45 })
+  );
+  meatus.position.set(0, -0.755, -0.068);
+  meatus.rotation.x = 0.35;
+  meatus.userData.anatomyLabel = 'External Urethral Meatus (Inspect for Meatal Stenosis)';
+  meatus.userData.structKey = 'urethra';
+  model.add(meatus);
+
+  const frenulum = new THREE.Mesh(
+    createAnatomicalFrenulumGeometry({ glansRadius: 0.295, glansLength: 0.82, tentAmount: 0.08 }),
+    new THREE.MeshPhysicalMaterial({ color: 0xe0909a, map: tex.glans, roughness: 0.34, clearcoat: 0.2 })
+  );
+  frenulum.userData.anatomyLabel = 'Ventral Frenulum of Prepuce';
+  frenulum.userData.structKey = 'prepuce';
+  model.add(frenulum);
+
+  // Dynamic Prepuce Holder
+  const prepuceHolder = new THREE.Group();
+  model.add(prepuceHolder);
+  let prepuceMesh = null;
+
+  // Fibrotic White Porcelain Ring (BXO / Lichen Sclerosus)
+  const bxoRing = new THREE.Mesh(new THREE.TorusGeometry(0.14, 0.032, 18, 44), bxoRingMat);
+  bxoRing.rotation.x = Math.PI / 2;
+  bxoRing.position.y = -0.88;
+  bxoRing.userData.anatomyLabel = 'Pearly-White Fibrotic BXO (Lichen Sclerosus) Scarring Ring';
+  bxoRing.userData.structKey = 'prepuce';
+  model.add(bxoRing);
+
+  // Acute Paraphimosis Constricting Band & Boggy Circumferential Edema Collar
+  const paraGroup = new THREE.Group();
+  paraGroup.visible = false;
+  const constrictBand = new THREE.Mesh(new THREE.TorusGeometry(0.29, 0.034, 16, 44), tourniquetMat);
+  constrictBand.rotation.x = Math.PI / 2;
+  constrictBand.position.y = 0.06;
+  const edemaRing = new THREE.Mesh(new THREE.TorusGeometry(0.385, 0.125, 22, 48), edemaMat);
+  edemaRing.rotation.x = Math.PI / 2;
+  edemaRing.position.y = -0.08;
+  paraGroup.add(constrictBand, edemaRing);
+  paraGroup.userData.anatomyLabel = 'Paraphimosis Constricting Ring & Boggy Venous Edema (EMERGENCY)';
+  paraGroup.userData.structKey = 'prepuce';
+  model.add(paraGroup);
+
+  // Crisp Textbook Pins with Leader Anchors
+  const addPin = (text, labelPos, anchorPos, color, key) => {
+    const p = makeClinicalPin(text, { color, key, anchor: anchorPos, onClick: (k) => onSelect?.(k) });
+    p.position.set(...labelPos);
+    root.add(p);
+    return p;
+  };
+
+  const pinOrifice = addPin('Preputial Orifice / Constriction Ring', [0.76, 0.64, 0.16], [0.54, 0.12, 0.04], '#d97706', 'prepuce');
+  addPin('Glans & External Meatus', [0.92, -0.34, 0.18], [0.58, 0.02, 0], '#be123c', 'glans');
+  addPin('Corona & Coronal Sulcus Landmark', [-0.14, 0.64, 0.14], [-0.10, 0.34, 0], '#0369a1', 'glans');
+
+  function rebuildGrade(gradeId) {
+    state.gradeId = gradeId;
+    const g = PHIMOSIS_GRADES.find((item) => item.id === gradeId) || PHIMOSIS_GRADES[0];
+
+    if (prepuceMesh) {
+      prepuceHolder.remove(prepuceMesh);
+      prepuceMesh.geometry.dispose();
+      prepuceMesh = null;
+    }
+
+    const isPara = g.id === 'paraphimosis';
+    paraGroup.visible = isPara;
+
+    if (isPara) {
+      glansMat.color.setHex(0x881337);
+      glans.scale.set(1.12, 1.04, 1.12);
+      pinOrifice.userData.anchorLocal.set(-0.22, 0.34, 0.06);
+    } else {
+      glansMat.color.setHex(0xd97585);
+      glans.scale.set(1, 1, 1);
+      pinOrifice.userData.anchorLocal.set(0.54, 0.12, 0.04);
+    }
+
+    const geo = createAnatomicalPrepuceGeometry({
+      shaftRadius: 0.312,
+      glansMaxRadius: 0.392,
+      glansLength: 0.82,
+      retraction: isPara ? 0.96 : g.retract,
+      apertureFactor: isPara ? 0.72 : Math.max(0.18, g.aperture),
+    });
+    prepuceMesh = new THREE.Mesh(geo, skinMat);
+    prepuceMesh.userData.anatomyLabel = `${g.grade}: ${g.title}`;
+    prepuceMesh.userData.structKey = 'prepuce';
+    prepuceHolder.add(prepuceMesh);
+
+    if (!isPara && g.scarring > 0.3) {
+      const overhang = THREE.MathUtils.lerp(0.82 * 1.16, 0.05, g.retract);
+      const yTip = 0.04 + g.retract * 0.18 - overhang;
+      const tipR = THREE.MathUtils.lerp(Math.max(0.052, 0.302 * 0.38 * Math.max(0.18, g.aperture)), 0.32, g.retract);
+      bxoRing.visible = true;
+      bxoRing.position.y = yTip + 0.02;
+      bxoRing.scale.setScalar(Math.max(0.45, tipR / 0.14));
+      bxoRingMat.opacity = Math.min(0.95, (g.scarring - 0.2) * 1.15);
+    } else {
+      bxoRing.visible = false;
+    }
+  }
+
+  rebuildGrade(state.gradeId);
+
+  return {
+    root,
+    state,
+    defaultCamera: { pos: [0.32, 0.96, 2.85], target: [0.16, 0.04, 0] },
+    presets: {
+      oblique: { pos: [0.32, 0.96, 2.85], target: [0.16, 0.04, 0] },
+      front_tip: { pos: [2.35, 0.28, 0.85], target: [0.42, 0.04, 0] },
+      top_dorsal: { pos: [0.15, 2.65, 0.55], target: [0.15, 0.04, 0] },
+    },
+    setGrade(id) {
+      rebuildGrade(id);
+    },
+    update(dt, elapsed) {
+      if (state.gradeId === 'paraphimosis') {
+        const pulse = 1 + Math.sin(elapsed * 4.2) * 0.035;
+        edemaRing.scale.set(pulse, pulse, 1);
+      }
+    },
+  };
+}
