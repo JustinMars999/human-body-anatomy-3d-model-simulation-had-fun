@@ -37,7 +37,8 @@ export function buildComparisonLab({ onSelect }) {
   const state = {
     viewMode: 'side_by_side', // 'side_by_side' | 'frenulum_exam'
     retraction: 0.0,
-    ventralTent: 0.85, // 0..1 lift of ventral foreskin in Ventral Frenulum Exam
+    ventralTent: 0.85, // 0..1 foreskin retraction & frenulum tension in Ventral Frenulum Exam
+    frenulumCondition: 'normal', // 'normal' | 'breve' (Frenulum Breve — Tight Short Frenulum)
     styleId: 'low_tight',
     frenulumPreserved: true,
     fasciaCutaway: false,
@@ -409,7 +410,18 @@ export function buildComparisonLab({ onSelect }) {
     if (examFrenArtery) { examPrepuceHolder.remove(examFrenArtery); examFrenArtery.geometry.dispose(); }
 
     const tent = state.ventralTent; // 0 = relaxed partial coverage, 1 = fully retracted behind corona (taut frenulum!)
-    const retr = THREE.MathUtils.lerp(0.28, 0.96, tent);
+    const isBreve = state.frenulumCondition === 'breve';
+    const retr = THREE.MathUtils.lerp(0.28, isBreve ? 0.84 : 0.96, tent);
+    const effectiveTension = isBreve ? Math.min(1.0, tent * 1.35 + 0.15) : tent;
+
+    // In Frenulum Breve (Tight Short Frenulum), retraction pulls distal glans slightly ventrally (classic ventral chordee sign!)
+    const chordeeTilt = isBreve ? Math.max(0, tent - 0.25) * 0.22 : 0;
+    examGlans.rotation.x = chordeeTilt;
+    examMeatus.position.set(0, -0.845 + chordeeTilt * 0.06, -0.068 - chordeeTilt * 0.14);
+    examMeatus.rotation.x = 0.35 + chordeeTilt;
+
+    // Blanching taut pale-pink mucosa in Frenulum Breve under tension vs. healthy rosy elastic frenulum!
+    frenMat.color.setHex(isBreve && tent > 0.35 ? 0xf2cfc9 : 0xe09a8e);
 
     // Retracted corrugated circumferential foreskin folds gathered cleanly behind the corona, tethered ventrally at the frenulum!
     examOuterPrepuce = new THREE.Mesh(
@@ -419,7 +431,7 @@ export function buildComparisonLab({ onSelect }) {
         glansLength: 0.72,
         retraction: retr,
         apertureFactor: 1.0,
-        ventralTent: tent,
+        ventralTent: effectiveTension,
         corrugatedFolds: true,
       }),
       prepuceMat
@@ -447,12 +459,18 @@ export function buildComparisonLab({ onSelect }) {
         glansRadius: 0.268,
         glansLength: 0.72,
         retraction: retr,
-        ventralTent: tent,
+        ventralTent: effectiveTension,
         shaftRadius: 0.274,
       }),
       frenMat
     );
-    tagTree(examFrenulum, 'Frenulum of Prepuce (Elastic Midline Mucosal Tether Band Connecting Inner Foreskin to Ventral Glans)', 'prepuce');
+    tagTree(
+      examFrenulum,
+      isBreve
+        ? 'Frenulum Breve (Tight Shortened Mucosal Tether — Ventral Glans Deflection & Blanching on Retraction)'
+        : 'Frenulum of Prepuce (Elastic Midline Mucosal Tether Band Connecting Inner Foreskin to Ventral Glans)',
+      'prepuce'
+    );
 
     // Delicate Frenular Artery landmark coursing smoothly inside the taut frenular ridge
     const artYTop = 0.12 + retr * 0.04;
@@ -587,9 +605,10 @@ export function buildComparisonLab({ onSelect }) {
   return {
     root,
     state,
-    defaultCamera: { pos: [0, 0.72, 5.25], target: [0, -0.04, 0.32] },
+    defaultCamera: { pos: [0.85, 0.92, 5.10], target: [0, -0.06, 0.28] },
     presets: {
-      anterior: { pos: [0, 0.72, 5.25], target: [0, -0.04, 0.32] },
+      anterior: { pos: [0.85, 0.92, 5.10], target: [0, -0.06, 0.28] },
+      side_90: { pos: [4.65, 0.04, 1.35], target: [0, -0.10, 0.24] },
       ventral: { pos: [0, -3.55, 3.30], target: [0, -0.04, 0.36] },
       intact_zoom: { pos: [-1.02, 0.35, 2.65], target: [-1.02, 0.08, 0.56] },
       circ_zoom: { pos: [1.02, 0.35, 2.65], target: [1.02, 0.08, 0.56] },
@@ -601,6 +620,10 @@ export function buildComparisonLab({ onSelect }) {
     },
     setVentralTent(val) {
       state.ventralTent = THREE.MathUtils.clamp(Number(val) || 0, 0, 1);
+      syncVentralExam();
+    },
+    setFrenulumCondition(cond) {
+      state.frenulumCondition = cond === 'breve' ? 'breve' : 'normal';
       syncVentralExam();
     },
     setRetraction(val) {

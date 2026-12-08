@@ -37,6 +37,8 @@ export function buildScrotalLayersLab({ onSelect }) {
     peelDepth: 1, // Default = 1 (ALL 7 concentric stepped layers clearly visible like Thieme Plate 2!)
     hydrocele: false,
     varicocele: false,
+    torsion: false,
+    orchitis: false,
   };
 
   /**
@@ -54,6 +56,39 @@ export function buildScrotalLayersLab({ onSelect }) {
     const mesh = new THREE.Mesh(geo, mat);
     mesh.scale.set(sx, sy, sz);
     return mesh;
+  }
+
+  /**
+   * Builds ONE SINGLE UNIFIED BILOBED SCROTAL SAC enclosing BOTH Right & Left hemiscrota
+   * (anatomically accurate: Skin & Dartos Fascia are SHARED single layers across the entire scrotum,
+   * while Layers 3–7 are paired individually for each testis!), with a clean front-facing (+Z) surgical window!
+   */
+  function makeUnifiedBilobedScrotumShell({ halfWidth, halfHeight, depth, mat, openHalfRad }) {
+    const phiStart = Math.PI * 0.5 + openHalfRad;
+    const phiLength = Math.PI * 2 - openHalfRad * 2;
+    const geo = new THREE.SphereGeometry(1, 56, 36, phiStart, phiLength, 0.26, Math.PI - 0.30);
+    const pos = geo.attributes.position;
+
+    for (let i = 0; i < pos.count; i++) {
+      const ux = pos.getX(i); // -1..+1 across BOTH hemiscrota
+      const uy = pos.getY(i); // +1 top (pubic/perineal neck) -> -1 bottom pouch
+      const uz = pos.getZ(i); // +1 front -> -1 back
+
+      const absX = Math.abs(ux);
+      // Natural bilobed inferior contour: subtle midline Scrotal Raphe crease + full bilateral pouches (zero corner clipping!)
+      const midlineDip = Math.exp(-Math.pow(absX / 0.20, 2)) * (uy < 0.25 ? 0.14 : 0.04);
+      const lobeFullness = Math.exp(-Math.pow((absX - 0.50) / 0.48, 2)) * (uy < 0.45 ? 0.18 : 0.04);
+      const leftDrop = ux > 0 ? -0.075 * Math.min(1, absX * 1.8) * (uy < 0.20 ? 1 : 0.2) : 0;
+      const neckTaper = uy > 0.25 ? 1.0 - (uy - 0.25) * 0.16 : 1.0 + Math.abs(Math.min(0, uy)) * 0.08;
+
+      const x = ux * halfWidth * neckTaper;
+      const y = uy * halfHeight + leftDrop + (uy < 0 ? midlineDip * 0.42 : 0);
+      const z = uz * depth * (1.0 + lobeFullness - midlineDip * 0.75);
+      pos.setXYZ(i, x, y, z);
+    }
+
+    geo.computeVertexNormals();
+    return new THREE.Mesh(geo, mat);
   }
 
   /**
@@ -125,32 +160,63 @@ export function buildScrotalLayersLab({ onSelect }) {
 
   // Layer 7 (Core): Pearly Testis + Epididymis + Vas Deferens + Artery + Nerve + Pampiniform Plexus
   const layer7 = new THREE.Group();
-  const testisL = new THREE.Mesh(new THREE.SphereGeometry(0.36, 36, 26), testisMat);
+  const leftTestisMat = testisMat.clone();
+  const leftEpiMat = epiMat.clone();
+  const leftGonadUnit = new THREE.Group();
+  leftGonadUnit.position.set(0, -0.26, 0);
+
+  const testisL = new THREE.Mesh(new THREE.SphereGeometry(0.36, 36, 26), leftTestisMat);
   testisL.scale.set(0.84, 1.18, 0.78);
-  testisL.position.set(0, -0.26, 0);
   tagTree(testisL, 'Layer 7: Left Testis & Tunica Albuginea (Hangs Lower)', 'testis');
 
-  const epiHeadL = new THREE.Mesh(new THREE.SphereGeometry(0.125, 22, 16), epiMat);
+  const epiHeadL = new THREE.Mesh(new THREE.SphereGeometry(0.125, 22, 16), leftEpiMat);
   epiHeadL.scale.set(1.22, 0.84, 0.88);
-  epiHeadL.position.set(-0.04, 0.16, 0.12);
+  epiHeadL.position.set(-0.04, 0.42, 0.12);
   const epiBodyL = new THREE.Mesh(
     new THREE.TubeGeometry(
       new THREE.CatmullRomCurve3([
-        new THREE.Vector3(-0.04, 0.16, 0.12),
-        new THREE.Vector3(0.22, 0.06, 0.08),
-        new THREE.Vector3(0.29, -0.20, 0.02),
-        new THREE.Vector3(0.22, -0.52, -0.04),
-        new THREE.Vector3(0.06, -0.64, -0.05),
+        new THREE.Vector3(-0.04, 0.42, 0.12),
+        new THREE.Vector3(0.22, 0.32, 0.08),
+        new THREE.Vector3(0.29, 0.06, 0.02),
+        new THREE.Vector3(0.22, -0.26, -0.04),
+        new THREE.Vector3(0.06, -0.38, -0.05),
       ]),
       32,
       0.072,
       16,
       false
     ),
-    epiMat
+    leftEpiMat
   );
   tagTree(epiHeadL, 'Epididymis — Caput (Head)', 'epididymis');
   tagTree(epiBodyL, 'Epididymis — Corpus (Body) & Cauda (Tail)', 'epididymis');
+  leftGonadUnit.add(testisL, epiHeadL, epiBodyL);
+
+  // Acute Testicular Torsion 360° Spiral Twisted Cord Knot (visible when state.torsion = true!)
+  const torsionKnotGroup = new THREE.Group();
+  torsionKnotGroup.position.set(0, 0.28, 0.05);
+  torsionKnotGroup.visible = false;
+  const twistMatVein = new THREE.MeshPhysicalMaterial({ color: 0x312e81, roughness: 0.32, clearcoat: 0.25 });
+  const twistMatArt = new THREE.MeshPhysicalMaterial({ color: 0x7f1d1d, roughness: 0.32, clearcoat: 0.25 });
+  for (let strand = 0; strand < 2; strand++) {
+    const tPts = [];
+    for (let s = 0; s <= 24; s++) {
+      const f = s / 24;
+      const ang = f * Math.PI * 4 + strand * Math.PI;
+      const rad = 0.085 * (1 - Math.abs(f - 0.5) * 0.45);
+      tPts.push(new THREE.Vector3(Math.cos(ang) * rad, (f - 0.5) * 0.36, Math.sin(ang) * rad));
+    }
+    torsionKnotGroup.add(
+      new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(tPts), 36, 0.030, 10, false), strand === 0 ? twistMatVein : twistMatArt)
+    );
+  }
+  const twistRing = new THREE.Mesh(
+    new THREE.TorusGeometry(0.11, 0.022, 12, 28),
+    new THREE.MeshStandardMaterial({ color: 0x991b1b, emissive: 0x7f1d1d, emissiveIntensity: 0.35, roughness: 0.38 })
+  );
+  twistRing.rotation.x = Math.PI / 2;
+  torsionKnotGroup.add(twistRing);
+  tagTree(torsionKnotGroup, 'Acute Testicular Torsion — 360° Twisted Spermatic Cord (Surgical Salvage Window <6 Hours!)', 'spermatic_cord');
 
   const vasL = new THREE.Mesh(
     new THREE.TubeGeometry(
@@ -214,7 +280,7 @@ export function buildScrotalLayersLab({ onSelect }) {
   }
   tagTree(pampGroup, 'Pampiniform Venous Plexus (Varicocele Site)', 'spermatic_cord');
 
-  layer7.add(testisL, epiHeadL, epiBodyL, vasL, artL, nerveL, pampGroup);
+  layer7.add(leftGonadUnit, torsionKnotGroup, vasL, artL, nerveL, pampGroup);
   leftSide.add(layer7);
 
   // Layer 6: Tunica Vaginalis (Front-opening stepped window!) + Hydrocele fluid
@@ -264,32 +330,53 @@ export function buildScrotalLayersLab({ onSelect }) {
   layer3.add(extShell, extCord);
   leftSide.add(layer3);
 
-  // Layer 2: Dartos Muscle & Superficial Fascia
+  // =========================================================================
+  // 2. ONE SINGLE UNIFIED BILOBED SCROTAL SAC (SHARED LAYERS 1 & 2: SKIN + DARTOS & SEPTUM!)
+  // =========================================================================
+  // Layer 2 (SHARED): Unified Dartos Muscle & Superficial Fascia lining BOTH compartments + internal Midline Scrotal Septum!
   const layer2 = new THREE.Group();
-  const dartosShell = makeFrontWindowShell(0.66, 0.98, 1.32, 0.98, dartosMat, 0.58);
-  dartosShell.position.set(0.02, -0.16, 0);
-  tagTree(layer2, 'Layer 2: Dartos Muscle & Superficial Fascia', 'testis');
-  layer2.add(dartosShell);
-  leftSide.add(layer2);
+  const unifiedDartos = makeUnifiedBilobedScrotumShell({
+    halfWidth: 1.34,
+    halfHeight: 1.06,
+    depth: 0.84,
+    mat: dartosMat,
+    openHalfRad: 0.86,
+  });
+  unifiedDartos.position.set(-0.04, -0.32, -0.03);
+  const septum = new THREE.Mesh(
+    new THREE.BoxGeometry(0.055, 1.18, 0.58),
+    new THREE.MeshPhysicalMaterial({ color: 0xc27a66, roughness: 0.58 })
+  );
+  septum.position.set(-0.04, -0.36, -0.02);
+  tagTree(unifiedDartos, 'Layer 2: Unified Dartos Muscle & Superficial Fascia (Shared Single Scrotal Lining)', 'testis');
+  tagTree(septum, 'Midline Scrotal Septum (Dartos Infolding Dividing Single Scrotum into Right & Left Compartments)', 'testis');
+  layer2.add(unifiedDartos, septum);
+  root.add(layer2);
 
-  // Layer 1: Rugose Scrotal Skin (outermost stepped cut rim facing straight toward viewer!)
+  // Layer 1 (SHARED): ONE SINGLE Unified Rugose Scrotal Skin Sac enclosing BOTH Right & Left Testes!
   const layer1 = new THREE.Group();
-  const skinShell = makeFrontWindowShell(0.72, 1.0, 1.34, 1.0, skinMat, 0.48);
-  skinShell.position.set(0.02, -0.15, 0);
-  tagTree(layer1, 'Layer 1: Rugose Scrotal Skin', 'testis');
-  layer1.add(skinShell);
-  leftSide.add(layer1);
+  const unifiedSkin = makeUnifiedBilobedScrotumShell({
+    halfWidth: 1.42,
+    halfHeight: 1.13,
+    depth: 0.91,
+    mat: skinMat,
+    openHalfRad: 0.74,
+  });
+  unifiedSkin.position.set(-0.04, -0.32, -0.03);
+  tagTree(unifiedSkin, 'Layer 1: Unified Rugose Scrotal Skin (Single Continuous Bilobed Pouch)', 'testis');
+  layer1.add(unifiedSkin);
+  root.add(layer1);
 
   const concentricLayers = [layer1, layer2, layer3, layer4, layer5, layer6, layer7];
 
   // =========================================================================
-  // 2. LEFT SIDE OF SCREEN (PAIRED ANATOMICAL RIGHT TESTIS — INTACT CREMASTERIC VIEW!)
+  // 3. LEFT SIDE OF SCREEN (PAIRED ANATOMICAL RIGHT TESTIS — INTACT CREMASTERIC VIEW INSIDE SHARED SCROTUM!)
   // =========================================================================
   const rightSide = new THREE.Group();
   rightSide.position.set(-0.62, -0.08, -0.02); // Anatomical Right testis sits slightly higher!
   root.add(rightSide);
 
-  // Paired Right Testis + Epididymis + Intact Cremasteric Sheath (matches McGraw-Hill bilateral plate!)
+  // Paired Right Testis + Intact Cremasteric Sheath (NO duplicate scrotal skin sack — enclosed inside the SINGLE unified scrotum!)
   const testisR = new THREE.Mesh(new THREE.SphereGeometry(0.35, 32, 24), testisMat);
   testisR.scale.set(0.84, 1.16, 0.78);
   testisR.position.set(0, -0.26, 0);
@@ -297,7 +384,7 @@ export function buildScrotalLayersLab({ onSelect }) {
 
   const cremIntactR = new THREE.Mesh(
     new THREE.SphereGeometry(0.42, 32, 24),
-    new THREE.MeshPhysicalMaterial({ color: 0xb23636, map: tex.muscle, bumpMap: tex.muscleBump, bumpScale: 0.018, roughness: 0.48, transparent: true, opacity: 0.72 })
+    new THREE.MeshPhysicalMaterial({ color: 0xb23636, map: tex.muscle, bumpMap: tex.muscleBump, bumpScale: 0.018, roughness: 0.48, transparent: true, opacity: 0.78 })
   );
   cremIntactR.scale.set(0.92, 1.24, 0.88);
   cremIntactR.position.set(0, -0.24, 0);
@@ -305,34 +392,16 @@ export function buildScrotalLayersLab({ onSelect }) {
 
   const cordIntactR = new THREE.Mesh(
     new THREE.CylinderGeometry(0.18, 0.26, 1.12, 24),
-    new THREE.MeshPhysicalMaterial({ color: 0xb23636, map: tex.muscle, roughness: 0.48, transparent: true, opacity: 0.78 })
+    new THREE.MeshPhysicalMaterial({ color: 0xb23636, map: tex.muscle, roughness: 0.48, transparent: true, opacity: 0.84 })
   );
   cordIntactR.position.set(-0.04, 0.60, 0);
   tagTree(cordIntactR, 'Right Spermatic Cord (Covered by Cremasteric Fascia)', 'spermatic_cord');
 
-  const scrotumGhostR = makeFrontWindowShell(
-    0.58,
-    0.98,
-    1.30,
-    0.96,
-    new THREE.MeshPhysicalMaterial({ color: 0xd89f82, map: tex.scrotum, roughness: 0.58, transparent: true, opacity: 0.42, side: THREE.DoubleSide, depthWrite: false }),
-    0.66
-  );
-  scrotumGhostR.position.set(0, -0.18, 0);
-  tagTree(scrotumGhostR, 'Right Scrotal Compartment', 'testis');
-
-  rightSide.add(testisR, cremIntactR, cordIntactR, scrotumGhostR);
+  rightSide.add(testisR, cremIntactR, cordIntactR);
 
   // =========================================================================
-  // 3. MIDLINE SCROTAL SEPTUM / RAPHE & BILATERAL INGUINAL LIGAMENTS + RINGS
+  // 4. BILATERAL INGUINAL LIGAMENTS + SUPERFICIAL INGUINAL RINGS
   // =========================================================================
-  const septum = new THREE.Mesh(
-    new THREE.BoxGeometry(0.055, 1.05, 0.48),
-    new THREE.MeshPhysicalMaterial({ color: 0xc27a66, roughness: 0.62 })
-  );
-  septum.position.set(-0.05, -0.34, -0.02);
-  tagTree(septum, 'Midline Scrotal Septum & Raphe (Separates Right & Left Testes)', 'testis');
-  root.add(septum);
 
   // Bilateral Inguinal Ligaments forming classic V-arch + Superficial Inguinal Rings!
   [-1, 1].forEach((side) => {
@@ -423,14 +492,14 @@ export function buildScrotalLayersLab({ onSelect }) {
   addPin('Penile Fascia (Dartos · Buck’s)', [-1.28, 0.68, 0.34], [-0.04, 0.54, 0.60], '#0369a1', 'dorsal_nvb');
   addPin('Right Cord & Cremaster', [-1.32, 0.16, 0.18], [-0.66, 0.32, 0.18], '#b83b3b', 'spermatic_cord');
   addPin('Right Testis (Intact)', [-1.30, -0.44, 0.22], [-0.62, -0.34, 0.26], '#0f766e', 'testis');
-  addPin('Midline Scrotal Septum', [-0.46, -1.20, 0.24], [-0.05, -0.78, 0.16], '#b45309', 'testis');
+  const pinSeptum = addPin('Midline Scrotal Septum', [-0.46, -1.20, 0.24], [-0.05, -0.78, 0.16], '#b45309', 'testis');
 
   // Right Margin Labels (pointing to each stepped layer of Dissected Left Scrotum!)
   addPin('Nerve, Artery & Pampiniform', [1.26, 1.12, 0.22], [0.54, 0.72, 0.14], '#2563eb', 'spermatic_cord');
   addPin('3–4. Ext. & Cremaster', [1.32, 0.56, 0.26], [0.78, 0.42, 0.22], '#b83b3b', 'spermatic_cord');
   addPin('Epididymis (Caput/Corpus)', [1.34, 0.14, 0.28], [0.76, -0.10, 0.18], '#be123c', 'epididymis');
   addPin('5–6. Int. & Tunica Vaginalis', [1.34, -0.28, 0.30], [0.92, -0.34, 0.24], '#6366f1', 'testis');
-  addPin('1–2. Skin & Dartos Rim', [1.32, -0.72, 0.32], [1.14, -0.58, 0.26], '#c96f5b', 'testis');
+  const pinSkinDartos = addPin('1–2. Unified Skin & Dartos', [1.34, -0.74, 0.34], [1.14, -0.58, 0.30], '#c96f5b', 'testis');
   addPin('7. Left Testis & Albuginea', [0.76, -1.20, 0.36], [0.54, -0.44, 0.28], '#e11d48', 'testis');
 
   function syncLayers() {
@@ -443,11 +512,39 @@ export function buildScrotalLayersLab({ onSelect }) {
       grp.visible = layerNum >= state.peelDepth;
     });
 
+    // Auto-hide Unified Skin/Dartos & Septum pins once Layers 1–2 are peeled away (zero orphaned labels!)
+    pinSkinDartos.userData.forceHidden = state.peelDepth >= 3;
+    pinSeptum.userData.forceHidden = state.peelDepth >= 3;
+
     hydroceleFluid.visible = state.hydrocele;
     if (state.hydrocele) layer6.visible = true;
 
     const vScale = state.varicocele ? 1.75 : 1.0;
     pampGroup.scale.set(vScale, 1, vScale);
+
+    // Acute Testicular Torsion vs. Epididymo-orchitis visual clinical states!
+    torsionKnotGroup.visible = state.torsion;
+    if (state.torsion) {
+      // High-riding transverse "bell-clapper" lie + dusky ischemic cyanosis!
+      leftGonadUnit.position.set(0.02, -0.10, 0.06);
+      leftGonadUnit.rotation.set(0.18, 0.22, 0.68);
+      leftGonadUnit.scale.set(1.06, 1.06, 1.06);
+      leftTestisMat.color.setHex(0x88546d);
+      leftEpiMat.color.setHex(0x7c3f58);
+    } else if (state.orchitis) {
+      // Inflammatory hyperemic swelling of Epididymis & Testis (normal vertical lie!)
+      leftGonadUnit.position.set(0, -0.26, 0.02);
+      leftGonadUnit.rotation.set(0, 0, 0);
+      leftGonadUnit.scale.set(1.18, 1.15, 1.18);
+      leftTestisMat.color.setHex(0xe399a3);
+      leftEpiMat.color.setHex(0xc94252);
+    } else {
+      leftGonadUnit.position.set(0, -0.26, 0);
+      leftGonadUnit.rotation.set(0, 0, 0);
+      leftGonadUnit.scale.set(1, 1, 1);
+      leftTestisMat.color.setHex(0xf4e3e7);
+      leftEpiMat.color.setHex(0xdca19a);
+    }
   }
 
   syncLayers();
@@ -474,10 +571,23 @@ export function buildScrotalLayersLab({ onSelect }) {
       state.varicocele = Boolean(val);
       syncLayers();
     },
+    setTorsion(val) {
+      state.torsion = Boolean(val);
+      if (state.torsion) { state.orchitis = false; state.hydrocele = false; }
+      syncLayers();
+    },
+    setOrchitis(val) {
+      state.orchitis = Boolean(val);
+      if (state.orchitis) { state.torsion = false; }
+      syncLayers();
+    },
     update(dt, elapsed) {
       if (state.varicocele) {
         const pulse = 1.75 + Math.sin(elapsed * 3.5) * 0.07;
         pampGroup.scale.set(pulse, 1, pulse);
+      }
+      if (state.torsion) {
+        torsionKnotGroup.rotation.y = Math.sin(elapsed * 2.2) * 0.14;
       }
     },
   };
