@@ -1,4 +1,4 @@
-import { MaleAnatomyEngine } from './engine/MaleAnatomyEngine.js?v=20';
+import { MaleAnatomyEngine } from './engine/MaleAnatomyEngine.js?v=21';
 import {
   STRUCTURE_DICT,
   CIRCUMCISION_STYLES,
@@ -374,13 +374,28 @@ function renderLeftPanel() {
           ${st.fasciaCutaway ? '✓ Dorsal Fascial Window ON' : '+ Show Dorsal Fascia & NVB Cutaway'}
         </button>
 
-        <div class="info-card teal" style="margin-top:4px">
-          <h4>Active Style Clinical Notes</h4>
-          ${(() => {
-            const cur = CIRCUMCISION_STYLES.find((x) => x.id === st.styleId);
-            return `<p><strong>${cur.name}</strong> (Mucosal cuff: <strong>${cur.cuffMm}</strong>)</p><p>${cur.clinicalNote}</p><p>${cur.whoContext}</p>`;
-          })()}
-        </div>
+        ${
+          st.clinicalVariant === 'meatal_stenosis'
+            ? `<div class="info-card rose" style="margin-top:4px">
+                <h4>⚠️ Meatal Stenosis (Narrowed Pinhole Meatus)</h4>
+                <p><strong>3D Findings (Auto-Zoomed on Tip):</strong> Pale fibrotic ventral meatal web + erythematous meatitis rim narrowing the urethral opening to a pinpoint, deflecting the thin urinary stream <strong>upward</strong>.</p>
+                <p><strong>Cause:</strong> Post-circumcision diaper meatitis/friction (~2–10%) or BXO (Lichen Sclerosus) scarring.</p>
+                <p><strong>NHS / Urology Treatment:</strong> Minor outpatient <strong>Meatotomy / Meatoplasty</strong> if symptomatic (thin/spraying stream or straining).</p>
+              </div>`
+            : st.clinicalVariant === 'prominent_scar'
+              ? `<div class="info-card amber" style="margin-top:4px">
+                  <h4>Prominent / Hypertrophic Circumcision Scar</h4>
+                  <p><strong>3D Findings:</strong> Raised fibrotic circumferential mucocutaneous scar ridge with healed suture-track marks ("railroad-track" scarring).</p>
+                  <p><strong>Prevention:</strong> Fine 4-0/5-0 rapid-absorbing sutures removed/dissolved early, meticulous edge apposition without tension.</p>
+                </div>`
+              : `<div class="info-card teal" style="margin-top:4px">
+                  <h4>Active Style Clinical Notes</h4>
+                  ${(() => {
+                    const cur = CIRCUMCISION_STYLES.find((x) => x.id === st.styleId);
+                    return `<p><strong>${cur.name}</strong> (Mucosal cuff: <strong>${cur.cuffMm}</strong>)</p><p>${cur.clinicalNote}</p><p>${cur.whoContext}</p>`;
+                  })()}
+                </div>`
+        }
       `
       }
     `;
@@ -421,10 +436,29 @@ function renderLeftPanel() {
       leftPanelBody.querySelectorAll('[data-cstyle]').forEach((b) => {
         b.onclick = () => { mod.setStyle(b.dataset.cstyle); renderLeftPanel(); };
       });
-      document.getElementById('frenKeepBtn').onclick = () => { mod.setFrenulumPreserved(true); renderLeftPanel(); };
-      document.getElementById('frenRemBtn').onclick = () => { mod.setFrenulumPreserved(false); renderLeftPanel(); };
+      document.getElementById('frenKeepBtn').onclick = () => {
+        mod.setFrenulumPreserved(true);
+        engine.flyTo(mod.presets.ventral.pos, mod.presets.ventral.target, 0.55);
+        renderLeftPanel();
+      };
+      document.getElementById('frenRemBtn').onclick = () => {
+        mod.setFrenulumPreserved(false);
+        engine.flyTo(mod.presets.ventral.pos, mod.presets.ventral.target, 0.55);
+        renderLeftPanel();
+      };
       leftPanelBody.querySelectorAll('[data-cvar]').forEach((b) => {
-        b.onclick = () => { mod.setClinicalVariant(b.dataset.cvar); renderLeftPanel(); };
+        b.onclick = () => {
+          const v = b.dataset.cvar;
+          mod.setClinicalVariant(v);
+          if (v === 'meatal_stenosis' && mod.presets.meatus_zoom) {
+            engine.flyTo(mod.presets.meatus_zoom.pos, mod.presets.meatus_zoom.target, 0.55);
+          } else if (v === 'prominent_scar' && mod.presets.circ_zoom) {
+            engine.flyTo(mod.presets.circ_zoom.pos, mod.presets.circ_zoom.target, 0.55);
+          } else if (v === 'normal' && mod.presets.meatus_zoom) {
+            engine.flyTo(mod.presets.circ_zoom.pos, mod.presets.circ_zoom.target, 0.55);
+          }
+          renderLeftPanel();
+        };
       });
       document.getElementById('fasciaCutBtn').onclick = () => { mod.setFasciaCutaway(!st.fasciaCutaway); renderLeftPanel(); };
     }
@@ -919,6 +953,7 @@ function renderBottomDock() {
     side_90: 'Side 90° Profile',
     intact_zoom: 'Zoom Intact',
     circ_zoom: 'Zoom Circumcised',
+    meatus_zoom: 'Meatus Close-Up',
     frenulum_close: 'Frenulum Exam',
     scrotal_close: 'Scrotal Layers',
     penile_window: 'Penile Fascia',
