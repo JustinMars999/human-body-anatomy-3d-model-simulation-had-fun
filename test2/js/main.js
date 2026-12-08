@@ -1,4 +1,4 @@
-import { MaleAnatomyEngine } from './engine/MaleAnatomyEngine.js?v=15';
+import { MaleAnatomyEngine } from './engine/MaleAnatomyEngine.js?v=18';
 import {
   STRUCTURE_DICT,
   CIRCUMCISION_STYLES,
@@ -264,10 +264,10 @@ function renderLeftPanel() {
       ${
         isExam
           ? `
-        <div class="section-label">Ventral Foreskin Lift &amp; 360° Rotation</div>
+        <div class="section-label">Foreskin Retraction &amp; 360° Rotation</div>
         <div class="slider-card">
-          <div class="slider-top"><span>Ventral Foreskin Tent / Lift</span><span class="slider-val" id="vTentVal">${Math.round(st.ventralTent * 100)}%</span></div>
-          <div class="slider-row"><span>Relaxed</span><input type="range" id="vTentSlider" min="0" max="1" step="0.02" value="${st.ventralTent}"/><span>Lifted</span></div>
+          <div class="slider-top"><span>Foreskin Retraction / Frenulum Tension</span><span class="slider-val" id="vTentVal">${Math.round(st.ventralTent * 100)}%</span></div>
+          <div class="slider-row"><span>Relaxed</span><input type="range" id="vTentSlider" min="0" max="1" step="0.02" value="${st.ventralTent}"/><span>Retracted</span></div>
         </div>
         <div class="slider-card">
           <div class="slider-top"><span>360° Full Orbit Rotation</span><span class="slider-val" id="cTurnVal">0°</span></div>
