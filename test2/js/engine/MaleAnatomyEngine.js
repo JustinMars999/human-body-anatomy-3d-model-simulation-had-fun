@@ -3,8 +3,8 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { setGroupLabelsVisible } from './labels.js?v=12';
 import { buildFullPelvisLab } from './builders/buildFullPelvisLab.js?v=12';
-import { buildComparisonLab } from './builders/buildComparisonLab.js?v=18';
-import { buildScrotalLayersLab } from './builders/buildScrotalLayersLab.js?v=12';
+import { buildComparisonLab } from './builders/buildComparisonLab.js?v=20';
+import { buildScrotalLayersLab } from './builders/buildScrotalLayersLab.js?v=20';
 import { buildPhimosisLab } from './builders/buildPhimosisLab.js?v=15';
 import { buildWhoMethodsLab } from './builders/buildWhoMethodsLab.js?v=15';
 
@@ -13,6 +13,7 @@ export class MaleAnatomyEngine {
     this.container = container;
     this.callbacks = callbacks;
     this.mode = 'pelvis';
+    this.quizSceneKey = 'pelvis';
     this.showLabels = true;
     this.camAnim = null;
     this.clock = new THREE.Clock();
@@ -195,20 +196,20 @@ export class MaleAnatomyEngine {
       };
       const hit = hits.find((h) => isOpaque(h.object)) || hits[0];
       if (hit) {
-        this.callbacks.onSelectStructure?.(hit.object.userData.structKey);
+        this.callbacks.onSelectStructure?.(hit.object.userData.structKey, hit.object.userData.anatomyLabel || '');
       }
     });
   }
 
   getActiveModule() {
-    const key = this.mode === 'quiz' ? 'pelvis' : this.mode;
+    const key = this.mode === 'quiz' ? this.quizSceneKey : this.mode;
     return this.modules[key];
   }
 
   setMode(mode) {
     this.mode = mode;
     window.dispatchEvent(new CustomEvent('male-atlas-hover', { detail: null }));
-    const activeKey = mode === 'quiz' ? 'pelvis' : mode;
+    const activeKey = mode === 'quiz' ? this.quizSceneKey : mode;
     Object.entries(this.modules).forEach(([k, m]) => {
       const vis = k === activeKey;
       m.root.visible = vis;
@@ -222,9 +223,22 @@ export class MaleAnatomyEngine {
     }
   }
 
+  setQuizScene(sceneKey, showLabelsOverride = false) {
+    this.quizSceneKey = this.modules[sceneKey] ? sceneKey : 'pelvis';
+    window.dispatchEvent(new CustomEvent('male-atlas-hover', { detail: null }));
+    Object.entries(this.modules).forEach(([k, m]) => {
+      const vis = k === this.quizSceneKey;
+      m.root.visible = vis;
+      setGroupLabelsVisible(m.root, vis && showLabelsOverride);
+    });
+    const active = this.modules[this.quizSceneKey];
+    active?.onActivate?.();
+    return active;
+  }
+
   setShowLabels(val) {
     this.showLabels = Boolean(val);
-    const activeKey = this.mode === 'quiz' ? 'pelvis' : this.mode;
+    const activeKey = this.mode === 'quiz' ? this.quizSceneKey : this.mode;
     Object.entries(this.modules).forEach(([k, m]) => {
       setGroupLabelsVisible(m.root, k === activeKey && this.showLabels);
     });
@@ -282,7 +296,9 @@ export class MaleAnatomyEngine {
     const classDock = document.getElementById('classDock');
     const bottomDock = document.getElementById('bottomDock');
 
-    const safeTop = (topbar ? topbar.getBoundingClientRect().bottom : 56) + 38;
+    const eduBanner = document.getElementById('eduBanner');
+    const bannerBottom = eduBanner && !eduBanner.classList.contains('hidden') ? eduBanner.getBoundingClientRect().bottom : 0;
+    const safeTop = Math.max(topbar ? topbar.getBoundingClientRect().bottom : 56, bannerBottom) + 14;
     let safeLeft = 14;
     let safeRight = w - 14;
     if (leftEl && !leftEl.classList.contains('collapsed-left') && !leftEl.classList.contains('mobile-hidden')) {
