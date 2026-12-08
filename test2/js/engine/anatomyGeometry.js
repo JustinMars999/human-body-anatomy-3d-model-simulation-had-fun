@@ -273,42 +273,104 @@ export function createAnatomicalPrepuceGeometry({
 }
 
 /**
- * Builds a realistic sculpted triangular elastic Ventral Frenulum Web (matching the clinical photo!)
- * Connects the ventral glans midline just below the External Urethral Meatus directly to the ventral inner foreskin.
- * Stretches naturally when `tentAmount` > 0 during Ventral Frenulum Examination!
+ * Builds a realistic, organically flared & tapered Ventral Frenulum mucosal membrane!
+ * Mathematically anchored strictly between:
+ *   1) Ventral glans midline (from Coronal Sulcus to right beneath the External Urethral Meatus)
+ *   2) The EXACT inner mucosal lip of the ventral foreskin (lipY, lipR) —
+ * so it NEVER pokes or stabs through the outer cutaneous foreskin skin at any lift/retraction angle!
  */
 export function createAnatomicalFrenulumGeometry({
   glansRadius = 0.242,
   glansLength = 0.62,
-  tentAmount = 0.0,
+  retraction = 0.62,
+  ventralTent = 0.0,
+  shaftRadius = 0.288,
 } = {}) {
-  const shape = new THREE.Shape();
-  // Profile in the YZ sagittal plane (x here -> -Z ventral outward, y here -> Y along glans!)
-  const zGlansTop = glansRadius * 0.84;
-  const zGlansTip = glansRadius * 0.42;
-  const zOuterPeak = glansRadius * (1.02 + tentAmount * 0.85);
-  const yNeck = -0.04;
-  const yMeatus = -glansLength * 0.78;
-  const yPeak = -glansLength * (0.28 + tentAmount * 0.28);
+  // Compute exact ventral (-Z) inner foreskin lip coordinates matching createAnatomicalPrepuceGeometry!
+  const overhang = THREE.MathUtils.lerp(glansLength * 1.12, 0.16, retraction);
+  const slant = -0.5 * 0.05 * (1 - retraction * 0.5);
+  const lipY = 0.03 + retraction * 0.15 - overhang + slant - ventralTent * 0.18;
+  const lipR =
+    THREE.MathUtils.lerp(Math.max(0.052, shaftRadius * 0.36), shaftRadius * 1.06, retraction) +
+    ventralTent * 0.22;
 
-  shape.moveTo(zGlansTop, yNeck);
-  shape.quadraticCurveTo(zGlansTop * 0.92, (yNeck + yMeatus) * 0.5, zGlansTip, yMeatus);
-  // Concave taut elastic ventral edge stretching from below meatus to tented foreskin rim!
-  shape.quadraticCurveTo((zGlansTip + zOuterPeak) * 0.52, (yMeatus + yPeak) * 0.46, zOuterPeak, yPeak);
-  shape.quadraticCurveTo(zOuterPeak * 0.94, (yPeak + yNeck) * 0.5, zGlansTop, yNeck);
+  // Inner lip point tucked strictly INSIDE the inner mucosal fold (zero protrusion through outer skin!)
+  const rimZ = -(lipR * 0.95 - 0.022);
+  const rimY = lipY + 0.025;
 
-  const extrude = new THREE.ExtrudeGeometry(shape, {
-    depth: 0.022,
-    bevelEnabled: true,
-    bevelThickness: 0.008,
-    bevelSize: 0.006,
-    bevelSegments: 4,
-  });
-  // Rotate so shape's +X becomes -Z (ventral outward), centered at X = 0
-  extrude.translate(0, 0, -0.011);
-  extrude.rotateY(Math.PI / 2);
-  extrude.computeVertexNormals();
-  return extrude;
+  // Glans ventral attachment curve points (from coronal sulcus down to just below urethral meatus)
+  const pTop = new THREE.Vector3(0, Math.min(-0.04, rimY + 0.06), -glansRadius * 0.84);
+  const pMid = new THREE.Vector3(0, -glansLength * 0.42, -glansRadius * 0.82);
+  const pMeatus = new THREE.Vector3(0, -glansLength * 0.78, -glansRadius * 0.48);
+  const pRim = new THREE.Vector3(0, rimY, rimZ);
+
+  // Smooth parametric organic membrane surface (u = 0..1 along glans-to-rim, v = 0..1 along length)
+  const uSegs = 16;
+  const vSegs = 20;
+  const positions = [];
+  const uvs = [];
+  const indices = [];
+
+  // Build closed double-sided smooth organic web (left face + right face stitched along delicate rounded free margin!)
+  const buildHalf = (sideSign) => {
+    const baseIdx = positions.length / 3;
+    for (let iv = 0; iv <= vSegs; iv++) {
+      const v = iv / vSegs; // 0 = proximal sulcus, 1 = distal meatus
+      // Point along glans ventral midline curve
+      const gx = 0;
+      const gy = (1 - v) * (1 - v) * pTop.y + 2 * (1 - v) * v * pMid.y + v * v * pMeatus.y;
+      const gz = (1 - v) * (1 - v) * pTop.z + 2 * (1 - v) * v * pMid.z + v * v * pMeatus.z;
+
+      // Corresponding point along taut concave free margin from inner foreskin rim to meatus
+      // At v = 0 -> rim apex; at v = 1 -> merges smoothly into meatus!
+      const tEdge = v;
+      const ctrlY = (pRim.y + pMeatus.y) * 0.52;
+      const ctrlZ = (pRim.z + pMeatus.z) * 0.46;
+      const ex = 0;
+      const ey = (1 - tEdge) * (1 - tEdge) * pRim.y + 2 * (1 - tEdge) * tEdge * ctrlY + tEdge * tEdge * pMeatus.y;
+      const ez = (1 - tEdge) * (1 - tEdge) * pRim.z + 2 * (1 - tEdge) * tEdge * ctrlZ + tEdge * tEdge * pMeatus.z;
+
+      for (let iu = 0; iu <= uSegs; iu++) {
+        const u = iu / uSegs; // 0 = attached to glans, 1 = free delicate ventral edge
+        const py = THREE.MathUtils.lerp(gy, ey, u);
+        const pz = THREE.MathUtils.lerp(gz, ez, u);
+
+        // Organic mucosal thickness: flares gently where it merges into glans & rim, tapers thin along free edge!
+        const rootFlare = Math.pow(1 - u, 2.2) * 0.036;
+        const rimFlare = Math.pow(1 - v, 2.5) * u * 0.024;
+        const freeTip = Math.sin(u * Math.PI) * (1 - v * 0.7) * 0.008;
+        const halfThick = (0.005 + rootFlare + rimFlare + freeTip) * (1 - Math.pow(v, 3.0) * 0.75);
+        const px = sideSign * (u === 1 ? 0.002 * sideSign : halfThick);
+
+        positions.push(px, py, pz);
+        uvs.push(u, v);
+      }
+    }
+
+    for (let iv = 0; iv < vSegs; iv++) {
+      for (let iu = 0; iu < uSegs; iu++) {
+        const a = baseIdx + iv * (uSegs + 1) + iu;
+        const b = a + 1;
+        const c = a + (uSegs + 1);
+        const d = c + 1;
+        if (sideSign > 0) {
+          indices.push(a, c, b, b, c, d);
+        } else {
+          indices.push(a, b, c, b, d, c);
+        }
+      }
+    }
+  };
+
+  buildHalf(1);
+  buildHalf(-1);
+
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+  geo.setIndex(indices);
+  geo.computeVertexNormals();
+  return geo;
 }
 
 /**

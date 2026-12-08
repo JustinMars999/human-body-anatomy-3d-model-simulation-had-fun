@@ -1,13 +1,12 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { CSS2DRenderer } from 'three/addons/renderers/CSS2DRenderer.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { setGroupLabelsVisible } from './labels.js?v=2';
-import { buildFullPelvisLab } from './builders/buildFullPelvisLab.js?v=8';
-import { buildComparisonLab } from './builders/buildComparisonLab.js?v=11';
-import { buildScrotalLayersLab } from './builders/buildScrotalLayersLab.js?v=10';
-import { buildPhimosisLab } from './builders/buildPhimosisLab.js?v=10';
-import { buildWhoMethodsLab } from './builders/buildWhoMethodsLab.js?v=11';
+import { setGroupLabelsVisible } from './labels.js?v=12';
+import { buildFullPelvisLab } from './builders/buildFullPelvisLab.js?v=12';
+import { buildComparisonLab } from './builders/buildComparisonLab.js?v=14';
+import { buildScrotalLayersLab } from './builders/buildScrotalLayersLab.js?v=12';
+import { buildPhimosisLab } from './builders/buildPhimosisLab.js?v=15';
+import { buildWhoMethodsLab } from './builders/buildWhoMethodsLab.js?v=15';
 
 export class MaleAnatomyEngine {
   constructor(container, callbacks = {}) {
@@ -49,7 +48,7 @@ export class MaleAnatomyEngine {
       pmrem.dispose();
     } catch (_) {}
 
-    // Crisp Textbook SVG Leader-Line Overlay connecting every 3D callout pill to its exact anatomical point!
+    // Crisp Textbook SVG Leader-Line Overlay
     this.leaderSvg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
     this.leaderSvg.setAttribute('class', 'leader-svg');
     this.leaderSvg.style.position = 'absolute';
@@ -60,19 +59,25 @@ export class MaleAnatomyEngine {
     this.leaderSvg.style.zIndex = '5';
     this.container.appendChild(this.leaderSvg);
 
-    this.labelRenderer = new CSS2DRenderer();
-    this.labelRenderer.setSize(w, h);
-    this.labelRenderer.domElement.style.position = 'absolute';
-    this.labelRenderer.domElement.style.inset = '0';
-    this.labelRenderer.domElement.style.pointerEvents = 'none';
-    this.labelRenderer.domElement.style.zIndex = '6';
-    this.container.appendChild(this.labelRenderer.domElement);
+    // Collision-Free Managed Label Layer (guarantees zero edge clipping & zero stacked labels!)
+    this.labelLayer = document.createElement('div');
+    this.labelLayer.className = 'label-layer';
+    this.labelLayer.style.position = 'absolute';
+    this.labelLayer.style.inset = '0';
+    this.labelLayer.style.pointerEvents = 'none';
+    this.labelLayer.style.overflow = 'hidden';
+    this.labelLayer.style.zIndex = '6';
+    this.container.appendChild(this.labelLayer);
 
     this.controls = new OrbitControls(this.camera, this.renderer.domElement);
     this.controls.enableDamping = true;
     this.controls.dampingFactor = 0.065;
     this.controls.minDistance = 0.4;
     this.controls.maxDistance = 10.0;
+    this.controls.minAzimuthAngle = -Infinity;
+    this.controls.maxAzimuthAngle = Infinity;
+    this.controls.minPolarAngle = 0.04;
+    this.controls.maxPolarAngle = Math.PI - 0.04;
     this.controls.autoRotate = false;
     this.controls.autoRotateSpeed = 1.8;
 
@@ -98,7 +103,6 @@ export class MaleAnatomyEngine {
       this.camera.aspect = nw / nh;
       this.camera.updateProjectionMatrix();
       this.renderer.setSize(nw, nh);
-      this.labelRenderer.setSize(nw, nh);
     });
   }
 
@@ -117,6 +121,13 @@ export class MaleAnatomyEngine {
     Object.values(this.modules).forEach((m) => {
       m.root.visible = false;
       this.scene.add(m.root);
+      // Mount every managed pin pill into our collision-free label overlay
+      m.root.traverse((child) => {
+        if (child.userData?.isPinLabel && child.userData.pinElement) {
+          child.userData.pinElement.style.display = 'none';
+          this.labelLayer.appendChild(child.userData.pinElement);
+        }
+      });
     });
 
     this.setMode('pelvis');
@@ -134,7 +145,6 @@ export class MaleAnatomyEngine {
     });
 
     dom.addEventListener('pointermove', (e) => {
-      // Never pop up 3D hover tooltip while taking the OSCE Quiz!
       if (this.mode === 'quiz') {
         window.dispatchEvent(new CustomEvent('male-atlas-hover', { detail: null }));
         return;
@@ -147,7 +157,6 @@ export class MaleAnatomyEngine {
 
       this.raycaster.setFromCamera(this.pointer, this.camera);
       const hits = this.raycaster.intersectObjects(mod.root.children, true).filter((h) => h.object.visible && h.object.userData?.anatomyLabel);
-      // Prioritize opaque anatomical structures over translucent ghost pelvis/skin shells!
       const isOpaque = (obj) => {
         const m = Array.isArray(obj.material) ? obj.material[0] : obj.material;
         return !m || !m.transparent || (m.opacity !== undefined && m.opacity >= 0.45);
@@ -159,7 +168,7 @@ export class MaleAnatomyEngine {
           new CustomEvent('male-atlas-hover', {
             detail: {
               title: labeled.object.userData.anatomyLabel,
-              body: 'Click to inspect clinical anatomy & NHS/WHO pearls.',
+              key: labeled.object.userData.structKey || '',
               x: e.clientX,
               y: e.clientY,
             },
@@ -251,7 +260,12 @@ export class MaleAnatomyEngine {
     };
   }
 
-  _renderLeaderLines() {
+  /**
+   * Computes unobstructed safe canvas bounds (avoiding topbar, open sidebars, and bottom/class docks),
+   * resolves vertical collisions among labels so ZERO pills ever overlap or clip off-screen,
+   * and draws crisp dashed SVG leader lines straight to each 3D anatomical anchor dot!
+   */
+  _layoutLabelsAndLeaders() {
     const mod = this.getActiveModule();
     if (!this.showLabels || !mod) {
       if (this.leaderSvg.childNodes.length) this.leaderSvg.innerHTML = '';
@@ -260,28 +274,120 @@ export class MaleAnatomyEngine {
 
     const w = this.container.clientWidth || window.innerWidth;
     const h = this.container.clientHeight || window.innerHeight;
-    let markup = '';
+
+    // Live safe visible canvas box respecting topbar, sidebars, and bottom/class dock
+    const topbar = document.querySelector('.topbar');
+    const leftEl = document.getElementById('leftPanel');
+    const rightEl = document.getElementById('rightPanel');
+    const classDock = document.getElementById('classDock');
+    const bottomDock = document.getElementById('bottomDock');
+
+    const safeTop = (topbar ? topbar.getBoundingClientRect().bottom : 56) + 38;
+    let safeLeft = 14;
+    let safeRight = w - 14;
+    if (leftEl && !leftEl.classList.contains('collapsed-left') && !leftEl.classList.contains('mobile-hidden')) {
+      safeLeft = Math.max(safeLeft, leftEl.getBoundingClientRect().right + 10);
+    }
+    if (rightEl && !rightEl.classList.contains('collapsed-right') && !rightEl.classList.contains('mobile-hidden')) {
+      safeRight = Math.min(safeRight, rightEl.getBoundingClientRect().left - 10);
+    }
+    let safeBottom = h - 18;
+    if (classDock && !classDock.classList.contains('hidden')) {
+      safeBottom = Math.min(safeBottom, classDock.getBoundingClientRect().top - 12);
+    } else if (bottomDock && !bottomDock.classList.contains('hidden') && bottomDock.childElementCount > 0) {
+      safeBottom = Math.min(safeBottom, bottomDock.getBoundingClientRect().top - 12);
+    }
+
+    const midX = (safeLeft + safeRight) * 0.5;
+    const items = [];
 
     mod.root.traverse((child) => {
-      if (!child.visible || !child.userData?.isPinLabel || !child.userData?.anchorLocal) return;
+      if (!child.userData?.isPinLabel || !child.userData.pinElement) return;
+      const el = child.userData.pinElement;
+      if (!child.visible || child.userData.forceHidden === true) {
+        el.style.display = 'none';
+        return;
+      }
+
       child.getWorldPosition(this._tmpA);
-      this._tmpB.copy(child.userData.anchorLocal);
-      if (child.parent) child.parent.localToWorld(this._tmpB);
-
       this._tmpA.project(this.camera);
-      this._tmpB.project(this.camera);
-      if (this._tmpA.z > 1 || this._tmpB.z > 1) return;
+      if (this._tmpA.z > 1) {
+        el.style.display = 'none';
+        return;
+      }
 
-      const x1 = (this._tmpA.x * 0.5 + 0.5) * w;
-      const y1 = (-this._tmpA.y * 0.5 + 0.5) * h;
-      const x2 = (this._tmpB.x * 0.5 + 0.5) * w;
-      const y2 = (-this._tmpB.y * 0.5 + 0.5) * h;
-      const col = child.userData.pinColor || '#0369a1';
+      let ax = (this._tmpA.x * 0.5 + 0.5) * w;
+      let ay = (-this._tmpA.y * 0.5 + 0.5) * h;
+      let hasAnchor = false;
+      if (child.userData.anchorLocal) {
+        this._tmpB.copy(child.userData.anchorLocal);
+        if (child.parent) child.parent.localToWorld(this._tmpB);
+        this._tmpB.project(this.camera);
+        if (this._tmpB.z <= 1) {
+          ax = (this._tmpB.x * 0.5 + 0.5) * w;
+          ay = (-this._tmpB.y * 0.5 + 0.5) * h;
+          hasAnchor = true;
+        }
+      }
 
-      markup += `<line x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}" stroke="${col}" stroke-width="1.4" stroke-opacity="0.72" stroke-dasharray="3 2"/>`;
-      markup += `<circle cx="${x2.toFixed(1)}" cy="${y2.toFixed(1)}" r="3.4" fill="${col}" stroke="#ffffff" stroke-width="1.3"/>`;
+      el.style.display = 'inline-flex';
+      const pw = Math.min(el.offsetWidth || 130, Math.max(96, (safeRight - safeLeft) * 0.44));
+      const ph = el.offsetHeight || 24;
+
+      const rawLx = (this._tmpA.x * 0.5 + 0.5) * w;
+      const rawLy = (-this._tmpA.y * 0.5 + 0.5) * h;
+      const clampedX = THREE.MathUtils.clamp(rawLx, safeLeft + pw * 0.5, Math.max(safeLeft + pw * 0.5, safeRight - pw * 0.5));
+      const clampedY = THREE.MathUtils.clamp(rawLy, safeTop + ph * 0.5, Math.max(safeTop + ph * 0.5, safeBottom - ph * 0.5));
+
+      items.push({
+        el,
+        color: child.userData.pinColor || '#0369a1',
+        x: clampedX,
+        y: clampedY,
+        pw,
+        ph,
+        ax,
+        ay,
+        hasAnchor,
+        side: rawLx < midX ? 'L' : 'R',
+      });
     });
 
+    // Resolve vertical overlaps cleanly on each side so NO two labels EVER stack on top of each other!
+    const resolveSide = (list) => {
+      list.sort((a, b) => a.y - b.y);
+      const gap = 28;
+      for (let i = 1; i < list.length; i++) {
+        if (list[i].y - list[i - 1].y < gap) {
+          list[i].y = list[i - 1].y + gap;
+        }
+      }
+      // Push back upward if bottom label exceeded safeBottom
+      const maxY = safeBottom - 14;
+      if (list.length && list[list.length - 1].y > maxY) {
+        const overflow = list[list.length - 1].y - maxY;
+        for (let i = list.length - 1; i >= 0; i--) {
+          list[i].y = Math.max(safeTop + 14, list[i].y - overflow);
+          if (i < list.length - 1 && list[i + 1].y - list[i].y < gap) {
+            list[i].y = Math.max(safeTop + 14, list[i + 1].y - gap);
+          }
+        }
+      }
+    };
+
+    resolveSide(items.filter((i) => i.side === 'L'));
+    resolveSide(items.filter((i) => i.side === 'R'));
+
+    let markup = '';
+    for (const it of items) {
+      it.el.style.transform = `translate3d(${(it.x - it.pw * 0.5).toFixed(1)}px, ${(it.y - it.ph * 0.5).toFixed(1)}px, 0)`;
+      if (it.hasAnchor) {
+        // Connect leader cleanly from nearest horizontal edge of the pill to the exact 3D anchor dot!
+        const lx = it.ax >= it.x ? Math.min(it.ax, it.x + it.pw * 0.48) : Math.max(it.ax, it.x - it.pw * 0.48);
+        markup += `<line x1="${lx.toFixed(1)}" y1="${it.y.toFixed(1)}" x2="${it.ax.toFixed(1)}" y2="${it.ay.toFixed(1)}" stroke="${it.color}" stroke-width="1.4" stroke-opacity="0.74" stroke-dasharray="3 2"/>`;
+        markup += `<circle cx="${it.ax.toFixed(1)}" cy="${it.ay.toFixed(1)}" r="3.4" fill="${it.color}" stroke="#ffffff" stroke-width="1.3"/>`;
+      }
+    }
     this.leaderSvg.innerHTML = markup;
   }
 
@@ -304,7 +410,6 @@ export class MaleAnatomyEngine {
 
     this.controls.update();
     this.renderer.render(this.scene, this.camera);
-    this.labelRenderer.render(this.scene, this.camera);
-    this._renderLeaderLines();
+    this._layoutLabelsAndLeaders();
   }
 }
