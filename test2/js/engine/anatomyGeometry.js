@@ -198,9 +198,10 @@ export function createAnatomicalPrepuceGeometry({
   const uvs = [];
   const indices = [];
 
+  const extraProx = Math.max(0, baseY - 0.03);
   const overhang = corrugatedFolds
     ? THREE.MathUtils.lerp(glansLength * 0.72, 0.02, retraction)
-    : THREE.MathUtils.lerp(glansLength * 1.12, 0.16, retraction) + tractionExt;
+    : THREE.MathUtils.lerp(glansLength * 1.16, 0.16, retraction) + extraProx + tractionExt;
 
   for (let iy = 0; iy <= heightSegs; iy++) {
     const v = iy / heightSegs;
@@ -244,19 +245,19 @@ export function createAnatomicalPrepuceGeometry({
         const slitRetract = dorsalSlit > 0.01 ? dorsalMidline * dorsalSlit * 0.56 * Math.pow(t, 1.2) : 0;
         y = baseY + retraction * 0.15 - t * overhang + slant + slitRetract;
 
-        const drape = Math.sin(t * Math.PI);
+        const drape = Math.pow(Math.max(0, Math.sin(t * Math.PI)), 0.72);
         const tipRadius = THREE.MathUtils.lerp(
           Math.max(0.052, shaftRadius * 0.36 * apertureFactor),
           shaftRadius * 1.06,
           retraction
         );
         const softRoll = retraction * 0.025 * Math.sin(t * Math.PI) * (0.7 + 0.3 * Math.sin(t * Math.PI * 3));
-        // Smooth organic envelope over glans when tractioned distally (zero narrowing over corona, tapering cleanly distal to glans!)
+        // Smooth organic envelope over glans (full clearance all the way past distal glans dome -> ZERO pink bleed-through!)
         const glansEnvelope = tractionExt > 0.01
           ? Math.exp(-Math.pow((t - 0.38) / 0.28, 2)) * (glansMaxRadius - shaftRadius)
           : drape * (glansMaxRadius - shaftRadius) * (1 - retraction * 0.65);
 
-        r = THREE.MathUtils.lerp(shaftRadius * 1.002, tipRadius, Math.pow(t, 1.35)) + glansEnvelope + softRoll;
+        r = THREE.MathUtils.lerp(shaftRadius * 1.002, tipRadius, Math.pow(t, 1.85)) + glansEnvelope + softRoll;
 
         // Optional surgical cinch groove (e.g. Plastibell silk tie groove or Forceps-Guided pinched jaw plane)
         if (cinchT !== null && cinchDepth > 0.001) {

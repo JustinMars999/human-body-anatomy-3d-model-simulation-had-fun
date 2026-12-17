@@ -5,9 +5,10 @@ import { setGroupLabelsVisible } from './labels.js?v=12';
 import { buildFullPelvisLab } from './builders/buildFullPelvisLab.js?v=12';
 import { buildComparisonLab } from './builders/buildComparisonLab.js?v=21';
 import { buildScrotalLayersLab } from './builders/buildScrotalLayersLab.js?v=20';
-import { buildPhimosisLab } from './builders/buildPhimosisLab.js?v=22';
-import { buildWhoMethodsLab } from './builders/buildWhoMethodsLab.js?v=22';
-import { buildHemodynamicsLab } from './builders/buildHemodynamicsLab.js?v=22';
+import { buildPhimosisLab } from './builders/buildPhimosisLab.js?v=23';
+import { buildWhoMethodsLab } from './builders/buildWhoMethodsLab.js?v=23';
+import { buildHemodynamicsLab } from './builders/buildHemodynamicsLab.js?v=23';
+import { buildTannerLab } from './builders/buildTannerLab.js?v=24';
 
 export class MaleAnatomyEngine {
   constructor(container, callbacks = {}) {
@@ -119,6 +120,7 @@ export class MaleAnatomyEngine {
       phimosis: buildPhimosisLab({ onSelect }),
       methods: buildWhoMethodsLab({ onSelect }),
       hemodynamics: buildHemodynamicsLab({ onSelect }),
+      tanner: buildTannerLab({ onSelect }),
     };
 
     Object.values(this.modules).forEach((m) => {
