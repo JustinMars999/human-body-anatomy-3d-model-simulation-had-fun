@@ -1,4 +1,4 @@
-import { MaleAnatomyEngine } from './engine/MaleAnatomyEngine.js?v=21';
+import { MaleAnatomyEngine } from './engine/MaleAnatomyEngine.js?v=22';
 import {
   STRUCTURE_DICT,
   CIRCUMCISION_STYLES,
@@ -10,7 +10,9 @@ import {
   WHO_METHODS,
   OSCE_QUIZ,
   PRACTICAL_3D_OSCE,
-} from './data/clinicalData.js?v=20';
+  HEMODYNAMICS_LAYERS,
+  HEMODYNAMICS_PHASES,
+} from './data/clinicalData.js?v=22';
 import { renderHistologyCard } from './data/histologySvg.js?v=20';
 
 const viewport = document.getElementById('viewport');
@@ -123,7 +125,7 @@ const engine = new MaleAnatomyEngine(viewport, {
     }
     if (!STRUCTURE_DICT[key]) return;
     selectedStructKey = key;
-    if (currentMode === 'pelvis' || currentMode === 'compare' || currentMode === 'layers') {
+    if (currentMode === 'pelvis' || currentMode === 'compare' || currentMode === 'layers' || currentMode === 'hemodynamics') {
       renderRightPanel();
     }
   },
@@ -133,7 +135,39 @@ const engine = new MaleAnatomyEngine(viewport, {
       renderRightPanel();
     }
   },
+  onHemodynamicsTick(val) {
+    if (currentMode === 'hemodynamics') {
+      updateHemodynamicsTelemetryDom(val);
+    }
+  },
 });
+
+function getHemodynamicsPhase(t) {
+  return HEMODYNAMICS_PHASES.find((p) => t >= p.min && t <= p.max) || HEMODYNAMICS_PHASES[0];
+}
+
+function updateHemodynamicsTelemetryDom(val) {
+  const pct = Math.round(val * 100);
+  const sl = document.getElementById('hemoSlider');
+  const valEl = document.getElementById('hemoVal');
+  if (sl && Math.abs(Number(sl.value) - val) > 0.005) sl.value = val.toFixed(2);
+  if (valEl) valEl.textContent = `${pct}%`;
+
+  const ph = getHemodynamicsPhase(val);
+  const pTitle = document.getElementById('hemoPhaseTitle');
+  const pMmhg = document.getElementById('hemoMmhg');
+  const pInflow = document.getElementById('hemoInflow');
+  const pVeins = document.getElementById('hemoVeins');
+  const pPath = document.getElementById('hemoPathway');
+  const pSum = document.getElementById('hemoSummary');
+  const mmhgLive = Math.round(12 + val * 94);
+  if (pTitle) pTitle.textContent = ph.phase;
+  if (pMmhg) pMmhg.textContent = `${mmhgLive} mmHg (${ph.pressure})`;
+  if (pInflow) pInflow.textContent = ph.inflow;
+  if (pVeins) pVeins.textContent = ph.veins;
+  if (pPath) pPath.textContent = ph.pathway;
+  if (pSum) pSum.textContent = ph.summary;
+}
 
 // ============================================================================
 // HELPER: RENDER STRUCTURE INSPECTOR CARD
@@ -582,6 +616,92 @@ function renderLeftPanel() {
     });
     document.getElementById('whoPlayBtn').onclick = () => { mod.setPlaying(!st.playing); renderLeftPanel(); };
     document.getElementById('whoNextBtn').onclick = () => { mod.setPlaying(false); mod.setStage((st.stage + 1) % 5); renderLeftPanel(); renderRightPanel(); };
+  } else if (currentMode === 'hemodynamics') {
+    const mod = engine.modules.hemodynamics;
+    const st = mod.state;
+    leftPanelTitle.textContent = 'Vascular Hemodynamics Lab';
+
+    leftPanelBody.innerHTML = `
+      <div class="section-label">Anatomical Dissection Plane (3 Views)</div>
+      <div class="chip-grid">
+        <button class="chip-btn ${st.viewMode === 'axial' ? 'active' : ''}" data-hview="axial">🔬 Axial Cross-Section</button>
+        <button class="chip-btn ${st.viewMode === 'sagittal' ? 'active' : ''}" data-hview="sagittal">🔪 Longitudinal Split</button>
+        <button class="chip-btn ${st.viewMode === 'whole' ? 'active' : ''}" data-hview="whole">🧍 Whole 3D Model</button>
+      </div>
+
+      <div class="section-label">Cutaneous Mobility Comparison</div>
+      <div class="seg-switch">
+        <button class="chip-btn ${st.anatomyMode === 'intact' ? 'active' : ''}" id="hemoIntactBtn">Uncircumcised</button>
+        <button class="chip-btn ${st.anatomyMode === 'circumcised' ? 'active' : ''}" id="hemoCircBtn">Circumcised</button>
+      </div>
+
+      <div class="section-label">Vascular Filling &amp; Veno-Occlusion Cycle</div>
+      <div class="slider-card">
+        <div class="slider-top"><span>Sinusoidal Engorgement</span><span class="slider-val" id="hemoVal">${Math.round(st.tumescence * 100)}%</span></div>
+        <div class="slider-row"><span>Flaccid</span><input type="range" id="hemoSlider" min="0" max="1" step="0.02" value="${st.tumescence}"/><span>Rigid Lock</span></div>
+        <div class="seg-switch" style="margin-top:6px">
+          <button class="btn btn-primary" id="hemoPlayBtn">${st.playing ? '⏸ Pause Cycle' : '▶ Auto-Play Blood Flow'}</button>
+          <button class="btn" id="hemoLockBtn">${st.tumescence > 0.8 ? 'Reset Flaccid' : 'Jump to Lock'}</button>
+        </div>
+      </div>
+
+      <div class="section-label">Highlight Cross-Section Layer (Tap to Inspect)</div>
+      <div class="chip-grid">
+        <button class="chip-btn ${st.highlightLayer === 'none' ? 'active' : ''}" data-hlayer="none">All Layers</button>
+        ${HEMODYNAMICS_LAYERS.map(
+          (l) => `<button class="chip-btn ${st.highlightLayer === l.key ? 'active' : ''}" data-hlayer="${l.key}">${l.name}</button>`
+        ).join('')}
+      </div>
+
+      <div class="info-card teal" style="margin-top:4px">
+        <h4>Why Rigid Without Bone?</h4>
+        <p><strong>Hydraulic Veno-Occlusive Lock:</strong> Parasympathetic <strong>NO → cGMP</strong> dilates Cavernosal &amp; Helicinal arteries. Blood floods the honeycomb sinusoids, physically compressing Subtunical Emissary Veins flat against the rigid white <strong>Tunica Albuginea</strong>!</p>
+      </div>
+    `;
+
+    leftPanelBody.querySelectorAll('[data-hview]').forEach((b) => {
+      b.onclick = () => {
+        const vm = b.dataset.hview;
+        mod.setViewMode(vm);
+        engine.setShowLabels(engine.showLabels);
+        const preset =
+          vm === 'axial'
+            ? mod.presets.axial_peel
+            : vm === 'sagittal'
+              ? mod.presets.sagittal_split
+              : mod.presets.whole_side;
+        if (preset) engine.flyTo(preset.pos, preset.target, 0.55);
+        renderLeftPanel();
+        renderRightPanel();
+      };
+    });
+    document.getElementById('hemoIntactBtn').onclick = () => { mod.setAnatomyMode('intact'); renderLeftPanel(); renderRightPanel(); };
+    document.getElementById('hemoCircBtn').onclick = () => { mod.setAnatomyMode('circumcised'); renderLeftPanel(); renderRightPanel(); };
+    document.getElementById('hemoSlider').oninput = (e) => {
+      mod.setPlaying(false);
+      const v = Number(e.target.value);
+      mod.setTumescence(v);
+      updateHemodynamicsTelemetryDom(v);
+    };
+    document.getElementById('hemoPlayBtn').onclick = () => { mod.setPlaying(!st.playing); renderLeftPanel(); };
+    document.getElementById('hemoLockBtn').onclick = () => {
+      mod.setPlaying(false);
+      const next = st.tumescence > 0.8 ? 0.0 : 0.96;
+      mod.setTumescence(next);
+      renderLeftPanel();
+      updateHemodynamicsTelemetryDom(next);
+    };
+    leftPanelBody.querySelectorAll('[data-hlayer]').forEach((b) => {
+      b.onclick = () => {
+        mod.setHighlightLayer(b.dataset.hlayer);
+        if (b.dataset.hlayer !== 'none' && st.viewMode !== 'axial') {
+          mod.setViewMode('axial');
+          engine.flyTo(mod.presets.axial_front.pos, mod.presets.axial_front.target, 0.5);
+        }
+        renderLeftPanel();
+        renderRightPanel();
+      };
+    });
   } else if (currentMode === 'quiz') {
     leftPanelTitle.textContent = 'Doctor / OSCE Exam Tracker';
     const isPract = quizSubMode === 'practical';
@@ -832,6 +952,51 @@ function renderRightPanel() {
         <p><strong>Late:</strong> ${CIRCUMCISION_CLINICAL_OVERVIEW.lateComplications.join(' · ')}</p>
       </div>
     `;
+  } else if (currentMode === 'hemodynamics') {
+    const st = engine.modules.hemodynamics.state;
+    const ph = getHemodynamicsPhase(st.tumescence);
+    const mmhgLive = Math.round(12 + st.tumescence * 94);
+    const activeLayer = HEMODYNAMICS_LAYERS.find((l) => l.key === st.highlightLayer) || HEMODYNAMICS_LAYERS[3];
+    rightPanelTitle.textContent = '📋 Vascular Physiology & Cross-Section';
+
+    rightPanelBody.innerHTML = `
+      <div class="badge-row">
+        <span class="badge nhs">Guyton &amp; Hall · BAUS</span>
+        <span class="badge who">Vascular Hemodynamics</span>
+      </div>
+      <div class="info-card teal">
+        <h3 id="hemoPhaseTitle">${ph.phase}</h3>
+        <div class="histo-grid">
+          <div class="histo-row"><strong>🩸 Intracavernosal Pressure:</strong> <span id="hemoMmhg">${mmhgLive} mmHg (${ph.pressure})</span></div>
+          <div class="histo-row"><strong>⬆️ Cavernosal Arterial Inflow:</strong> <span id="hemoInflow">${ph.inflow}</span></div>
+          <div class="histo-row"><strong>🔒 Subtunical Emissary Veins:</strong> <span id="hemoVeins">${ph.veins}</span></div>
+          <div class="histo-row"><strong>🧬 Molecular Pathway:</strong> <span id="hemoPathway">${ph.pathway}</span></div>
+        </div>
+        <p id="hemoSummary">${ph.summary}</p>
+        <p><strong>Cutaneous Mobility (${st.anatomyMode === 'intact' ? 'Uncircumcised' : 'Circumcised'}):</strong> ${
+          st.anatomyMode === 'intact'
+            ? 'Double-layered mobile foreskin glides smoothly proximally over the glans corona as corpora cavernosa expand.'
+            : 'Shaft skin stretches tautly over the expanding corpora cavernosa with the preserved inner mucosal cuff & healed scar line.'
+        }</p>
+      </div>
+      <div class="info-card">
+        <h3>${activeLayer.name}</h3>
+        <div class="latin-tag">${activeLayer.latin}</div>
+        <div class="histo-grid">
+          <div class="histo-row"><strong>🔬 Tissue Type:</strong> ${activeLayer.tissueType}</div>
+          <div class="histo-row"><strong>🧬 Key Cells:</strong> ${activeLayer.keyCells}</div>
+          <div class="histo-row"><strong>⚙️ Function:</strong> ${activeLayer.function}</div>
+        </div>
+      </div>
+      ${renderHistologyCard(st.highlightLayer === 'spongiosum' ? 'glans' : 'corpora_cavernosa')}
+      <div class="info-card rose">
+        <h4>💊 Pharmacology &amp; Acute Urology Emergency</h4>
+        <ul>
+          <li><strong>PDE-5 Inhibitors (Sildenafil / Tadalafil):</strong> Inhibit Phosphodiesterase-5 breakdown of <strong>cGMP</strong>, prolonging smooth muscle relaxation &amp; arterial inflow (requires intact NO signaling; strictly contraindicated with organic nitrates!).</li>
+          <li><strong>Ischemic (Low-Flow) Priapism (&gt;4 Hours):</strong> Prolonged failure of veno-occlusive detumescence causes hypoxic acidotic sinusoidal trapping → <strong>NHS Urological Emergency</strong> requiring corporal aspiration &amp; phenylephrine α1 irrigation to prevent irreversible fibrosis!</li>
+        </ul>
+      </div>
+    `;
   } else if (currentMode === 'quiz') {
     if (quizSubMode === 'practical') {
       const station = PRACTICAL_3D_OSCE[practicalIdx];
@@ -963,6 +1128,10 @@ function renderBottomDock() {
     or_view: 'OR Table View',
     distal: 'Distal View',
     top: 'Overhead View',
+    axial_front: 'Axial Front',
+    axial_peel: 'Stepped Peel 3/4',
+    whole_side: 'Whole 3D Side',
+    sagittal_split: 'Longitudinal Split',
   };
 
   bottomDock.innerHTML = Object.entries(mod.presets)
