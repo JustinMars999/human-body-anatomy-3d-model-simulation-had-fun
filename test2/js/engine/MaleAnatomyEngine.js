@@ -7,7 +7,7 @@ import { buildComparisonLab } from './builders/buildComparisonLab.js?v=21';
 import { buildScrotalLayersLab } from './builders/buildScrotalLayersLab.js?v=20';
 import { buildPhimosisLab } from './builders/buildPhimosisLab.js?v=23';
 import { buildWhoMethodsLab } from './builders/buildWhoMethodsLab.js?v=23';
-import { buildHemodynamicsLab } from './builders/buildHemodynamicsLab.js?v=23';
+import { buildHemodynamicsLab } from './builders/buildHemodynamicsLab.js?v=25';
 import { buildTannerLab } from './builders/buildTannerLab.js?v=24';
 
 export class MaleAnatomyEngine {
