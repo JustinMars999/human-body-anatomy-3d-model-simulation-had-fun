@@ -255,23 +255,23 @@ export function buildHemodynamicsLab({ onSelect }) {
   tagTree(wholeBody, 'Anterior Lower Abdominal & Suprapubic Soft-Tissue Wall', 'pelvic_body');
   wholeGroup.add(wholeBody);
 
-  // Subtle recessed penile-root skin fillet (seamless transition into pubic wall — ZERO bulbous lump or pipe rim!)
-  const wholeRootBlend = new THREE.Mesh(new THREE.SphereGeometry(0.285, 32, 24), bodySkinMat);
-  wholeRootBlend.scale.set(0.76, 0.90, 0.96);
-  wholeRootBlend.position.set(-0.68, 0.04, 0);
+  // Subtle recessed penile-root skin fillet seated smoothly inside mons pubis (ZERO upper nub or pipe rim!)
+  const wholeRootBlend = new THREE.Mesh(new THREE.SphereGeometry(0.27, 32, 24), bodySkinMat);
+  wholeRootBlend.scale.set(0.70, 0.90, 0.96);
+  wholeRootBlend.position.set(-0.74, 0.04, 0);
   wholeGroup.add(wholeRootBlend);
 
   // Bilobed Scrotum hanging cleanly posteriorly/inferiorly behind the dependent flaccid shaft (ZERO clipping at 0%!)
   const wholeScrotum = new THREE.Mesh(createAnatomicalScrotumGeometry({ width: 0.46, height: 0.78, depth: 0.34 }), scrotumMat);
   wholeScrotum.rotation.y = Math.PI / 2;
   wholeScrotum.rotation.z = 0.06;
-  wholeScrotum.position.set(-0.72, -0.52, 0);
+  wholeScrotum.position.set(-0.74, -0.52, 0);
   tagTree(wholeScrotum, 'Bilobed Scrotum (Hanging Cleanly Posterior/Inferior to Penile Root)', 'testis');
   wholeGroup.add(wholeScrotum);
 
-  // Pivot seated cleanly inside anterior pubic wall (-0.68 vs wall -0.62) so proximal rim NEVER pokes out at -62° or +36°!
+  // Pivot seated cleanly deep inside anterior pubic wall (-0.78 vs wall -0.60) so proximal rim NEVER pokes out at -62° OR +36°!
   const wholePivot = new THREE.Group();
-  wholePivot.position.set(-0.68, 0.04, 0);
+  wholePivot.position.set(-0.78, 0.04, 0);
   wholeGroup.add(wholePivot);
 
   const wholeFrame = new THREE.Group();
@@ -279,9 +279,9 @@ export function buildHemodynamicsLab({ onSelect }) {
   wholeFrame.rotation.x = -Math.PI / 2;
   wholePivot.add(wholeFrame);
 
-  // Dynamic Whole Penile Shaft (rooted deeply inside pubic wall at yTop = 0.24 -> distal yBot = -0.98)
+  // Dynamic Whole Penile Shaft (rooted deeply inside pubic wall at yTop = 0.28 -> distal yBot = -1.06)
   const wholeShaft = new THREE.Mesh(
-    createAnatomicalShaftGeometry({ topRadius: 0.282, botRadius: 0.264, yTop: 0.24, yBot: -0.98, capTop: false, looseFolds: 0.12 }),
+    createAnatomicalShaftGeometry({ topRadius: 0.282, botRadius: 0.264, yTop: 0.28, yBot: -1.06, capTop: false, looseFolds: 0.12 }),
     skinMat
   );
   tagTree(wholeShaft, 'Penile Shaft Skin (Corpora Cavernosa Volume Expansion)', 'corpora_cavernosa');
@@ -289,7 +289,7 @@ export function buildHemodynamicsLab({ onSelect }) {
 
   // Circumcised 5 mm Inner Mucosal Cuff + Healed Scar Line (seamless radius continuity with shaft & glans!)
   const wholeCuff = new THREE.Mesh(
-    createAnatomicalShaftGeometry({ topRadius: 0.264, botRadius: 0.254, yTop: -0.74, yBot: -0.96, capTop: false, heightSegs: 14 }),
+    createAnatomicalShaftGeometry({ topRadius: 0.264, botRadius: 0.254, yTop: -0.82, yBot: -1.04, capTop: false, heightSegs: 14 }),
     cuffMat
   );
   const wholeScar = new THREE.Mesh(
@@ -298,7 +298,7 @@ export function buildHemodynamicsLab({ onSelect }) {
   );
   wholeScar.rotation.x = Math.PI / 2;
   wholeScar.scale.set(1.02, 0.95, 1);
-  wholeScar.position.y = -0.74;
+  wholeScar.position.y = -0.82;
   tagTree(wholeCuff, 'Preserved Inner Mucosal Cuff & Healed Circumcision Scar (Taut Mobility)', 'prepuce');
   wholeFrame.add(wholeCuff, wholeScar);
 
@@ -306,7 +306,7 @@ export function buildHemodynamicsLab({ onSelect }) {
     createAnatomicalGlansGeometry({ baseRadius: 0.250, coronaRadius: 0.282, length: 0.56 }),
     glansMat
   );
-  wholeGlans.position.y = -0.84;
+  wholeGlans.position.y = -0.92;
   tagTree(wholeGlans, 'Glans Penis (Cushioned Low-Pressure Corpus Spongiosum Expansion)', 'glans');
   wholeFrame.add(wholeGlans);
 
@@ -323,11 +323,11 @@ export function buildHemodynamicsLab({ onSelect }) {
     createAnatomicalFrenulumGeometry({ glansRadius: 0.250, glansLength: 0.56, retraction: 0.92, ventralTent: 0.65, shaftRadius: 0.264 }),
     cuffMat
   );
-  wholeFren.position.y = -0.84;
+  wholeFren.position.y = -0.92;
   wholeFrame.add(wholeFren);
 
   const wholePrepuceHolder = new THREE.Group();
-  wholePrepuceHolder.position.y = -0.84;
+  wholePrepuceHolder.position.y = -0.92;
   wholeFrame.add(wholePrepuceHolder);
   let wholePrepuceMesh = null;
 

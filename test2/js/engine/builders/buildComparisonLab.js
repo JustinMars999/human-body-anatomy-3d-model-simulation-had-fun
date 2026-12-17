@@ -671,9 +671,9 @@ export function buildComparisonLab({ onSelect }) {
   return {
     root,
     state,
-    defaultCamera: { pos: [0.85, 0.92, 5.10], target: [0, -0.06, 0.28] },
+    defaultCamera: { pos: [1.02, 0.96, 6.25], target: [0.16, -0.06, 0.28] },
     presets: {
-      anterior: { pos: [0.85, 0.92, 5.10], target: [0, -0.06, 0.28] },
+      anterior: { pos: [1.02, 0.96, 6.25], target: [0.16, -0.06, 0.28] },
       side_90: { pos: [4.65, 0.04, 1.35], target: [0, -0.10, 0.24] },
       ventral: { pos: [0, -3.55, 3.30], target: [0, -0.04, 0.36] },
       intact_zoom: { pos: [-1.02, 0.35, 2.65], target: [-1.02, 0.08, 0.56] },
