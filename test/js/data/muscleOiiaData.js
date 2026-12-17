@@ -231,5 +231,61 @@ export const MUSCLE_OIIA_BANK = {
       ans: 0,
       exp: 'The stance-leg (RIGHT) Gluteus Medius (Right Superior Gluteal Nerve) holds the contralateral (LEFT) pelvis level ("pelvis drops to the sound side").'
     }
+  },
+  gluteus_maximus: {
+    name: 'Gluteus Maximus',
+    nerveBadge: 'Inferior Gluteal Nerve (L5–S2)',
+    origin: 'Posterior ilium, dorsal sacrum & sacrotuberous ligament',
+    insertion: 'Iliotibial (IT) tract & Gluteal tuberosity of Femur',
+    innervation: 'Inferior Gluteal Nerve (L5–S2)',
+    action: 'POWERFUL HIP EXTENSION (rising from a chair, climbing stairs, sprinting) & external rotation',
+    quiz: {
+      q: 'A patient after posterior hip dislocation struggles to climb stairs or stand up from a seated chair without using their arms. Which nerve is injured?',
+      opts: ['Superior Gluteal Nerve', 'Inferior Gluteal Nerve', 'Obturator Nerve'],
+      ans: 1,
+      exp: 'Inferior Gluteal Nerve (L5–S2) supplies Gluteus Maximus — the primary hip extensor needed to rise from a chair or climb stairs!'
+    }
+  },
+  triceps_brachii: {
+    name: 'Triceps Brachii (3 Heads)',
+    nerveBadge: 'Radial Nerve (C6–C8)',
+    origin: 'Infraglenoid tubercle (Long head) & posterior Humerus (Lat/Med heads)',
+    insertion: 'Olecranon process of Ulna',
+    innervation: 'Radial Nerve (C6–C8 — passes through Spiral Groove of Humerus!)',
+    action: 'Primary ELBOW EXTENSION (antagonist to Biceps/Brachialis)',
+    quiz: {
+      q: 'A mid-shaft humeral fracture injures the Radial Nerve in the spiral groove. Why is elbow extension often PARTIALLY preserved?',
+      opts: ['Ulnar nerve supplies Triceps', 'Proximal branches to the Long Head arise ABOVE the spiral groove', 'Biceps compensates for extension'],
+      ans: 1,
+      exp: 'Branches to the Long Head of Triceps arise in the axilla BEFORE the spiral groove — so wrist drop occurs while triceps extension is often spared!'
+    }
+  },
+  hamstrings: {
+    name: 'Hamstrings (Biceps Fem · Semitend · Semimemb)',
+    nerveBadge: 'Sciatic / Tibial (L5–S2)',
+    origin: 'Ischial tuberosity (short head of Biceps Femoris from linea aspera)',
+    insertion: 'Fibular head (lateral) & medial proximal Tibia (Pes Anserinus)',
+    innervation: 'Tibial division of Sciatic Nerve (short head of Biceps = Common Fibular!)',
+    action: 'KNEE FLEXION & HIP EXTENSION (biarticular posterior thigh group)',
+    quiz: {
+      q: 'Which part of the Hamstrings is the ONLY one innervated by the Common Fibular (Peroneal) division of the Sciatic Nerve?',
+      opts: ['Semitendinosus', 'Long head of Biceps Femoris', 'Short head of Biceps Femoris'],
+      ans: 2,
+      exp: 'The short head of Biceps Femoris arises from the femur (not ischial tuberosity) and is supplied by the Common Fibular division!'
+    }
+  },
+  tibialis_anterior: {
+    name: 'Tibialis Anterior (Dorsiflexor)',
+    nerveBadge: 'Deep Fibular Nerve (L4–L5)',
+    origin: 'Lateral condyle & upper lateral shaft of Tibia + interosseous membrane',
+    insertion: 'Medial cuneiform & base of 1st Metatarsal',
+    innervation: 'Deep Fibular (Peroneal) Nerve (L4–L5)',
+    action: 'ANKLE DORSIFLEXION (lifts toes during Swing phase) & foot INVERSION',
+    quiz: {
+      q: 'Injury to the Common/Deep Fibular Nerve at the fibular neck paralyzes Tibialis Anterior, producing which classic gait?',
+      opts: ['Trendelenburg waddling gait', 'High-stepping "Foot Drop" gait', 'Ataxic wide-based gait'],
+      ans: 1,
+      exp: 'Without Tibialis Anterior dorsiflexion, the toes drag on the floor, forcing a high-stepping gait (Foot Drop)!'
+    }
   }
 };

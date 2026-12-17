@@ -91,13 +91,15 @@ export function buildMuscleBoneLab(onLabelSelect = null) {
   root.name = 'MuscleBoneLabRoot';
 
   const state = {
-    region: 'arm', // 'arm' | 'knee' | 'ankle' | 'breathing'
+    region: 'arm', // 'arm' | 'knee' | 'ankle' | 'breathing' | 'jaw' | 'hip'
     flexionDeg: 50,
     autoAnimate: true,
     showVectors: true,
     animTime: 0,
     zLoaded: false,
     gaitMode: 'cycle',
+    achillesLayer: 'all', // 'all' | 'deep' | 'skeleton'
+    achillesRupture: false, // Positive Thompson Test!
   };
 
   const boneMat = new THREE.MeshStandardMaterial({ color: 0xeee4cc, map: textures.bone, roughness: 0.46, metalness: 0.04 });
@@ -266,6 +268,14 @@ export function buildMuscleBoneLab(onLabelSelect = null) {
   const gastrocLat = makeFusiformMuscle(calfMat, 0.105, 1.0);
   const soleus = makeFusiformMuscle(soleusMat, 0.095, 1.0);
   const achilles = new THREE.Mesh(new THREE.CylinderGeometry(0.044, 0.030, 1.0, 14), achillesMat);
+  const achillesDistStump = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.030, 1.0, 12), achillesMat);
+  achillesDistStump.visible = false;
+  const achillesRuptureMarker = new THREE.Mesh(
+    new THREE.TorusGeometry(0.056, 0.011, 10, 22),
+    new THREE.MeshBasicMaterial({ color: 0xef4444, transparent: true, opacity: 0.9 })
+  );
+  achillesRuptureMarker.rotation.x = Math.PI / 2;
+  achillesRuptureMarker.visible = false;
   const tibAnt = makeFusiformMuscle(tibAntMat, 0.072, 1.0);
   const tibAntTendon = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.016, 1.0, 10), tendonMat);
 
@@ -285,10 +295,12 @@ export function buildMuscleBoneLab(onLabelSelect = null) {
   gastrocLat.userData.anatomyLabel = 'Gastrocnemius — Lateral Head';
   soleus.userData.anatomyLabel = 'Soleus (Deep Posture & Venous Muscle Pump)';
   achilles.userData.anatomyLabel = 'Achilles (Calcaneal) Tendon — Thickest Human Tendon!';
+  achillesDistStump.userData.anatomyLabel = 'Distal Achilles Rupture Stump (4–6 cm Watershed Zone — Positive Thompson Test!)';
+  achillesRuptureMarker.userData.anatomyLabel = 'Complete Achilles Tendon Rupture Gap (Palpable Defect — Urgent Ortho!)';
   tibAnt.userData.anatomyLabel = 'Tibialis Anterior (Ankle Dorsiflexor — Deep Fibular Nerve)';
   tibAntTendon.userData.anatomyLabel = 'Tibialis Anterior Tendon';
 
-  ankleGroup.add(gastrocMed, gastrocLat, soleus, achilles, tibAnt, tibAntTendon);
+  ankleGroup.add(gastrocMed, gastrocLat, soleus, achilles, achillesDistStump, achillesRuptureMarker, tibAnt, tibAntTendon);
 
   const ankleAnchors = {
     gOrigM: new THREE.Vector3(-0.10, 0.92, 0.045),
@@ -987,8 +999,9 @@ export function buildMuscleBoneLab(onLabelSelect = null) {
       spanBetween(semitend, kneeAnchors.hOrigMed, hEnd.clone().setZ(0.035), 1.0, hBulge * 0.92, hBulge * 0.92);
       spanBetween(hamTendon, hEnd, hamIns, 1.0, 1, 1);
     } else if (state.region === 'ankle') {
-      // 5-Phase Gait Cycle + Heel-Raise (32°): ratio 0 = Dorsiflexion (+12° Heel Strike/Swing) -> ratio 1 = Plantarflexion (-32° Heel-Raise / Toe-Off)!
-      const ankleDeg = Math.round(12 - ratio * 44); // +12° dorsiflexion -> -32° plantarflexion
+      // 5-Phase Gait Cycle + Heel-Raise (32°) OR Positive Thompson Test (Achilles Rupture: foot fails to plantarflex!)
+      const isRupt = state.achillesRupture;
+      const ankleDeg = isRupt ? Math.round(6 - ratio * 4) : Math.round(12 - ratio * 44);
       footPivot.rotation.z = THREE.MathUtils.degToRad(ankleDeg);
       footPivot.updateMatrixWorld(true);
       ankleGroup.updateMatrixWorld(true);
@@ -996,21 +1009,48 @@ export function buildMuscleBoneLab(onLabelSelect = null) {
       const heelWorld = ankleGroup.worldToLocal(footPivot.localToWorld(ankleAnchors.heelLoc.clone()));
       const midFootWorld = ankleGroup.worldToLocal(footPivot.localToWorld(ankleAnchors.midfootLoc.clone()));
 
-      // Gastrocnemius & Soleus visibly shorten & swell (bulge) as Achilles pulls the Calcaneus heel upward!
+      // Tissue Layer Cutaway ('all' | 'deep' | 'skeleton')
+      const lay = state.achillesLayer || 'all';
+      gastrocMed.visible = lay === 'all';
+      gastrocLat.visible = lay === 'all';
+      soleus.visible = lay === 'all' || lay === 'deep';
+      tibAnt.visible = lay === 'all';
+      tibAntTendon.visible = lay === 'all' || lay === 'deep';
+      achilles.visible = lay !== 'skeleton';
+      plantarFascia.visible = lay !== 'skeleton';
+
       const plantarStrain = THREE.MathUtils.clamp((ratio - 0.25) / 0.75, 0, 1);
-      const cBulge = 0.84 + plantarStrain * 0.56;
-      const achTop = ankleAnchors.gOrigM.clone().lerp(heelWorld, 0.52).add(new THREE.Vector3(-0.072, 0.05 * plantarStrain, 0));
+      const cBulge = 0.84 + plantarStrain * (isRupt ? 0.68 : 0.56);
+      const achTop = ankleAnchors.gOrigM
+        .clone()
+        .lerp(heelWorld, isRupt ? 0.44 : 0.52)
+        .add(new THREE.Vector3(-0.072, (isRupt ? 0.14 : 0.05) * plantarStrain + (isRupt ? 0.08 : 0), 0));
       spanBetween(gastrocMed, ankleAnchors.gOrigM, achTop.clone().setZ(0.03), 1.0, cBulge, cBulge);
       spanBetween(gastrocLat, ankleAnchors.gOrigL, achTop.clone().setZ(-0.035), 1.0, cBulge * 0.94, cBulge * 0.94);
       spanBetween(soleus, ankleAnchors.sOrig, achTop.clone().add(new THREE.Vector3(0.03, -0.14, 0)), 1.0, cBulge * 0.92, cBulge * 0.92);
-      spanBetween(achilles, achTop, heelWorld, 1.0, 1 + plantarStrain * 0.10, 1 + plantarStrain * 0.10);
 
-      // Live Achilles Tendon Load glow + Plantar Fascia Windlass illumination during Push-Off / Toe-Off / Heel-Raise!
-      achillesMat.emissiveIntensity = 0.06 + plantarStrain * 0.78;
+      if (isRupt && lay !== 'skeleton') {
+        const proxEnd = achTop.clone().lerp(heelWorld, 0.34);
+        const distStart = achTop.clone().lerp(heelWorld, 0.64);
+        spanBetween(achilles, achTop, proxEnd, 1.0, 1.06, 1.06);
+        spanBetween(achillesDistStump, distStart, heelWorld, 1.0, 1.0, 1.0);
+        achillesDistStump.visible = true;
+        achillesRuptureMarker.visible = true;
+        achillesRuptureMarker.position.copy(proxEnd.clone().lerp(distStart, 0.5));
+        achillesMat.emissive.setHex(0xef4444);
+        achillesMat.emissiveIntensity = 0.55;
+      } else {
+        achillesDistStump.visible = false;
+        achillesRuptureMarker.visible = false;
+        spanBetween(achilles, achTop, heelWorld, 1.0, 1 + plantarStrain * 0.10, 1 + plantarStrain * 0.10);
+        achillesMat.emissive.setHex(0xd97706);
+        achillesMat.emissiveIntensity = 0.06 + plantarStrain * 0.78;
+      }
+
       calfMat.emissive.setHex(plantarStrain > 0.45 ? 0x991b1b : 0x000000);
       calfMat.emissiveIntensity = plantarStrain * 0.42;
 
-      const windlassStrain = THREE.MathUtils.clamp((ratio - 0.45) / 0.55, 0, 1);
+      const windlassStrain = isRupt ? 0.05 : THREE.MathUtils.clamp((ratio - 0.45) / 0.55, 0, 1);
       fasciaMat.emissive.setHex(windlassStrain > 0.15 ? 0xf59e0b : 0x92400e);
       fasciaMat.emissiveIntensity = 0.10 + windlassStrain * 1.15;
       plantarFascia.scale.set(1.0, 0.65 + windlassStrain * 0.22, 1.65 + windlassStrain * 0.30);
@@ -1094,6 +1134,8 @@ export function buildMuscleBoneLab(onLabelSelect = null) {
       state.flexionDeg = params.flexionDeg;
     }
     if (typeof params.autoAnimate === 'boolean') state.autoAnimate = params.autoAnimate;
+    if (params.achillesLayer) state.achillesLayer = params.achillesLayer;
+    if (typeof params.achillesRupture === 'boolean') state.achillesRupture = params.achillesRupture;
     if (params.gaitMode) {
       state.gaitMode = params.gaitMode;
       const gaitMap = {
@@ -1146,22 +1188,28 @@ export function buildMuscleBoneLab(onLabelSelect = null) {
     if (state.region === 'arm') return { flexionDeg: r, bicepsState: r > 65 ? 'Biceps Contracting (Flexion)' : 'Triceps Contracting (Extension)' };
     if (state.region === 'knee') return { flexionDeg: r, bicepsState: r > 65 ? 'Hamstrings Flexing Knee' : 'Quadriceps Extending Knee' };
     if (state.region === 'ankle') {
-      const ankleDeg = Math.round(12 - ratio * 44);
-      const achillesLoadPct = Math.round(12 + THREE.MathUtils.clamp((ratio - 0.2) / 0.8, 0, 1) * 88);
-      const windlassPct = Math.round(THREE.MathUtils.clamp((ratio - 0.42) / 0.58, 0, 1) * 100);
-      const gaitPhaseLabel =
-        ratio < 0.16 ? 'Heel Strike (Dorsiflex)' :
+      const isRupt = state.achillesRupture;
+      const ankleDeg = isRupt ? Math.round(6 - ratio * 4) : Math.round(12 - ratio * 44);
+      const achillesLoadPct = isRupt ? 0 : Math.round(12 + THREE.MathUtils.clamp((ratio - 0.2) / 0.8, 0, 1) * 88);
+      const windlassPct = isRupt ? 4 : Math.round(THREE.MathUtils.clamp((ratio - 0.42) / 0.58, 0, 1) * 100);
+      const gaitPhaseLabel = isRupt
+        ? 'POSITIVE THOMPSON TEST (NO PLANTARFLEXION!)'
+        : ratio < 0.16 ? 'Heel Strike (Dorsiflex)' :
         ratio < 0.40 ? 'Whole Foot (Midstance)' :
         ratio < 0.68 ? 'Ball Push-Off (Heel Rise)' :
         ratio < 0.88 ? 'Toe-Off (Windlass Active!)' :
         'Full Heel-Raise (32° Peak)';
       return {
         flexionDeg: r,
+        gaitRatio: ratio,
         ankleDeg,
         achillesLoadPct,
         windlassPct,
+        achillesRupture: isRupt,
         gaitPhaseLabel,
-        bicepsState: `${ankleDeg >= 0 ? '+' : ''}${ankleDeg}° · ${gaitPhaseLabel} · Load ${achillesLoadPct}%`,
+        bicepsState: isRupt
+          ? `RUPTURE (+Thompson) · Calf Squeezes, Foot Limp (${ankleDeg}°)`
+          : `${ankleDeg >= 0 ? '+' : ''}${ankleDeg}° · ${gaitPhaseLabel} · Load ${achillesLoadPct}%`,
       };
     }
     if (state.region === 'jaw') {

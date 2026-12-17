@@ -1,13 +1,13 @@
-import { AnatomyEngine } from './engine/AnatomyEngine.js?v=50';
+import { AnatomyEngine } from './engine/AnatomyEngine.js?v=51';
 import { NIH_ORGANS, NIH_ORGAN_LIST, NIH_SYSTEMS } from './data/nihCatalog.js?v=14';
 import { MEDICAL_EXAM_60 } from './data/medicalExamBank.js?v=19';
 import { BM_SYSTEMS, BM_ORGANS, UI_LABELS, STUDY_UNITS, MEDICAL_RANKS, CLINICAL_QUICK_NOTES, MODULE_QUICK_NOTES } from './data/i18nGlossary.js?v=48';
 import { lookupStructureInfo } from './data/structureFunctions.js?v=40';
-import { MUSCLE_OIIA_BANK } from './data/muscleOiiaData.js?v=48';
+import { MUSCLE_OIIA_BANK } from './data/muscleOiiaData.js?v=51';
 import { CRANIAL_NERVES_12 } from './data/cranialNervesData.js?v=42';
 import { ORTHO_FRACTURES, HAND_NERVES, SKIN_BURNS, NAIL_SIGNS, ABG_CASES, GI_QUADRANTS, DERMATOME_REFLEXES } from './data/clinicalLabsData.js?v=47';
 import { SurgicalVideoPlayer } from './ui/surgicalVideoPlayer.js?v=14';
-import { RadiologySliceViewer, RADIOLOGY_PROFILES } from './ui/radiologySliceViewer.js?v=49';
+import { RadiologySliceViewer, RADIOLOGY_PROFILES } from './ui/radiologySliceViewer.js?v=51';
 import { HEART_MURMURS, HeartSoundPlayer, drawPhonocardiogram } from './ui/heartSoundPlayer.js?v=47';
 
 const stethoscope = new HeartSoundPlayer();
@@ -307,6 +307,26 @@ const engine = new AnatomyEngine(viewport, {
   onPinInfo: (title, fn, category) => {
     const info = lookupStructureInfo(title, fn);
     activePinCard = { title: info.title, fn: fn && fn.length > 24 ? fn : info.fullFn, category: category || info.category };
+    // Auto-sync tapped 3D muscle -> right panel O·I·I·A Pocket Card & Quick-Recall Quiz!
+    if (currentMode === 'physio' && physioState.sub === 'muscle' && title) {
+      const t = title.toLowerCase();
+      const mapHit =
+        t.includes('triceps') ? 'triceps_brachii' :
+        t.includes('biceps fem') || t.includes('semitend') || t.includes('hamstring') ? 'hamstrings' :
+        t.includes('biceps') || t.includes('brachialis') ? 'biceps_brachii' :
+        t.includes('quadriceps') || t.includes('rectus fem') || t.includes('vastus') ? 'quadriceps' :
+        t.includes('plantar') ? 'plantar_fascia' :
+        t.includes('tibialis') ? 'tibialis_anterior' :
+        t.includes('gastroc') || t.includes('soleus') || t.includes('achilles') ? 'gastroc_soleus' :
+        t.includes('masseter') ? 'masseter' :
+        t.includes('temporalis') ? 'temporalis' :
+        t.includes('pterygoid') ? 'lateral_pterygoid' :
+        t.includes('gluteus med') ? 'gluteus_medius' :
+        t.includes('gluteus max') ? 'gluteus_maximus' :
+        t.includes('psoas') || t.includes('iliacus') ? 'iliopsoas' :
+        t.includes('diaphragm') ? 'diaphragm' : null;
+      if (mapHit) physioState.muscleOiiaKey = mapHit;
+    }
     refreshCurrentRightPanel();
     rightPanelBody.scrollTop = 0;
     showQuickStudyCardIfCollapsed(activePinCard.title, activePinCard.fn, activePinCard.category);
@@ -851,6 +871,9 @@ const radiologyViewer = new RadiologySliceViewer(radiologyTray, engine.atlasMod,
       xrayBtn.classList.add('active');
       bottomDock.classList.add('hidden');
       syncSliceCheckboxes();
+      syncRadiologyBackdrop();
+    } else if (mode === 'real_ct') {
+      bottomDock.classList.add('hidden');
       syncRadiologyBackdrop();
     } else {
       ensureLiveSliceActive(sliceActiveAxis || 'axial');
@@ -2483,21 +2506,17 @@ function renderPhysioGuide() {
     const allowedOiia = isJaw
       ? ['masseter', 'temporalis', 'lateral_pterygoid']
       : isHip
-      ? ['iliopsoas', 'gluteus_medius']
+      ? ['iliopsoas', 'gluteus_medius', 'gluteus_maximus']
       : isAnkle
-      ? ['gastroc_soleus', 'plantar_fascia']
-      : null;
-    const defaultOiia = isArm
-      ? 'biceps_brachii'
+      ? ['gastroc_soleus', 'plantar_fascia', 'tibialis_anterior']
+      : isArm
+      ? ['biceps_brachii', 'triceps_brachii']
       : isKnee
-      ? 'quadriceps'
-      : isBreath
-      ? 'diaphragm'
-      : allowedOiia && allowedOiia.includes(physioState.muscleOiiaKey)
-      ? physioState.muscleOiiaKey
-      : allowedOiia
-      ? allowedOiia[0]
-      : 'gastroc_soleus';
+      ? ['quadriceps', 'hamstrings']
+      : ['diaphragm'];
+    const defaultOiia = allowedOiia.includes(physioState.muscleOiiaKey) ? physioState.muscleOiiaKey : allowedOiia[0];
+    if (!physioState.achillesLayer) physioState.achillesLayer = 'all';
+    const isRupt = Boolean(physioState.achillesRupture);
     rightPanelTitle.textContent = isAnkle
       ? 'Ankle Gait, Achilles & Windlass'
       : isArm
@@ -2511,14 +2530,30 @@ function renderPhysioGuide() {
       : 'Thoracic Diaphragm & Breathing';
     const meterHtml = isAnkle
       ? `<div class="load-meter-wrap">
-           <div class="load-meter-row"><span>ACHILLES TENDON LOAD</span><span id="achLoadVal">45%</span></div>
-           <div class="load-bar-track"><div class="load-bar-fill" id="achLoadBar" style="width:45%"></div></div>
-           <div class="load-meter-row"><span>PLANTAR FASCIA (WINDLASS)</span><span id="windLoadVal">15%</span></div>
-           <div class="load-bar-track" style="margin-bottom:0"><div class="load-bar-fill windlass" id="windLoadBar" style="width:15%"></div></div>
+           <div class="load-meter-row"><span>ACHILLES TENDON LOAD</span><span id="achLoadVal">${isRupt ? '0% (RUPTURED)' : '45%'}</span></div>
+           <div class="load-bar-track"><div class="load-bar-fill" id="achLoadBar" style="width:${isRupt ? 0 : 45}%"></div></div>
+           <div class="load-meter-row"><span>PLANTAR FASCIA (WINDLASS)</span><span id="windLoadVal">${isRupt ? '4%' : '15%'}</span></div>
+           <div class="load-bar-track" style="margin-bottom:0"><div class="load-bar-fill windlass" id="windLoadBar" style="width:${isRupt ? 4 : 15}%"></div></div>
          </div>
+         <div class="gait-curve-wrap">
+           <div class="gait-curve-head">
+             <span>LIVE GAIT KINEMATICS CURVE</span>
+             <span style="color:#38bdf8">Ankle°</span><span style="color:#f87171">Achilles</span><span style="color:#fbbf24">Windlass</span>
+           </div>
+           <canvas id="gaitCurveCanvas" width="292" height="78" style="width:100%;height:auto;display:block;border-radius:6px;"></canvas>
+         </div>
+         <div class="section-label" style="margin-top:4px">Tissue Layer Cutaway &amp; Clinical Test</div>
+         <div class="chip-grid" style="margin-bottom:6px">
+           <button class="chip-btn ${physioState.achillesLayer === 'all' ? 'active' : ''}" data-achlay="all">All Layers</button>
+           <button class="chip-btn ${physioState.achillesLayer === 'deep' ? 'active' : ''}" data-achlay="deep">Deep Soleus &amp; Tendon</button>
+           <button class="chip-btn ${physioState.achillesLayer === 'skeleton' ? 'active' : ''}" data-achlay="skeleton">Skeleton Only</button>
+           <button class="chip-btn ${isRupt ? 'danger-active' : ''}" id="achRuptureBtn">${isRupt ? '✓ Restore Intact Tendon' : '⚠️ Achilles Rupture (+Thompson)'}</button>
+         </div>
+         ${isRupt ? `<div class="info-box warn-box" style="margin-bottom:6px;padding:7px 9px;"><h4>🚨 Positive Thompson Test (Achilles Rupture)</h4><p style="font-size:11.3px;line-height:1.42">Complete tear in the <strong>4–6 cm hypovascular watershed zone</strong> above the calcaneus: squeezing the calf fails to plantarflex the foot! Manage with urgent ortho referral, equinus boot/functional rehab or surgical repair.</p></div>` : ''}
          <div class="chip-grid" style="margin-bottom:4px">
            <button class="chip-btn ${defaultOiia === 'gastroc_soleus' ? 'active' : ''}" data-moiia="gastroc_soleus">Calf &amp; Achilles</button>
            <button class="chip-btn ${defaultOiia === 'plantar_fascia' ? 'active' : ''}" data-moiia="plantar_fascia">Plantar Fascia</button>
+           <button class="chip-btn ${defaultOiia === 'tibialis_anterior' ? 'active' : ''}" data-moiia="tibialis_anterior">Tibialis Ant.</button>
          </div>`
       : isJaw
       ? `<div class="load-meter-wrap">
@@ -2542,6 +2577,7 @@ function renderPhysioGuide() {
          <div class="chip-grid" style="margin-bottom:4px">
            <button class="chip-btn ${defaultOiia === 'iliopsoas' ? 'active' : ''}" data-moiia="iliopsoas">Iliopsoas</button>
            <button class="chip-btn ${defaultOiia === 'gluteus_medius' ? 'active' : ''}" data-moiia="gluteus_medius">Gluteus Medius</button>
+           <button class="chip-btn ${defaultOiia === 'gluteus_maximus' ? 'active' : ''}" data-moiia="gluteus_maximus">Gluteus Maximus</button>
          </div>`
       : isArm
       ? `<div class="load-meter-wrap">
@@ -2549,6 +2585,10 @@ function renderPhysioGuide() {
            <div class="load-bar-track"><div class="load-bar-fill" id="agLoadBar" style="width:50%"></div></div>
            <div class="load-meter-row"><span>TRICEPS ANTAGONIST</span><span id="antLoadVal">50%</span></div>
            <div class="load-bar-track" style="margin-bottom:0"><div class="load-bar-fill windlass" id="antLoadBar" style="width:50%"></div></div>
+         </div>
+         <div class="chip-grid" style="margin-bottom:4px">
+           <button class="chip-btn ${defaultOiia === 'biceps_brachii' ? 'active' : ''}" data-moiia="biceps_brachii">Biceps Brachii</button>
+           <button class="chip-btn ${defaultOiia === 'triceps_brachii' ? 'active' : ''}" data-moiia="triceps_brachii">Triceps Brachii</button>
          </div>`
       : isKnee
       ? `<div class="load-meter-wrap">
@@ -2556,6 +2596,10 @@ function renderPhysioGuide() {
            <div class="load-bar-track"><div class="load-bar-fill" id="agLoadBar" style="width:50%"></div></div>
            <div class="load-meter-row"><span>HAMSTRING FLEXION</span><span id="antLoadVal">50%</span></div>
            <div class="load-bar-track" style="margin-bottom:0"><div class="load-bar-fill windlass" id="antLoadBar" style="width:50%"></div></div>
+         </div>
+         <div class="chip-grid" style="margin-bottom:4px">
+           <button class="chip-btn ${defaultOiia === 'quadriceps' ? 'active' : ''}" data-moiia="quadriceps">Quadriceps</button>
+           <button class="chip-btn ${defaultOiia === 'hamstrings' ? 'active' : ''}" data-moiia="hamstrings">Hamstrings</button>
          </div>`
       : `<div class="load-meter-wrap">
            <div class="load-meter-row"><span>DIAPHRAGM INSPIRATION</span><span id="agLoadVal">50%</span></div>
@@ -2606,6 +2650,21 @@ function renderPhysioGuide() {
         renderPhysioGuide();
       });
     });
+    rightPanelBody.querySelectorAll('[data-achlay]').forEach((b) => {
+      b.addEventListener('click', () => {
+        physioState.achillesLayer = b.dataset.achlay;
+        engine.muscleMod.setParams({ achillesLayer: physioState.achillesLayer });
+        renderPhysioGuide();
+      });
+    });
+    const ruptBtn = document.getElementById('achRuptureBtn');
+    if (ruptBtn) {
+      ruptBtn.addEventListener('click', () => {
+        physioState.achillesRupture = !physioState.achillesRupture;
+        engine.muscleMod.setParams({ achillesRupture: physioState.achillesRupture });
+        renderPhysioGuide();
+      });
+    }
     bindOiiaQuiz(rightPanelBody);
   } else if (physioState.chemSub === 'gas_exchange') {
     if (!physioState.abgId) physioState.abgId = 'dka';
@@ -3552,10 +3611,55 @@ function updateTelemetry(mode, data) {
           const ab = document.getElementById('achLoadBar');
           const wv = document.getElementById('windLoadVal');
           const wb = document.getElementById('windLoadBar');
-          if (av) av.textContent = `${data.achillesLoadPct}%`;
+          if (av) av.textContent = data.achillesRupture ? '0% (RUPTURED)' : `${data.achillesLoadPct}%`;
           if (ab) ab.style.width = `${data.achillesLoadPct}%`;
           if (wv) wv.textContent = `${data.windlassPct}%`;
           if (wb) wb.style.width = `${data.windlassPct}%`;
+
+          // Live Synchronized Gait Kinematics Curve (Ankle° + Achilles Tendon Load + Windlass Tension!)
+          const gcv = document.getElementById('gaitCurveCanvas');
+          if (gcv) {
+            const gctx = gcv.getContext('2d');
+            const W = gcv.width, H = gcv.height;
+            gctx.fillStyle = '#060b14';
+            gctx.fillRect(0, 0, W, H);
+            gctx.strokeStyle = 'rgba(148,163,184,0.12)';
+            gctx.lineWidth = 1;
+            for (let gx = W * 0.2; gx < W; gx += W * 0.2) { gctx.beginPath(); gctx.moveTo(gx, 0); gctx.lineTo(gx, H - 14); gctx.stroke(); }
+            gctx.beginPath(); gctx.moveTo(0, H * 0.45); gctx.lineTo(W, H * 0.45); gctx.stroke();
+
+            const drawCurve = (fn, col, dashed = false) => {
+              gctx.save();
+              gctx.strokeStyle = col;
+              gctx.lineWidth = 1.8;
+              if (dashed) gctx.setLineDash([4, 3]);
+              gctx.beginPath();
+              for (let x = 0; x <= W; x += 4) {
+                const t = x / W;
+                const y = (H - 18) - fn(t) * (H - 26) + 5;
+                if (x === 0) gctx.moveTo(x, y); else gctx.lineTo(x, y);
+              }
+              gctx.stroke();
+              gctx.restore();
+            };
+            const isR = Boolean(data.achillesRupture);
+            drawCurve((t) => (isR ? 0.52 - t * 0.06 : 0.78 - t * 0.68), '#38bdf8');
+            drawCurve((t) => (isR ? 0.03 : 0.12 + Math.max(0, (t - 0.2) / 0.8) * 0.84), '#f87171', isR);
+            drawCurve((t) => (isR ? 0.05 : Math.max(0, (t - 0.42) / 0.58) * 0.92), '#fbbf24');
+
+            // Live Moving Playhead!
+            const px = Math.max(4, Math.min(W - 4, (data.gaitRatio ?? 0.5) * W));
+            gctx.strokeStyle = 'rgba(255,255,255,0.65)';
+            gctx.lineWidth = 1.2;
+            gctx.beginPath(); gctx.moveTo(px, 2); gctx.lineTo(px, H - 14); gctx.stroke();
+            gctx.fillStyle = '#ffffff';
+            gctx.beginPath(); gctx.arc(px, (H - 18) - (isR ? 0.03 : data.achillesLoadPct / 100) * (H - 26) + 5, 3, 0, Math.PI * 2); gctx.fill();
+
+            gctx.font = '700 8px JetBrains Mono, monospace';
+            gctx.fillStyle = '#94a3b8';
+            gctx.textAlign = 'center';
+            ['Heel', 'Flat', 'Push', 'Toe', '32°'].forEach((lb, idx) => gctx.fillText(lb, (idx + 0.5) * (W / 5), H - 4));
+          }
         }
         const pct = Math.max(0, Math.min(100, Math.round(((data.flexionDeg - 5) / 127) * 100)));
         const agV = document.getElementById('agLoadVal');

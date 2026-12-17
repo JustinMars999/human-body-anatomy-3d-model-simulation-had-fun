@@ -122,6 +122,79 @@ export const REAL_HOSPITAL_XRAYS = {
   },
 };
 
+/**
+ * 100% REAL Clinical Hospital CT & MRI Reference Scans (Verified Wikimedia Commons CC0 / CC-BY Archive!)
+ */
+export const REAL_HOSPITAL_CT_MRI = {
+  ct_angio_3d: {
+    label: '3D CT Angio (360°)',
+    tag: 'REAL 360° VOLUME-RENDERED ABDOMINAL & PELVIC CT ANGIOGRAPHY (CC0)',
+    badge: 'REAL 3D CT VRT · 360°',
+    level: 'Abdominal Aorta · Renal Arteries · Common Iliac Bifurcation (L4)',
+    url: 'https://upload.wikimedia.org/wikipedia/commons/4/4e/Volume_rendered_CT_scan_of_abdominal_and_pelvic_blood_vessels.gif',
+    credit: 'Mikael Häggström, MD · Wikimedia Commons (CC0 Public Domain)',
+    report: '<strong>Real 360° 3D CT Angiography (VRT):</strong> High-resolution IV contrast CT volume rendering rotating 360° to show the <strong>Abdominal Aorta, Celiac/SMA, Bilateral Renal Arteries, L4 Iliac Bifurcation &amp; Femoral Vessels</strong> — gold standard for AAA &amp; vascular surgery planning!',
+  },
+  ct_thorax_3d: {
+    label: '3D Thorax CT',
+    tag: 'REAL 3D VOLUME-RENDERED THORAX CT · HEART, AORTA & RIBCAGE (CC0)',
+    badge: 'REAL 3D THORAX CT',
+    level: 'Cardiothoracic Great Vessels, Ribcage & Pulmonary Trunk',
+    url: 'https://upload.wikimedia.org/wikipedia/commons/b/bd/3D_CT_of_thorax.jpg',
+    annotatedUrl: 'https://upload.wikimedia.org/wikipedia/commons/e/ef/3D_CT_of_thorax%2C_annotated.jpg',
+    annotLabel: 'Annotated CT',
+    credit: 'Mikael Häggström, MD · Wikimedia Commons (CC0 Public Domain)',
+    report: '<strong>Real 3D Chest CT Volume Render:</strong> Inspect the anterior ribcage, aortic arch, pulmonary arteries &amp; cardiac chambers. Click <strong>Annotated CT</strong> above to toggle Mikael Häggström’s labeled clinical guide!',
+  },
+  ct_pulm: {
+    label: 'Chest CTPA',
+    tag: 'REAL CONTRAST CHEST CT · PULMONARY VESSELS & MEDIASTINUM (CC0)',
+    badge: 'REAL CHEST CTPA',
+    level: 'Pulmonary Arterial Tree & Thoracic Vasculature (PE Protocol)',
+    url: 'https://upload.wikimedia.org/wikipedia/commons/3/36/Computed_tomograph_of_pulmonary_vessels.jpg',
+    credit: 'Mikael Häggström, MD · Wikimedia Commons (CC0 Public Domain)',
+    report: '<strong>CT Pulmonary Angiogram (CTPA):</strong> IV iodinated contrast illuminates the main, lobar, and segmental pulmonary arteries — #1 diagnostic test for acute <strong>Pulmonary Embolism (PE)</strong> (look for dark intraluminal filling defects!).',
+  },
+  ct_brain: {
+    label: 'Brain CT Stack',
+    tag: 'REAL AXIAL NON-CONTRAST BRAIN CT · BASE TO VERTEX STACK (CC0)',
+    badge: 'REAL BRAIN CT',
+    level: 'Posterior Fossa · Basal Ganglia · Lateral Ventricles · Cortex',
+    url: 'https://upload.wikimedia.org/wikipedia/commons/5/50/Computed_tomography_of_human_brain_-_large.png',
+    credit: 'Mikael Häggström, MD · Wikimedia Commons (CC0 Public Domain)',
+    report: '<strong>Emergency Head CT ("Blood Can Be Very Bad"):</strong> Zoom in (<strong>+</strong>) to inspect <b>B</b>lood (bright acute hemorrhage), <b>C</b>isterns, <b>B</b>rain parenchyma/midline shift, <b>V</b>entricles &amp; <b>B</b>one skull fractures — first-line scan in acute stroke &amp; head trauma!',
+  },
+  mri_brain_sag: {
+    label: 'Brain MRI (Sagittal)',
+    tag: 'REAL MID-SAGITTAL BRAIN MRI · CORPUS CALLOSUM & BRAINSTEM (CC BY-SA)',
+    badge: 'REAL SAGITTAL MRI',
+    level: 'Cerebral Cortex · Corpus Callosum · Pituitary · Pons · Cerebellum',
+    url: 'https://upload.wikimedia.org/wikipedia/commons/c/c5/MRI_brain_sagittal_section.jpg',
+    credit: 'Wikimedia Commons Clinical Archive (CC BY-SA 2.0)',
+    report: '<strong>Mid-Sagittal Neuroanatomy Landmarks:</strong> Trace the arched <strong>Corpus Callosum</strong>, <strong>Pituitary Gland</strong> inside the sella turcica, <strong>Midbrain / Pons / Medulla</strong>, <strong>4th Ventricle</strong>, and arbor vitae of the <strong>Cerebellum</strong> — check cerebellar tonsils at foramen magnum (Chiari malformation)!',
+  },
+  mri_lumbar: {
+    label: 'Lumbar Spine T2-MRI',
+    tag: 'REAL ANIMATED LUMBAR SPINE T2-WEIGHTED MRI · BRIGHT CSF & DISCS (CC BY 4.0)',
+    badge: 'REAL SPINE T2-MRI',
+    level: 'L1–S1 Vertebral Bodies · Conus Medullaris · Cauda Equina',
+    url: 'https://upload.wikimedia.org/wikipedia/commons/c/ce/Lumbar_MRI_T2-sagittal_animated.gif',
+    credit: 'Wikimedia Commons Clinical Archive (CC BY 4.0)',
+    report: '<strong>Lumbar Spine T2-MRI (Live Slice Sweep):</strong> Bright white <strong>CSF</strong> fills the thecal sac around the <strong>Conus Medullaris</strong> (terminating at L1/L2) &amp; <strong>Cauda Equina</strong>; hydrated intervertebral discs glow bright — dark/protruding discs compress nerve roots (urgent MRI if Cauda Equina red flags!).',
+  },
+  mri_knee: {
+    label: 'Knee MRI (T1 / Fat-Sat)',
+    tag: 'REAL SAGITTAL KNEE MRI · ACL, PCL, MENISCI & PATELLA (CC BY-SA 4.0)',
+    badge: 'REAL KNEE MRI',
+    level: 'Femur · Tibia · Patella · Cruciate Ligaments · Meniscal Horns',
+    url: 'https://upload.wikimedia.org/wikipedia/commons/e/e2/Knee_MRI_T1_TSE_Sagittal.jpg',
+    annotatedUrl: 'https://upload.wikimedia.org/wikipedia/commons/d/dc/Knee_MRI_PD_TSE_FS_Sagittal.jpg',
+    annotLabel: 'Fat-Sat PD-FS',
+    credit: 'Wikimedia Commons Clinical Archive (CC BY-SA 4.0)',
+    report: '<strong>Sagittal Knee MRI:</strong> Compare bright fatty bone marrow on <strong>T1</strong> vs. fluid-sensitive <strong>Fat-Sat PD-FS</strong> (click toggle above to suppress marrow fat dark so bone bruising, joint effusion &amp; ACL/meniscal tears glow bright white!).',
+  },
+};
+
 export const AXIAL_LANDMARKS = [
   { label: 'Brain',            y: 0.83,  tag: 'Cranium' },
   { label: 'T4 Carina',        y: 0.55,  tag: 'T4 · Trachea & Carina' },
@@ -152,6 +225,7 @@ export class RadiologySliceViewer {
     this.ctWindow = 'soft';      // 'soft' | 'lung' | 'bone'
     this.mriSeq = 't2';          // 't2' | 't1' | 'stir'
     this.xrayCase = 'full_body';
+    this.realCtCase = 'ct_angio_3d';
     this.xrayAnnotated = false;
     this.xrayInvert = false;
     this.xrayWindow = 'std';     // 'std' | 'hi' | 'bone'
@@ -189,6 +263,7 @@ export class RadiologySliceViewer {
           <button class="chip-btn active" data-radmode="split" title="Split CT + MRI">Split</button>
           <button class="chip-btn" data-radmode="ct" title="CT Hounsfield Only">CT</button>
           <button class="chip-btn" data-radmode="mri" title="MRI (T2 / T1 / STIR)">MRI</button>
+          <button class="chip-btn" data-radmode="real_ct" title="Real Hospital Clinical CT & MRI Archive (CC0 / CC-BY)">Real CT/MRI</button>
           <button class="chip-btn" data-radmode="xray" title="Real Hospital X-Ray Archive + 360° 3D DRR">X-Ray</button>
           <button class="chip-btn active" id="radLabelsBtn" title="Toggle labels">Labels</button>
           <button class="chip-btn" id="radSpotterBtn" title="Radiology OSCE Spotter Quiz">Spotter</button>
@@ -236,14 +311,19 @@ export class RadiologySliceViewer {
         </div>
 
         <div class="rad-pacs-toolbar hidden" id="radXrayToolbar">
-          <div class="rad-landmarks-row">
+          <div class="rad-landmarks-row" id="radXrayCasesRow">
             ${Object.entries(REAL_HOSPITAL_XRAYS)
               .map(([id, item]) => `<button class="rad-lm-btn ${id === 'full_body' ? 'active' : ''}" data-xcase="${id}">${item.label}</button>`)
               .join('')}
           </div>
+          <div class="rad-landmarks-row hidden" id="radRealCtCasesRow">
+            ${Object.entries(REAL_HOSPITAL_CT_MRI)
+              .map(([id, item]) => `<button class="rad-lm-btn ${id === 'ct_angio_3d' ? 'active' : ''}" data-rcase="${id}">${item.label}</button>`)
+              .join('')}
+          </div>
           <div class="rad-window-row">
-            <button class="rad-w-btn hidden" id="radAnnotBtn" title="Toggle Radiologist Annotated Film">Annotated Film</button>
-            <button class="rad-w-btn" id="radInvertBtn" title="Invert X-Ray Film (Radiologist Black/White Flip)">Invert</button>
+            <button class="rad-w-btn hidden" id="radAnnotBtn" title="Toggle Annotated / Alternate Sequence">Annotated Film</button>
+            <button class="rad-w-btn" id="radInvertBtn" title="Invert Film (Black/White Flip)">Invert</button>
             <button class="rad-w-btn active" data-xwin="std">Standard</button>
             <button class="rad-w-btn" data-xwin="hi">High Contrast</button>
             <button class="rad-w-btn" data-xwin="bone">Bone Boost</button>
@@ -288,6 +368,8 @@ export class RadiologySliceViewer {
     this.filmCredit = this.container.querySelector('#radFilmCredit');
     this.ctMriToolbar = this.container.querySelector('#radCtMriToolbar');
     this.xrayToolbar = this.container.querySelector('#radXrayToolbar');
+    this.xrayCasesRow = this.container.querySelector('#radXrayCasesRow');
+    this.realCtCasesRow = this.container.querySelector('#radRealCtCasesRow');
     this.ctTag = this.container.querySelector('#radCtTag');
     this.mriTag = this.container.querySelector('#radMriTag');
     this.xrayTag = this.container.querySelector('#radXrayTag');
@@ -342,7 +424,7 @@ export class RadiologySliceViewer {
         this.panY = 0;
       }
       this._syncZoomBadge();
-      if (this.viewModality === 'xray') this._applyFilmTransform();
+      if (this.viewModality === 'xray' || this.viewModality === 'real_ct') this._applyFilmTransform();
       else this.render(this.axis, this.pos, this.selectedOrganId);
     };
 
@@ -367,14 +449,16 @@ export class RadiologySliceViewer {
       this.panY = 0;
       this._syncZoomBadge();
       this.container.querySelectorAll('[data-radmode]').forEach((b) => b.classList.toggle('active', b.dataset.radmode === mode));
-      const isXray = mode === 'xray';
-      this.ctPanel.style.display = isXray || mode === 'mri' ? 'none' : '';
-      this.mriPanel.style.display = isXray || mode === 'ct' ? 'none' : '';
-      this.xrayPanel.style.display = isXray ? '' : 'none';
-      this.ctMriToolbar.classList.toggle('hidden', isXray);
-      this.xrayToolbar.classList.toggle('hidden', !isXray);
+      const isFilm = mode === 'xray' || mode === 'real_ct';
+      this.ctPanel.style.display = isFilm || mode === 'mri' ? 'none' : '';
+      this.mriPanel.style.display = isFilm || mode === 'ct' ? 'none' : '';
+      this.xrayPanel.style.display = isFilm ? '' : 'none';
+      this.ctMriToolbar.classList.toggle('hidden', isFilm);
+      this.xrayToolbar.classList.toggle('hidden', !isFilm);
+      if (this.xrayCasesRow) this.xrayCasesRow.classList.toggle('hidden', mode !== 'xray');
+      if (this.realCtCasesRow) this.realCtCasesRow.classList.toggle('hidden', mode !== 'real_ct');
       this.canvasesWrap.style.gridTemplateColumns = mode === 'split' ? '1fr 1fr' : '1fr';
-      if (isXray && this.spotterActive) {
+      if (isFilm && this.spotterActive) {
         this.spotterActive = false;
         this.spotterBtn.classList.remove('active');
         this.spotterBar.classList.add('hidden');
@@ -423,6 +507,19 @@ export class RadiologySliceViewer {
         this.panY = 0;
         this._syncZoomBadge();
         this.container.querySelectorAll('[data-xcase]').forEach((b) => b.classList.toggle('active', b === btn));
+        this.render(this.axis, this.pos, this.selectedOrganId);
+      });
+    });
+
+    this.container.querySelectorAll('[data-rcase]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        this.realCtCase = btn.dataset.rcase;
+        this.xrayAnnotated = false;
+        this.zoom = 1.0;
+        this.panX = 0;
+        this.panY = 0;
+        this._syncZoomBadge();
+        this.container.querySelectorAll('[data-rcase]').forEach((b) => b.classList.toggle('active', b === btn));
         this.render(this.axis, this.pos, this.selectedOrganId);
       });
     });
@@ -679,9 +776,13 @@ export class RadiologySliceViewer {
   }
 
   _renderRealXrayFilm() {
-    const item = REAL_HOSPITAL_XRAYS[this.xrayCase] || REAL_HOSPITAL_XRAYS.full_body;
+    const isRealCt = this.viewModality === 'real_ct';
+    const item = isRealCt
+      ? (REAL_HOSPITAL_CT_MRI[this.realCtCase] || REAL_HOSPITAL_CT_MRI.ct_angio_3d)
+      : (REAL_HOSPITAL_XRAYS[this.xrayCase] || REAL_HOSPITAL_XRAYS.full_body);
     const hasAnnot = Boolean(item.annotatedUrl);
     this.annotBtn.classList.toggle('hidden', !hasAnnot);
+    this.annotBtn.textContent = item.annotLabel || 'Annotated Film';
     this.annotBtn.classList.toggle('active', hasAnnot && this.xrayAnnotated);
     const targetUrl = hasAnnot && this.xrayAnnotated ? item.annotatedUrl : item.url;
 
@@ -692,7 +793,7 @@ export class RadiologySliceViewer {
     this.footer.innerHTML = `<span class="rad-foot-hint">${item.report}</span>`;
 
     if (this.xrayImg.getAttribute('src') !== targetUrl) {
-      this.filmLoading.textContent = 'Loading real clinical hospital radiograph...';
+      this.filmLoading.textContent = isRealCt ? 'Loading real hospital CT / MRI scan...' : 'Loading real clinical hospital radiograph...';
       this.filmLoading.classList.remove('hidden');
       this.xrayImg.src = targetUrl;
     }
@@ -971,7 +1072,7 @@ export class RadiologySliceViewer {
     this.selectedOrganId = selectedOrganId;
     if (this.container.classList.contains('hidden')) return;
 
-    if (this.viewModality === 'xray') {
+    if (this.viewModality === 'xray' || this.viewModality === 'real_ct') {
       this._renderRealXrayFilm();
       return;
     }

@@ -1347,6 +1347,35 @@ body.radiology-dark-bg #viewport {
   gap: 4px;
 }
 
+.rad-landmarks-row.hidden {
+  display: none !important;
+}
+
+.gait-curve-wrap {
+  margin: 6px 0 8px;
+  padding: 6px 7px;
+  border-radius: 10px;
+  background: #060b14;
+  border: 1px solid rgba(56, 189, 248, 0.32);
+}
+
+.gait-curve-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-family: var(--font-mono);
+  font-size: 9.2px;
+  font-weight: 700;
+  color: #cbd5e1;
+  margin-bottom: 4px;
+}
+
+.chip-btn.danger-active {
+  background: #dc2626 !important;
+  border-color: #ef4444 !important;
+  color: #ffffff !important;
+}
+
 .rad-window-row {
   display: flex;
   align-items: center;
