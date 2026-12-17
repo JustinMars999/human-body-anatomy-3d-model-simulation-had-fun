@@ -229,40 +229,49 @@ export function buildHemodynamicsLab({ onSelect }) {
   root.add(wholeGroup, axialGroup, sagittalGroup);
 
   // =========================================================================
-  // VIEW A: WHOLE 3D SPECIMEN — REALISTIC FLACCID (-72°) -> RIGID (+42°) BIOMECHANICS + INTACT vs CIRCUMCISED
-  // Vertical anatomical lower-abdominal / pubic & anterior thigh contour (zero floating sphere, zero scrotum clipping!)
+  // VIEW A: WHOLE 3D SPECIMEN — REALISTIC FLACCID (-62°) -> RIGID (+36°) BIOMECHANICS + INTACT vs CIRCUMCISED
+  // Silky-smooth sculpted anterior pelvic & upper-thigh contour (zero blocky facets, zero root bulge, zero scrotum clipping!)
   // =========================================================================
-  const bodyWallShape = new THREE.Shape();
-  bodyWallShape.moveTo(-1.35, 1.32);
-  bodyWallShape.lineTo(-0.76, 1.32);
-  bodyWallShape.quadraticCurveTo(-0.62, 0.55, -0.66, 0.05);
-  bodyWallShape.quadraticCurveTo(-0.74, -0.58, -0.78, -1.32);
-  bodyWallShape.lineTo(-1.35, -1.32);
-  bodyWallShape.closePath();
-  const wholeBody = new THREE.Mesh(
-    new THREE.ExtrudeGeometry(bodyWallShape, { depth: 0.96, curveSegments: 24, bevelEnabled: true, bevelThickness: 0.20, bevelSize: 0.16, bevelSegments: 8 }),
-    bodySkinMat
-  );
-  wholeBody.position.set(0, 0, -0.48);
+  const bodyGeo = new THREE.CylinderGeometry(0.86, 0.82, 2.76, 64, 40, false);
+  const bPos = bodyGeo.attributes.position;
+  for (let i = 0; i < bPos.count; i++) {
+    let bx = bPos.getX(i);
+    const by = bPos.getY(i);
+    const bz = bPos.getZ(i);
+    // Only sculpt the anterior (+X) clinical profile silhouette cleanly
+    if (bx > 0) {
+      const frontWeight = bx / 0.86;
+      // Gentle suprapubic mons pubis contour around y = +0.26, tapering smoothly back into anterior perineum/thigh below y = -0.35
+      const mons = Math.exp(-Math.pow((by - 0.28) / 0.42, 2)) * 0.055;
+      const perinealRecess = by < -0.18 ? -Math.min(0.16, (-0.18 - by) * 0.16) : 0;
+      bx += (mons + perinealRecess) * frontWeight;
+    }
+    // Slight anatomical lateral width compression for realistic sagittal flank depth
+    bPos.setXYZ(i, bx, by, bz * 0.86);
+  }
+  bodyGeo.computeVertexNormals();
+  const wholeBody = new THREE.Mesh(bodyGeo, bodySkinMat);
+  wholeBody.position.set(-1.50, 0.0, 0);
   tagTree(wholeBody, 'Anterior Lower Abdominal & Suprapubic Soft-Tissue Wall', 'pelvic_body');
   wholeGroup.add(wholeBody);
 
-  const wholeRootBlend = new THREE.Mesh(new THREE.SphereGeometry(0.36, 28, 20), bodySkinMat);
-  wholeRootBlend.scale.set(0.88, 0.98, 0.98);
-  wholeRootBlend.position.set(-0.56, 0.04, 0);
+  // Subtle recessed penile-root skin fillet (seamless transition into pubic wall — ZERO bulbous lump or pipe rim!)
+  const wholeRootBlend = new THREE.Mesh(new THREE.SphereGeometry(0.285, 32, 24), bodySkinMat);
+  wholeRootBlend.scale.set(0.76, 0.90, 0.96);
+  wholeRootBlend.position.set(-0.68, 0.04, 0);
   wholeGroup.add(wholeRootBlend);
 
   // Bilobed Scrotum hanging cleanly posteriorly/inferiorly behind the dependent flaccid shaft (ZERO clipping at 0%!)
-  const wholeScrotum = new THREE.Mesh(createAnatomicalScrotumGeometry({ width: 0.48, height: 0.80, depth: 0.34 }), scrotumMat);
+  const wholeScrotum = new THREE.Mesh(createAnatomicalScrotumGeometry({ width: 0.46, height: 0.78, depth: 0.34 }), scrotumMat);
   wholeScrotum.rotation.y = Math.PI / 2;
-  wholeScrotum.rotation.z = 0.08;
-  wholeScrotum.position.set(-0.66, -0.52, 0);
+  wholeScrotum.rotation.z = 0.06;
+  wholeScrotum.position.set(-0.72, -0.52, 0);
   tagTree(wholeScrotum, 'Bilobed Scrotum (Hanging Cleanly Posterior/Inferior to Penile Root)', 'testis');
   wholeGroup.add(wholeScrotum);
 
-  // Pivot positioned cleanly inside pubic rootBlend so shaft NEVER pokes out at -72° OR +40°!
+  // Pivot seated cleanly inside anterior pubic wall (-0.68 vs wall -0.62) so proximal rim NEVER pokes out at -62° or +36°!
   const wholePivot = new THREE.Group();
-  wholePivot.position.set(-0.54, 0.04, 0);
+  wholePivot.position.set(-0.68, 0.04, 0);
   wholeGroup.add(wholePivot);
 
   const wholeFrame = new THREE.Group();
@@ -270,31 +279,31 @@ export function buildHemodynamicsLab({ onSelect }) {
   wholeFrame.rotation.x = -Math.PI / 2;
   wholePivot.add(wholeFrame);
 
-  // Dynamic Whole Penile Shaft (rooted inside rootBlend at yTop = 0.04 -> distal yBot = -0.96)
+  // Dynamic Whole Penile Shaft (rooted deeply inside pubic wall at yTop = 0.24 -> distal yBot = -0.98)
   const wholeShaft = new THREE.Mesh(
-    createAnatomicalShaftGeometry({ topRadius: 0.280, botRadius: 0.248, yTop: 0.04, yBot: -0.96, capTop: false, looseFolds: 0.22 }),
+    createAnatomicalShaftGeometry({ topRadius: 0.282, botRadius: 0.264, yTop: 0.24, yBot: -0.98, capTop: false, looseFolds: 0.12 }),
     skinMat
   );
   tagTree(wholeShaft, 'Penile Shaft Skin (Corpora Cavernosa Volume Expansion)', 'corpora_cavernosa');
   wholeFrame.add(wholeShaft);
 
-  // Circumcised 5 mm Inner Mucosal Cuff + Healed Scar Line
+  // Circumcised 5 mm Inner Mucosal Cuff + Healed Scar Line (seamless radius continuity with shaft & glans!)
   const wholeCuff = new THREE.Mesh(
-    createAnatomicalShaftGeometry({ topRadius: 0.252, botRadius: 0.240, yTop: -0.76, yBot: -0.98, capTop: false, heightSegs: 14 }),
+    createAnatomicalShaftGeometry({ topRadius: 0.264, botRadius: 0.254, yTop: -0.74, yBot: -0.96, capTop: false, heightSegs: 14 }),
     cuffMat
   );
   const wholeScar = new THREE.Mesh(
-    new THREE.TorusGeometry(0.252, 0.008, 12, 44),
+    new THREE.TorusGeometry(0.262, 0.007, 12, 44),
     new THREE.MeshStandardMaterial({ color: 0xb26d74, roughness: 0.52 })
   );
   wholeScar.rotation.x = Math.PI / 2;
   wholeScar.scale.set(1.02, 0.95, 1);
-  wholeScar.position.y = -0.76;
+  wholeScar.position.y = -0.74;
   tagTree(wholeCuff, 'Preserved Inner Mucosal Cuff & Healed Circumcision Scar (Taut Mobility)', 'prepuce');
   wholeFrame.add(wholeCuff, wholeScar);
 
   const wholeGlans = new THREE.Mesh(
-    createAnatomicalGlansGeometry({ baseRadius: 0.246, coronaRadius: 0.296, length: 0.62 }),
+    createAnatomicalGlansGeometry({ baseRadius: 0.250, coronaRadius: 0.282, length: 0.56 }),
     glansMat
   );
   wholeGlans.position.y = -0.84;
@@ -302,16 +311,16 @@ export function buildHemodynamicsLab({ onSelect }) {
   wholeFrame.add(wholeGlans);
 
   const wholeMeatus = new THREE.Mesh(
-    new THREE.BoxGeometry(0.013, 0.070, 0.013),
+    new THREE.BoxGeometry(0.013, 0.066, 0.013),
     urethraMat
   );
   // Attached as child of wholeGlans so it ALWAYS follows dorsal curvature cleanly (zero floating stick!)
-  wholeMeatus.position.set(0, -0.57, -0.054);
+  wholeMeatus.position.set(0, -0.515, -0.050);
   wholeMeatus.rotation.x = 0.35;
   wholeGlans.add(wholeMeatus);
 
   const wholeFren = new THREE.Mesh(
-    createAnatomicalFrenulumGeometry({ glansRadius: 0.246, glansLength: 0.62, retraction: 0.92, ventralTent: 0.68, shaftRadius: 0.248 }),
+    createAnatomicalFrenulumGeometry({ glansRadius: 0.250, glansLength: 0.56, retraction: 0.92, ventralTent: 0.65, shaftRadius: 0.264 }),
     cuffMat
   );
   wholeFren.position.y = -0.84;
@@ -329,9 +338,9 @@ export function buildHemodynamicsLab({ onSelect }) {
     return p;
   };
 
-  const wPinGlans = addPinTo(wholeGroup, 'Glans Penis (Low-Pressure Cushion)', [1.22, 0.68, 0.18], [0.72, 0.16, 0.06], '#be123c', 'glans');
-  const wPinPrepuce = addPinTo(wholeGroup, 'Prepuce / Cutaneous Gliding Mobility', [0.88, -0.52, 0.22], [0.36, -0.02, 0.14], '#0f766e', 'prepuce');
-  addPinTo(wholeGroup, 'Expanding Corpora Cavernosa', [-0.14, 0.72, 0.18], [-0.16, 0.18, 0.08], '#0369a1', 'corpora_cavernosa');
+  const wPinGlans = addPinTo(wholeGroup, 'Glans Penis (Low-Pressure Cushion)', [1.18, 0.68, 0.18], [0.72, 0.16, 0.06], '#be123c', 'glans');
+  const wPinPrepuce = addPinTo(wholeGroup, 'Prepuce / Cutaneous Gliding Mobility', [0.92, -0.54, 0.22], [0.36, -0.02, 0.14], '#0f766e', 'prepuce');
+  const wPinShaft = addPinTo(wholeGroup, 'Expanding Corpora Cavernosa', [0.02, 0.78, 0.18], [-0.16, 0.18, 0.08], '#0369a1', 'corpora_cavernosa');
   addPinTo(wholeGroup, 'Bilobed Scrotum (Inferior Base)', [-0.94, -0.88, 0.16], [-0.74, -0.54, 0.18], '#b45309', 'testis');
 
   // =========================================================================
@@ -754,13 +763,13 @@ export function buildHemodynamicsLab({ onSelect }) {
         : THREE.MathUtils.clamp(0.10 + ((t - 0.40) / 0.60) * 0.84, 0.10, 0.94);
     const useCorr = glide > 0.56;
     const geo = createAnatomicalPrepuceGeometry({
-      shaftRadius: useCorr ? 0.258 : 0.264,
-      glansMaxRadius: 0.352,
-      glansLength: 0.68,
+      shaftRadius: useCorr ? 0.262 : 0.264,
+      glansMaxRadius: 0.358,
+      glansLength: 0.58,
       retraction: glide,
-      apertureFactor: THREE.MathUtils.lerp(0.62, 1.0, Math.min(1, t * 1.4)),
+      apertureFactor: THREE.MathUtils.lerp(0.62, 1.0, Math.pow(t, 0.78)),
       corrugatedFolds: useCorr,
-      ventralTent: useCorr ? 0.65 : 0.0,
+      ventralTent: useCorr ? 0.62 : 0.0,
       baseY: 0.14,
     });
     wholePrepuceMesh = new THREE.Mesh(geo, skinMat);
@@ -771,22 +780,24 @@ export function buildHemodynamicsLab({ onSelect }) {
   function syncHemodynamics() {
     const t = state.tumescence; // 0..1
 
-    // 1. Whole 3D Specimen: Authentic Flaccid (-72° dependent in front of scrotum) -> Horizontal (0° at ~55%) -> Rigid (+40°)!
-    const elevAngle = THREE.MathUtils.lerp(-1.24, 0.68, Math.pow(t, 0.92));
+    // 1. Whole 3D Specimen: Authentic Flaccid (-62° continuous hanging contour in front of scrotum) -> Horizontal (0°) -> Rigid (+36°)!
+    const elevAngle = THREE.MathUtils.lerp(-1.08, 0.62, Math.pow(t, 0.90));
     wholePivot.rotation.z = elevAngle;
-    // Authentic volumetric elongation (~1.9x length ratio & ~1.35x girth ratio from flaccid to rigid!)
-    const lenScale = THREE.MathUtils.lerp(0.64, 1.24, Math.pow(t, 0.85));
-    const girthScale = THREE.MathUtils.lerp(0.84, 1.15, Math.pow(t, 0.9));
+    // Authentic volumetric elongation (~1.75x length ratio & ~1.33x girth ratio from flaccid to rigid!)
+    const lenScale = THREE.MathUtils.lerp(0.70, 1.22, Math.pow(t, 0.85));
+    const girthScale = THREE.MathUtils.lerp(0.84, 1.12, Math.pow(t, 0.88));
     wholeFrame.scale.set(girthScale, lenScale, girthScale);
     // Subtle natural upward dorsal curve at higher tumescence (matching lateral clinical sequence!)
-    wholeGlans.rotation.x = -Math.max(0, t - 0.55) * 0.22;
+    wholeGlans.rotation.x = -Math.max(0, t - 0.55) * 0.20;
     wholeFren.visible = state.anatomyMode === 'circumcised' || t > 0.62;
     syncWholePrepuce();
 
-    // Update Whole pin anchors smoothly with elevation!
+    // Update ALL Whole-Model pin anchors dynamically so leader lines ALWAYS land directly on shaft, prepuce & glans!
     wholeGroup.updateMatrixWorld(true);
-    const gWorld = new THREE.Vector3(0, -1.24, 0.05).applyMatrix4(wholeFrame.matrixWorld);
-    const pWorld = new THREE.Vector3(0, -0.78, -0.22).applyMatrix4(wholeFrame.matrixWorld);
+    const sWorld = new THREE.Vector3(0, -0.48, 0.22).applyMatrix4(wholeFrame.matrixWorld);
+    const gWorld = new THREE.Vector3(0, -1.20, 0.08).applyMatrix4(wholeFrame.matrixWorld);
+    const pWorld = new THREE.Vector3(0, -0.82, -0.18).applyMatrix4(wholeFrame.matrixWorld);
+    wPinShaft.userData.anchorLocal.copy(sWorld);
     wPinGlans.userData.anchorLocal.copy(gWorld);
     wPinPrepuce.userData.anchorLocal.copy(pWorld);
 
