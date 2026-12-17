@@ -3,11 +3,11 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { setGroupLabelsVisible } from './labels.js?v=12';
 import { buildFullPelvisLab } from './builders/buildFullPelvisLab.js?v=12';
-import { buildComparisonLab } from './builders/buildComparisonLab.js?v=21';
+import { buildComparisonLab } from './builders/buildComparisonLab.js?v=26';
 import { buildScrotalLayersLab } from './builders/buildScrotalLayersLab.js?v=20';
 import { buildPhimosisLab } from './builders/buildPhimosisLab.js?v=23';
 import { buildWhoMethodsLab } from './builders/buildWhoMethodsLab.js?v=23';
-import { buildHemodynamicsLab } from './builders/buildHemodynamicsLab.js?v=25';
+import { buildHemodynamicsLab } from './builders/buildHemodynamicsLab.js?v=26';
 import { buildTannerLab } from './builders/buildTannerLab.js?v=24';
 
 export class MaleAnatomyEngine {
@@ -302,7 +302,7 @@ export class MaleAnatomyEngine {
 
     const eduBanner = document.getElementById('eduBanner');
     const bannerBottom = eduBanner && !eduBanner.classList.contains('hidden') ? eduBanner.getBoundingClientRect().bottom : 0;
-    const safeTop = Math.max(topbar ? topbar.getBoundingClientRect().bottom : 56, bannerBottom) + 14;
+    const safeTop = Math.max(topbar ? topbar.getBoundingClientRect().bottom : 56, bannerBottom) + 22;
     let safeLeft = 14;
     let safeRight = w - 14;
     if (leftEl && !leftEl.classList.contains('collapsed-left') && !leftEl.classList.contains('mobile-hidden')) {
