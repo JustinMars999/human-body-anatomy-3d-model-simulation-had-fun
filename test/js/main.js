@@ -1,4 +1,4 @@
-import { AnatomyEngine } from './engine/AnatomyEngine.js?v=51';
+import { AnatomyEngine } from './engine/AnatomyEngine.js?v=52';
 import { NIH_ORGANS, NIH_ORGAN_LIST, NIH_SYSTEMS } from './data/nihCatalog.js?v=14';
 import { MEDICAL_EXAM_60 } from './data/medicalExamBank.js?v=19';
 import { BM_SYSTEMS, BM_ORGANS, UI_LABELS, STUDY_UNITS, MEDICAL_RANKS, CLINICAL_QUICK_NOTES, MODULE_QUICK_NOTES } from './data/i18nGlossary.js?v=48';
@@ -6,6 +6,7 @@ import { lookupStructureInfo } from './data/structureFunctions.js?v=40';
 import { MUSCLE_OIIA_BANK } from './data/muscleOiiaData.js?v=51';
 import { CRANIAL_NERVES_12 } from './data/cranialNervesData.js?v=42';
 import { ORTHO_FRACTURES, HAND_NERVES, SKIN_BURNS, NAIL_SIGNS, ABG_CASES, GI_QUADRANTS, DERMATOME_REFLEXES } from './data/clinicalLabsData.js?v=47';
+import { POCUS_VIEWS, POCUS_VIEW_LIST, AHA_17_SEGMENTS, CORONARY_PRESETS, POCUS_QUIZ_BANK } from './data/cardiacPocusData.js?v=52';
 import { SurgicalVideoPlayer } from './ui/surgicalVideoPlayer.js?v=14';
 import { RadiologySliceViewer, RADIOLOGY_PROFILES } from './ui/radiologySliceViewer.js?v=51';
 import { HEART_MURMURS, HeartSoundPlayer, drawPhonocardiogram } from './ui/heartSoundPlayer.js?v=47';
@@ -130,7 +131,19 @@ const boneState = { subMode: 'full_skeleton', showOutline: false, view: 'anterio
 const nervousState = { subMode: 'brain_3d', glassCortex: false, demyelinated: false, playing: true };
 const surgicalState = { method: 'stapler_zsr', stage: 2, walkthroughPlaying: false, videoOpen: false };
 const skinHandState = { subMode: 'female_repro', carpalReleased: false, maleCircumcised: false, skinTemp: 'hot', showMuscles: true, embryoWeek: 1, embryoPlaying: true, spermFocus: 'overview', spermPlaying: true, nailDigit: 'hand', nailExploded: true, hairDamaged: false, hairGoosebumps: false, eyeMode: 'gaze', eyeGaze: 'center', eyePalsy: 'normal', eyeOiiaKey: 'lateral_rectus' };
-const bloodState = { bpm: 72, cutaway: false, playing: true, viewMode: 'circulation', rhythm: 'sinus' };
+const bloodState = {
+  bpm: 72,
+  cutaway: false,
+  playing: true,
+  viewMode: 'circulation',
+  rhythm: 'sinus',
+  pocusView: 'plax',
+  pocusTerritory: 'normal',
+  pocusAltImg: false,
+  pocusInvert: false,
+  pocusSelectedSeg: null,
+  pocusQuizIdx: 0,
+};
 const ecgHistory = new Array(80).fill(0);
 const physioState = {
   sub: 'digestive',
@@ -676,6 +689,7 @@ function getGlobalSearchItems() {
     { title: 'Endocrine System & Hormone Feedback (Diabetes · Thyroid)', sub: 'Hypothalamus, Pituitary, Thyroid T3/T4, Adrenals, Pancreatic Islet & GLUT4', tag: 'Physio & GI', go: () => { physioState.sub = 'endo_immune'; physioState.endoImmSub = 'endocrine'; switchMode('physio'); engine.setPhysioSub('endo_immune'); engine.endoImmMod.setParams({ subMode: 'endocrine', endocrineMode: physioState.endocrineMode }); renderPhysioGuide(); renderBottomDock(); } },
     { title: 'Immune & Lymphatic System (Macrophage · IgG Antibodies)', sub: 'Lymph Nodes, Thymus, Spleen, Bone Marrow, CD4+ T-Cell, B-Cell & Vaccine Memory', tag: 'Physio & GI', go: () => { physioState.sub = 'endo_immune'; physioState.endoImmSub = 'immune'; switchMode('physio'); engine.setPhysioSub('endo_immune'); engine.endoImmMod.setParams({ subMode: 'immune', immuneMode: physioState.immuneMode }); renderPhysioGuide(); renderBottomDock(); } },
     { title: 'Heart Electrical Conduction, 4 Valves & Live ECG (P-QRS-T)', sub: 'SA Node, AV Node, Bundle of His, Purkinje, Mitral/Aortic S1/S2, AFib & AV Block', tag: 'Blood', go: () => { bloodState.viewMode = 'ecg_valves'; switchMode('blood'); engine.bloodMod.setParams({ viewMode: 'ecg_valves', rhythm: bloodState.rhythm }); engine.setCameraPreset('ecg'); renderBloodGuide(); renderBottomDock(); } },
+    { title: 'Bedside Cardiac POCUS Echo & 17-Segment AHA Bull’s-Eye (PLAX · PSAX · A4C · Subcostal)', sub: 'Real Clinical Echocardiogram Loops, Ultrasound Sector Plane, LVEF, WMSI, LAD/RCA/LCx STEMI & Tamponade', tag: 'Blood', go: () => { bloodState.viewMode = 'pocus_echo'; switchMode('blood'); engine.bloodMod.setParams({ viewMode: 'pocus_echo', pocusView: bloodState.pocusView, pocusTerritory: bloodState.pocusTerritory }); const cam = engine.bloodMod.getPocusCamera(bloodState.pocusView); if (cam) engine.flyTo(cam.pos, cam.target, 0.45); renderBloodGuide(); renderBottomDock(); } },
     { title: 'Full-Body Blood Circulation & Heart', sub: 'BPM, Cardiac Output, Carotid/Brachial/Radial/Femoral pulses', tag: 'Blood', go: () => { bloodState.viewMode = 'circulation'; switchMode('blood'); engine.bloodMod.setParams({ viewMode: 'circulation' }); engine.setCameraPreset('front'); renderBloodGuide(); renderBottomDock(); } },
     { title: 'Arm & Elbow Biomechanics (Biceps · Triceps)', sub: 'Real Z-Anatomy Humerus, Radius, Ulna, 27-Bone Hand · Class 3 Lever', tag: 'Muscle/Chem', go: () => { physioState.sub = 'muscle'; physioState.region = 'arm'; switchMode('physio'); engine.setPhysioSub('muscle'); engine.muscleMod.setParams({ region: 'arm', autoAnimate: true }); engine.flyTo(engine.muscleMod.getCameraForRegion('arm').pos, engine.muscleMod.getCameraForRegion('arm').target, 0.45); renderBottomDock(); } },
     { title: 'Leg & Knee Biomechanics (Quads · Hamstrings)', sub: 'Real Z-Anatomy Femur, Patella, Tibia, Fibula & 26-Bone Foot', tag: 'Muscle/Chem', go: () => { physioState.sub = 'muscle'; physioState.region = 'knee'; switchMode('physio'); engine.setPhysioSub('muscle'); engine.muscleMod.setParams({ region: 'knee', autoAnimate: true }); engine.flyTo(engine.muscleMod.getCameraForRegion('knee').pos, engine.muscleMod.getCameraForRegion('knee').target, 0.45); renderBottomDock(); } },
@@ -2171,7 +2185,274 @@ function renderSkinHandGuide() {
   insertModuleQuickNote(skinHandState.subMode);
 }
 
+// Interactive 17-Segment AHA Polar Bull's-Eye Wall Motion Map Renderer + Hit Tester
+function drawAhaBullseye(canvas, territoryId, selectedSegId = null) {
+  if (!canvas) return;
+  const ctx = canvas.getContext('2d');
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  const size = 244;
+  if (canvas.width !== size * dpr) {
+    canvas.width = size * dpr;
+    canvas.height = size * dpr;
+  }
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.clearRect(0, 0, size, size);
+
+  const cx = size / 2;
+  const cy = size / 2;
+  const R = { basal: [73, 102], mid: [45, 73], apical: [21, 45], apex: [0, 21] };
+  const pres = CORONARY_PRESETS[territoryId] || CORONARY_PRESETS.normal;
+  const scoreColor = (sc) => (sc === 3 ? '#dc2626' : sc === 2 ? '#d97706' : '#0f766e');
+  const toRad = (deg) => ((deg - 90) * Math.PI) / 180; // 0° = 12 o'clock (Anterior)
+
+  // Subtle dark polar backdrop
+  ctx.beginPath();
+  ctx.arc(cx, cy, 106, 0, Math.PI * 2);
+  ctx.fillStyle = '#0b1220';
+  ctx.fill();
+
+  AHA_17_SEGMENTS.forEach((seg) => {
+    const [rIn, rOut] = R[seg.ring];
+    const sc = pres.scores[seg.id] || 1;
+    const isSel = seg.id === selectedSegId;
+
+    ctx.beginPath();
+    if (seg.ring === 'apex') {
+      ctx.arc(cx, cy, rOut, 0, Math.PI * 2);
+    } else {
+      const a0 = toRad(seg.a0);
+      const a1 = toRad(seg.a1);
+      ctx.arc(cx, cy, rOut, a0, a1, false);
+      ctx.arc(cx, cy, rIn, a1, a0, true);
+      ctx.closePath();
+    }
+    ctx.fillStyle = scoreColor(sc);
+    ctx.fill();
+    ctx.lineWidth = isSel ? 2.6 : 1.3;
+    ctx.strokeStyle = isSel ? '#ffffff' : 'rgba(15,23,42,0.92)';
+    ctx.stroke();
+
+    // Segment number label
+    const rMid = seg.ring === 'apex' ? 0 : (rIn + rOut) / 2;
+    const midDeg = (seg.a0 + seg.a1) / 2;
+    const tx = cx + Math.cos(toRad(midDeg)) * rMid;
+    const ty = cy + Math.sin(toRad(midDeg)) * rMid;
+    ctx.fillStyle = '#f8fafc';
+    ctx.font = '700 10.5px "JetBrains Mono", monospace';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(String(seg.id), tx, ty);
+  });
+
+  // Anatomical orientation cardinal markers
+  ctx.fillStyle = '#94a3b8';
+  ctx.font = '700 9.5px Inter, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText('ANT (LAD)', cx, 10);
+  ctx.fillText('INF (RCA)', cx, size - 8);
+  ctx.save();
+  ctx.translate(10, cy);
+  ctx.rotate(-Math.PI / 2);
+  ctx.fillText('SEPT', 0, 0);
+  ctx.restore();
+  ctx.save();
+  ctx.translate(size - 10, cy);
+  ctx.rotate(Math.PI / 2);
+  ctx.fillText('LAT (LCx)', 0, 0);
+  ctx.restore();
+}
+
+function hitTestAhaBullseye(canvas, clientX, clientY) {
+  const rect = canvas.getBoundingClientRect();
+  const x = ((clientX - rect.left) / rect.width) * 244 - 122;
+  const y = ((clientY - rect.top) / rect.height) * 244 - 122;
+  const r = Math.hypot(x, y);
+  if (r > 102) return null;
+  if (r <= 21) return AHA_17_SEGMENTS.find((s) => s.id === 17);
+  const ring = r <= 45 ? 'apical' : r <= 73 ? 'mid' : 'basal';
+  let deg = (Math.atan2(y, x) * 180) / Math.PI + 90; // 0° = top, clockwise
+  if (deg < -180) deg += 360;
+  if (deg > 225) deg -= 360;
+  return (
+    AHA_17_SEGMENTS.find((s) => {
+      if (s.ring !== ring) return false;
+      const check = (d) => d >= s.a0 && d <= s.a1;
+      return check(deg) || check(deg + 360) || check(deg - 360);
+    }) || null
+  );
+}
+
 function renderBloodGuide() {
+  if (bloodState.viewMode === 'pocus_echo') {
+    const pv = POCUS_VIEWS[bloodState.pocusView] || POCUS_VIEWS.plax;
+    const pres = CORONARY_PRESETS[bloodState.pocusTerritory] || CORONARY_PRESETS.normal;
+    const activeImg = bloodState.pocusAltImg && pv.altImgUrl ? pv.altImgUrl : pv.imgUrl;
+    const selSeg = bloodState.pocusSelectedSeg ? AHA_17_SEGMENTS.find((s) => s.id === bloodState.pocusSelectedSeg) : null;
+    const selScore = selSeg ? pres.scores[selSeg.id] || 1 : null;
+    const scoreWord = selScore === 3 ? 'Akinetic (Score 3 · Infarcted)' : selScore === 2 ? 'Hypokinetic (Score 2 · Ischemic)' : 'Normokinetic (Score 1 · Normal)';
+    const pq = POCUS_QUIZ_BANK[bloodState.pocusQuizIdx % POCUS_QUIZ_BANK.length];
+
+    rightPanelTitle.textContent = `Cardiac POCUS · ${pv.short}`;
+    rightPanelBody.innerHTML = `
+      ${pinFocusHtml()}
+      <span class="badge">${pv.badge}</span>
+      <div class="pocus-echo-frame">
+        <div class="pocus-echo-bar">
+          <span class="pocus-echo-tag">${pv.short} · ${bloodState.pocusAltImg ? pv.altLabel : 'LIVE CLINICAL LOOP'}</span>
+          <div class="pocus-echo-tools">
+            ${pv.altImgUrl ? `<button class="chip-btn ${bloodState.pocusAltImg ? 'active' : ''}" id="pocusAltBtn" style="padding:2px 7px;font-size:10px">${bloodState.pocusAltImg ? 'Live Loop' : pv.altLabel}</button>` : ''}
+            <button class="chip-btn ${bloodState.pocusInvert ? 'active' : ''}" id="pocusInvBtn" style="padding:2px 7px;font-size:10px">Invert</button>
+          </div>
+        </div>
+        <div class="pocus-echo-img-wrap">
+          <img id="pocusEchoImg" src="${activeImg}" alt="${pv.name} clinical echocardiogram" style="${bloodState.pocusInvert ? 'filter:invert(1) contrast(1.1);' : ''}" />
+        </div>
+        <div class="pocus-echo-credit">${pv.credit}</div>
+      </div>
+
+      <div class="oiia-card" style="border-left-color:#0ea5e9">
+        <div class="oiia-title"><span>${pv.name}</span></div>
+        <div class="oiia-grid">
+          <span class="oiia-k">Probe</span><span class="oiia-v">${pv.probeSite}</span>
+          <span class="oiia-k">Marker</span><span class="oiia-v"><strong>${pv.marker}</strong></span>
+          <span class="oiia-k">Anatomy</span><span class="oiia-v">${pv.structures}</span>
+        </div>
+        <div style="font-size:10.9px;color:var(--text-muted);margin-top:5px;line-height:1.42">${pv.pearl}</div>
+      </div>
+
+      <div class="section-label">17-Segment AHA Wall Motion &amp; Coronary Territory</div>
+      <div class="chip-grid" style="margin-bottom:6px">
+        ${Object.values(CORONARY_PRESETS)
+          .map((c) => `<button class="chip-btn ${c.id === pres.id ? 'active' : ''}" data-pterr="${c.id}">${c.short}</button>`)
+          .join('')}
+      </div>
+      <div class="pocus-aha-card">
+        <div class="pocus-metrics-row">
+          <div class="pocus-metric">
+            <span class="pocus-m-lbl">LVEF</span>
+            <span class="pocus-m-val" style="color:${pres.color}">${pres.lvef}%</span>
+          </div>
+          <div class="pocus-metric">
+            <span class="pocus-m-lbl">WMSI</span>
+            <span class="pocus-m-val" style="color:${pres.color}">${pres.wmsi}</span>
+          </div>
+          <div class="pocus-metric" style="flex:1.6">
+            <span class="pocus-m-lbl">12-Lead ECG Match</span>
+            <span class="pocus-m-sub">${pres.ecgLeads}</span>
+          </div>
+        </div>
+        <div class="pocus-bullseye-wrap">
+          <canvas id="ahaBullseyeCanvas" width="244" height="244" title="Click any of the 17 AHA segments to inspect"></canvas>
+        </div>
+        <div class="pocus-legend">
+          <span><i style="background:#0f766e"></i>1 Normokinetic</span>
+          <span><i style="background:#d97706"></i>2 Hypokinetic</span>
+          <span><i style="background:#dc2626"></i>3 Akinetic</span>
+        </div>
+        <div class="pocus-seg-readout" id="pocusSegReadout">
+          ${
+            selSeg
+              ? `<strong>Seg ${selSeg.id} — ${selSeg.name}</strong> (${selSeg.artery} Territory): <span>${scoreWord}</span>`
+              : `<strong>${pres.title}:</strong> ${pres.summary} <em>(Tap any segment 1–17 above!)</em>`
+          }
+        </div>
+        ${
+          pres.id !== 'normal'
+            ? `<button class="btn" id="pocusJumpEcgBtn" style="width:100%;margin-top:6px;font-size:11px;padding:6px 10px">Inspect Tombstone ST-Elevation on Live ECG &amp; Valves →</button>`
+            : ''
+        }
+      </div>
+
+      <div class="mini-quiz-box" id="pocusQuizBox">
+        <div class="oiia-title" style="margin-bottom:4px">
+          <span>POCUS Spotter (${(bloodState.pocusQuizIdx % POCUS_QUIZ_BANK.length) + 1}/${POCUS_QUIZ_BANK.length})</span>
+          <button class="chip-btn" id="pocusNextQBtn" style="padding:2px 7px;font-size:10px">Next Q →</button>
+        </div>
+        <div class="mini-quiz-q">${pq.q}</div>
+        <div class="mini-quiz-opts">
+          ${pq.opts.map((opt, idx) => `<button class="mini-quiz-opt" data-pq-idx="${idx}">${String.fromCharCode(65 + idx)}. ${opt}</button>`).join('')}
+        </div>
+        <div class="mini-quiz-fb" id="pocusQuizFb" style="margin-top:5px;font-size:11px;color:var(--text-muted);display:none;"></div>
+      </div>
+    `;
+
+    const bullCanvas = document.getElementById('ahaBullseyeCanvas');
+    drawAhaBullseye(bullCanvas, pres.id, bloodState.pocusSelectedSeg);
+    if (bullCanvas) {
+      bullCanvas.addEventListener('click', (ev) => {
+        const hit = hitTestAhaBullseye(bullCanvas, ev.clientX, ev.clientY);
+        if (!hit) return;
+        bloodState.pocusSelectedSeg = hit.id;
+        drawAhaBullseye(bullCanvas, pres.id, hit.id);
+        const sc = pres.scores[hit.id] || 1;
+        const sw = sc === 3 ? 'Akinetic (Score 3 · Infarcted)' : sc === 2 ? 'Hypokinetic (Score 2 · Ischemic)' : 'Normokinetic (Score 1 · Normal)';
+        const ro = document.getElementById('pocusSegReadout');
+        if (ro) ro.innerHTML = `<strong>Seg ${hit.id} — ${hit.name}</strong> (${hit.artery} Territory): <span>${sw}</span>`;
+      });
+    }
+
+    const altBtn = document.getElementById('pocusAltBtn');
+    if (altBtn) {
+      altBtn.addEventListener('click', () => {
+        bloodState.pocusAltImg = !bloodState.pocusAltImg;
+        renderBloodGuide();
+      });
+    }
+    const invBtn = document.getElementById('pocusInvBtn');
+    if (invBtn) {
+      invBtn.addEventListener('click', () => {
+        bloodState.pocusInvert = !bloodState.pocusInvert;
+        renderBloodGuide();
+      });
+    }
+    rightPanelBody.querySelectorAll('[data-pterr]').forEach((b) => {
+      b.addEventListener('click', () => {
+        bloodState.pocusTerritory = b.dataset.pterr;
+        bloodState.pocusSelectedSeg = null;
+        engine.bloodMod.setParams({ pocusTerritory: bloodState.pocusTerritory });
+        renderBloodGuide();
+        renderBottomDock();
+      });
+    });
+    const jumpEcg = document.getElementById('pocusJumpEcgBtn');
+    if (jumpEcg) {
+      jumpEcg.addEventListener('click', () => {
+        bloodState.viewMode = 'ecg_valves';
+        bloodState.rhythm = 'stemi';
+        engine.bloodMod.setParams({ viewMode: 'ecg_valves', rhythm: 'stemi' });
+        engine.setCameraPreset('ecg');
+        renderBloodGuide();
+        renderBottomDock();
+      });
+    }
+    const nextQ = document.getElementById('pocusNextQBtn');
+    if (nextQ) {
+      nextQ.addEventListener('click', () => {
+        bloodState.pocusQuizIdx = (bloodState.pocusQuizIdx + 1) % POCUS_QUIZ_BANK.length;
+        renderBloodGuide();
+      });
+    }
+    const qBox = document.getElementById('pocusQuizBox');
+    if (qBox) {
+      const fb = document.getElementById('pocusQuizFb');
+      qBox.querySelectorAll('[data-pq-idx]').forEach((optBtn) => {
+        optBtn.addEventListener('click', () => {
+          const picked = parseInt(optBtn.dataset.pqIdx, 10);
+          qBox.querySelectorAll('[data-pq-idx]').forEach((ob, oi) => {
+            ob.classList.remove('correct', 'wrong');
+            if (oi === pq.ans) ob.classList.add('correct');
+            else if (oi === picked && picked !== pq.ans) ob.classList.add('wrong');
+          });
+          if (fb) {
+            fb.style.display = 'block';
+            fb.innerHTML = picked === pq.ans ? `<strong>Correct!</strong> ${pq.exp}` : `<strong>Review:</strong> ${pq.exp}`;
+          }
+        });
+      });
+    }
+    insertModuleQuickNote('blood');
+    return;
+  }
   if (bloodState.viewMode === 'ecg_valves') {
     rightPanelTitle.textContent = 'Heart Conduction, Valves & ECG';
     const rhythmMeta = {
@@ -3252,13 +3533,24 @@ function renderBottomDock() {
       });
     }
   } else if (currentMode === 'blood') {
+    const pv = POCUS_VIEWS[bloodState.pocusView] || POCUS_VIEWS.plax;
+    const pres = CORONARY_PRESETS[bloodState.pocusTerritory] || CORONARY_PRESETS.normal;
     bottomDock.innerHTML = `
       <div class="dock-row">
         <button class="chip-btn ${bloodState.viewMode === 'circulation' ? 'active' : ''}" id="bloodCircTab">Full-Body Flow</button>
         <button class="chip-btn ${bloodState.viewMode === 'ecg_valves' ? 'active' : ''}" id="bloodEcgTab">Heart ECG &amp; Valves</button>
+        <button class="chip-btn ${bloodState.viewMode === 'pocus_echo' ? 'active' : ''}" id="bloodPocusTab">Echo / POCUS</button>
       </div>
       ${
-        bloodState.viewMode === 'ecg_valves'
+        bloodState.viewMode === 'pocus_echo'
+          ? `<div class="dock-row">
+              <span class="dock-cat-label">View</span>
+              ${POCUS_VIEW_LIST.map((vid) => `<button class="chip-btn ${bloodState.pocusView === vid ? 'active' : ''}" data-pview="${vid}">${POCUS_VIEWS[vid].short}</button>`).join('')}
+              <span class="dock-cat-label" style="margin-left:5px">MI</span>
+              ${Object.values(CORONARY_PRESETS).map((c) => `<button class="chip-btn ${bloodState.pocusTerritory === c.id ? 'active' : ''}" data-pterr="${c.id}">${c.short}</button>`).join('')}
+              <span class="telemetry-pill" id="teleBlood">${pv.short} · EF ${pres.lvef}% · WMSI ${pres.wmsi}</span>
+            </div>`
+          : bloodState.viewMode === 'ecg_valves'
           ? `<div class="dock-row">
               <span class="dock-cat-label">Rhythm</span>
               <button class="chip-btn ${bloodState.rhythm === 'sinus' ? 'active' : ''}" data-rh="sinus">Normal Sinus</button>
@@ -3294,6 +3586,39 @@ function renderBottomDock() {
       engine.setCameraPreset('ecg');
       renderBloodGuide();
       renderBottomDock();
+    });
+    document.getElementById('bloodPocusTab').addEventListener('click', () => {
+      bloodState.viewMode = 'pocus_echo';
+      stethoscope.stop();
+      engine.bloodMod.setParams({
+        viewMode: 'pocus_echo',
+        pocusView: bloodState.pocusView,
+        pocusTerritory: bloodState.pocusTerritory,
+      });
+      const cam = engine.bloodMod.getPocusCamera(bloodState.pocusView);
+      if (cam) engine.flyTo(cam.pos, cam.target, 0.48);
+      renderBloodGuide();
+      renderBottomDock();
+    });
+    bottomDock.querySelectorAll('[data-pview]').forEach((b) => {
+      b.addEventListener('click', () => {
+        bloodState.pocusView = b.dataset.pview;
+        bloodState.pocusAltImg = false;
+        engine.bloodMod.setParams({ pocusView: bloodState.pocusView });
+        const cam = engine.bloodMod.getPocusCamera(bloodState.pocusView);
+        if (cam) engine.flyTo(cam.pos, cam.target, 0.45);
+        renderBloodGuide();
+        renderBottomDock();
+      });
+    });
+    bottomDock.querySelectorAll('[data-pterr]').forEach((b) => {
+      b.addEventListener('click', () => {
+        bloodState.pocusTerritory = b.dataset.pterr;
+        bloodState.pocusSelectedSeg = null;
+        engine.bloodMod.setParams({ pocusTerritory: bloodState.pocusTerritory });
+        renderBloodGuide();
+        renderBottomDock();
+      });
     });
     bottomDock.querySelectorAll('[data-rh]').forEach((b) => {
       b.addEventListener('click', () => {
@@ -3542,7 +3867,15 @@ function updateTelemetry(mode, data) {
     if (el && data.conductionVelocity) el.textContent = data.conductionVelocity;
   } else if (mode === 'blood') {
     const el = document.getElementById('teleBlood');
-    if (el) el.textContent = data.viewMode === 'ecg_valves' ? `${data.bpm} BPM · ${data.cyclePhase}` : `${data.bpm} BPM · CO: ${data.cardiacOutput} · ${data.cyclePhase}`;
+    if (el) {
+      if (data.viewMode === 'pocus_echo') {
+        const pv = POCUS_VIEWS[bloodState.pocusView] || POCUS_VIEWS.plax;
+        const pres = CORONARY_PRESETS[bloodState.pocusTerritory] || CORONARY_PRESETS.normal;
+        el.textContent = `${pv.short} · EF ${pres.lvef}% · WMSI ${pres.wmsi}`;
+      } else {
+        el.textContent = data.viewMode === 'ecg_valves' ? `${data.bpm} BPM · ${data.cyclePhase}` : `${data.bpm} BPM · CO: ${data.cardiacOutput} · ${data.cyclePhase}`;
+      }
+    }
     if (data.viewMode === 'ecg_valves' && (Array.isArray(data.ecgStrip) && data.ecgStrip.length > 4)) {
       const strip = data.ecgStrip;
       const sndEl = document.getElementById('ecgSoundBadge');

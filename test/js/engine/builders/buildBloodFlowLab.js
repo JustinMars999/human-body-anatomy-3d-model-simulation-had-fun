@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { makePinLabel } from '../labels.js';
 import { loadNihAlignedOrgan } from '../zAnatomyLoader.js';
 import { NIH_ORGANS } from '../../data/nihCatalog.js';
+import { POCUS_VIEWS, CORONARY_PRESETS } from '../../data/cardiacPocusData.js';
 
 function makeFlowPath(points, radius, color, opacity = 0.22) {
   const curve = new THREE.CatmullRomCurve3(points.map((p) => new THREE.Vector3(...p)));
@@ -33,8 +34,10 @@ export function buildBloodFlowLab(onLabelSelect = null) {
     playing: true,
     phase: 0,
     loaded: false,
-    viewMode: 'circulation', // 'circulation' | 'ecg_valves'
-    rhythm: 'sinus', // 'sinus' | 'afib' | 'avblock'
+    viewMode: 'circulation', // 'circulation' | 'ecg_valves' | 'pocus_echo'
+    rhythm: 'sinus', // 'sinus' | 'afib' | 'avblock' | 'stemi' | 'vtach'
+    pocusView: 'plax', // 'plax' | 'psax' | 'a4c' | 'a2c' | 'subcostal'
+    pocusTerritory: 'normal', // 'normal' | 'lad' | 'rca' | 'lcx'
     ventPhase: 0,
   };
 
@@ -363,6 +366,10 @@ export function buildBloodFlowLab(onLabelSelect = null) {
       .catch(() => {});
   };
 
+  // Separate container inside ecgHeartPivot for ECG conduction wires/sparks/valves (shown in ecg_valves, dimmed/hidden in pocus_echo!)
+  const ecgConductionGroup = new THREE.Group();
+  ecgHeartPivot.add(ecgConductionGroup);
+
   // --- GLOWING GOLDEN ELECTRICAL CONDUCTION SYSTEM MOUNTED INSIDE REAL NIH CT HEART! ---
   const wireMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, emissive: 0xca8a04, emissiveIntensity: 0.72, roughness: 0.24 });
   const nodeGeo = new THREE.SphereGeometry(0.088, 18, 14);
@@ -373,7 +380,7 @@ export function buildBloodFlowLab(onLabelSelect = null) {
   const avNode = new THREE.Mesh(new THREE.SphereGeometry(0.078, 16, 12), new THREE.MeshStandardMaterial({ color: 0xfde047, emissive: 0xd97706, emissiveIntensity: 0.9 }));
   avNode.position.set(-0.10, 0.08, 0.16);
   avNode.userData.anatomyLabel = 'AV Node (0.12–0.20s Physiological Delay Lets Atria Fill Ventricles · PR Interval!)';
-  ecgHeartPivot.add(saNode, avNode);
+  ecgConductionGroup.add(saNode, avNode);
 
   // Internodal Tracts (Anterior/Middle/Posterior) + Bachmann's Bundle to Left Atrium
   const internodalCurve = new THREE.CatmullRomCurve3([
@@ -422,7 +429,7 @@ export function buildBloodFlowLab(onLabelSelect = null) {
   [internodalCurve, internodalMidCurve, bachmannCurve, rbbCurve, lbbCurve, lpfCurve].forEach((c, idx) => {
     const wm = new THREE.Mesh(new THREE.TubeGeometry(c, 26, idx >= 3 ? 0.024 : 0.017, 8, false), wireMat);
     wm.userData.anatomyLabel = wireLabels[idx];
-    ecgHeartPivot.add(wm);
+    ecgConductionGroup.add(wm);
   });
   // Branching Purkinje Fiber twigs fanning into both Ventricular Walls!
   [
@@ -435,19 +442,19 @@ export function buildBloodFlowLab(onLabelSelect = null) {
     const twig = new THREE.CatmullRomCurve3([new THREE.Vector3(...a), new THREE.Vector3(...b)]);
     const pm = new THREE.Mesh(new THREE.TubeGeometry(twig, 8, 0.011, 6, false), wireMat);
     pm.userData.anatomyLabel = 'Purkinje Fibers (Rapid Bottom-Up Ventricular Depolarization — QRS!)';
-    ecgHeartPivot.add(pm);
+    ecgConductionGroup.add(pm);
   });
 
   // Animated Bright Electric Sparks Racing Down Conduction Pathways!
   const sparkMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
   const atrialSparks = [0, 1].map(() => {
     const m = new THREE.Mesh(new THREE.SphereGeometry(0.056, 12, 10), sparkMat);
-    ecgHeartPivot.add(m);
+    ecgConductionGroup.add(m);
     return m;
   });
   const ventSparks = [0, 1].map(() => {
     const m = new THREE.Mesh(new THREE.SphereGeometry(0.062, 12, 10), sparkMat);
-    ecgHeartPivot.add(m);
+    ecgConductionGroup.add(m);
     return m;
   });
 
@@ -484,27 +491,183 @@ export function buildBloodFlowLab(onLabelSelect = null) {
   const aorticV = makeValve([0.14, 0.28, 0.08], 0xf43f5e, 3, 'Aortic Semilunar Valve (LV → Aorta · Closes at S2 "Dub"!)');
 
   // Crisp Non-Overlapping Clinical Pins for Heart ECG & Valves
+  const ecgPinsGroup = new THREE.Group();
+  ecgGroup.add(ecgPinsGroup);
   const addEcgPin = (text, pos, color, fn) => {
     const p = makePinLabel(text, { color, onClick: () => onLabelSelect && onLabelSelect(text, fn) });
     p.position.set(...pos);
-    ecgGroup.add(p);
+    ecgPinsGroup.add(p);
   };
   addEcgPin('SA Node (Pacemaker · P Wave)', [-1.18, 0.72, 0.18], '#eab308', 'Primary pacemaker in Right Atrium (60–100 BPM). Depolarizes both atria creating the P Wave on ECG! Lost in Atrial Fibrillation.');
   addEcgPin('AV Node (0.1s Delay · PR Interval)', [-1.18, 0.06, 0.18], '#d97706', 'Delays impulse ~0.12–0.20s so Atria finish filling Ventricles. Blocked in 3rd-Degree Complete Heart Block (needs pacemaker!).');
   addEcgPin('Bundle of His & Purkinje Fibers (QRS Complex!)', [1.14, -0.68, 0.18], '#ca8a04', 'Rapidly depolarizes Left & Right Ventricles apex-upward (~4 m/s!) producing the sharp QRS spike on ECG & forceful Systolic ejection!');
   addEcgPin('Mitral & Tricuspid Valves (S1 "Lub"!) · Aortic & Pulm (S2 "Dub"!)', [1.14, 0.62, 0.18], '#e11d48', 'Heart Sounds: S1 ("Lub") = AV valves (Mitral + Tricuspid) snapping shut at Systole start; S2 ("Dub") = Semilunar valves (Aortic + Pulmonary) shutting at Diastole start!');
 
+  // =========================================================================
+  // SUB-VIEW 3: BEDSIDE CARDIAC POCUS / ECHOCARDIOGRAPHY 3D ULTRASOUND SECTOR & ISCHEMIA OVERLAY!
+  // =========================================================================
+  const pocusGroup = new THREE.Group();
+  pocusGroup.visible = false;
+  ecgGroup.add(pocusGroup);
+
+  // Smoothly oriented 3D Ultrasound Fan Sector Plane + Phased-Array Probe
+  const sectorPivot = new THREE.Group();
+  pocusGroup.add(sectorPivot);
+
+  // 66-degree Phased-Array Ultrasound Sector Plane (Origin at top-front probe apex, fanning through heart!)
+  const FAN_R = 2.15;
+  const FAN_HALF = 0.58; // ~66 deg total sector
+  const sectorMesh = new THREE.Mesh(
+    new THREE.CircleGeometry(FAN_R, 36, -Math.PI / 2 - FAN_HALF, FAN_HALF * 2),
+    new THREE.MeshBasicMaterial({
+      color: 0x38bdf8,
+      transparent: true,
+      opacity: 0.21,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+    })
+  );
+  sectorMesh.position.y = 1.08;
+  sectorMesh.userData.anatomyLabel = 'Phased-Array 2D Ultrasound Sector Plane (2–5 MHz Cardiac POCUS Beam)';
+  sectorPivot.add(sectorMesh);
+
+  // Crisp Glowing Cyan Sector Border + Depth Arcs (5cm / 10cm / 15cm!)
+  const borderPts = [new THREE.Vector3(0, 1.08, 0)];
+  for (let i = 0; i <= 28; i++) {
+    const a = -Math.PI / 2 - FAN_HALF + (i / 28) * FAN_HALF * 2;
+    borderPts.push(new THREE.Vector3(Math.cos(a) * FAN_R, 1.08 + Math.sin(a) * FAN_R, 0));
+  }
+  borderPts.push(new THREE.Vector3(0, 1.08, 0));
+  const sectorOutline = new THREE.Line(
+    new THREE.BufferGeometry().setFromPoints(borderPts),
+    new THREE.LineBasicMaterial({ color: 0x7dd3fc, transparent: true, opacity: 0.92 })
+  );
+  sectorPivot.add(sectorOutline);
+
+  [0.72, 1.38, 1.95].forEach((r) => {
+    const arcPts = [];
+    for (let i = 0; i <= 24; i++) {
+      const a = -Math.PI / 2 - FAN_HALF + (i / 24) * FAN_HALF * 2;
+      arcPts.push(new THREE.Vector3(Math.cos(a) * r, 1.08 + Math.sin(a) * r, 0.004));
+    }
+    sectorPivot.add(
+      new THREE.Line(
+        new THREE.BufferGeometry().setFromPoints(arcPts),
+        new THREE.LineBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.48 })
+      )
+    );
+  });
+
+  // Animated Sweep Scanline inside the 3D Ultrasound Sector
+  const scanLinePts = [new THREE.Vector3(0, 1.08, 0.008), new THREE.Vector3(0, 1.08 - FAN_R, 0.008)];
+  const scanLine = new THREE.Line(
+    new THREE.BufferGeometry().setFromPoints(scanLinePts),
+    new THREE.LineBasicMaterial({ color: 0xe0f2fe, transparent: true, opacity: 0.72 })
+  );
+  sectorPivot.add(scanLine);
+
+  // Realistic Phased-Array Cardiac Ultrasound Transducer Probe at Sector Apex
+  const probeGroup = new THREE.Group();
+  probeGroup.position.set(0, 1.16, 0);
+  probeGroup.scale.setScalar(0.68);
+  const probeFoot = new THREE.Mesh(
+    new THREE.BoxGeometry(0.24, 0.12, 0.16),
+    new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.35, metalness: 0.25 })
+  );
+  const probeBody = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.11, 0.14, 0.42, 18),
+    new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.4, metalness: 0.3 })
+  );
+  probeBody.position.y = 0.24;
+  // Glowing cyan orientation indicator dot on probe edge!
+  const probeMarker = new THREE.Mesh(
+    new THREE.SphereGeometry(0.042, 12, 10),
+    new THREE.MeshBasicMaterial({ color: 0x38bdf8 })
+  );
+  probeMarker.position.set(0.13, 0.02, 0);
+  probeMarker.userData.anatomyLabel = 'Probe Orientation Indicator Dot (Aligns with Screen Marker!)';
+  probeGroup.add(probeFoot, probeBody, probeMarker);
+  probeGroup.userData.anatomyLabel = 'Phased-Array Cardiac Ultrasound Transducer (2.5 MHz POCUS Probe)';
+  sectorPivot.add(probeGroup);
+
+  // 3D Myocardial Ischemia / Wall-Motion Abnormality Zone (mounted on beating heart!)
+  const ischemiaGroup = new THREE.Group();
+  ischemiaGroup.visible = false;
+  ecgHeartPivot.add(ischemiaGroup);
+  const ischemiaCoreMat = new THREE.MeshBasicMaterial({
+    color: 0xef4444,
+    transparent: true,
+    opacity: 0.48,
+    depthWrite: false,
+  });
+  const ischemiaCore = new THREE.Mesh(new THREE.SphereGeometry(0.42, 22, 18), ischemiaCoreMat);
+  const ischemiaRingMat = new THREE.MeshBasicMaterial({
+    color: 0xfca5a5,
+    transparent: true,
+    opacity: 0.85,
+    side: THREE.DoubleSide,
+  });
+  const ischemiaRing = new THREE.Mesh(new THREE.TorusGeometry(0.46, 0.024, 10, 32), ischemiaRingMat);
+  ischemiaGroup.add(ischemiaCore, ischemiaRing);
+
+  // Clean POCUS 3D Pins
+  const pocusPinsGroup = new THREE.Group();
+  pocusGroup.add(pocusPinsGroup);
+  const addPocusPin = (text, pos, color, fn) => {
+    const p = makePinLabel(text, { color, onClick: () => onLabelSelect && onLabelSelect(text, fn) });
+    p.position.set(...pos);
+    pocusPinsGroup.add(p);
+  };
+  addPocusPin('Ultrasound Sector Beam (2.5 MHz)', [1.18, 0.92, 0.16], '#0ea5e9', 'Phased-array footprint fits neatly between ribs to sweep a 2D cross-section through the heart in real time.');
+  addPocusPin('Left Ventricle (17-Segment AHA)', [1.12, -0.58, 0.16], '#ef4444', 'LV myocardium is divided into 17 standardized AHA segments mapped to LAD, RCA, and LCx coronary territories.');
+  addPocusPin('Right Ventricle & Interventricular Septum', [-1.18, -0.22, 0.16], '#38bdf8', 'Anterior-most cardiac chamber directly behind sternum; diastolic collapse signals Cardiac Tamponade, and septal flattening ("D-sign") signals Massive PE.');
+
+  const targetSectorPos = new THREE.Vector3(0.04, -0.02, 0.22);
+  const targetSectorQuat = new THREE.Quaternion().setFromEuler(new THREE.Euler(0.18, -0.35, -0.58));
+
+  const syncPocusTargets = () => {
+    const pv = POCUS_VIEWS[state.pocusView] || POCUS_VIEWS.plax;
+    targetSectorPos.set(...pv.planePos);
+    targetSectorQuat.setFromEuler(new THREE.Euler(...pv.planeRot));
+
+    const pres = CORONARY_PRESETS[state.pocusTerritory] || CORONARY_PRESETS.normal;
+    if (state.viewMode === 'pocus_echo' && pres.ischemiaPos) {
+      ischemiaGroup.visible = true;
+      ischemiaGroup.position.set(...pres.ischemiaPos);
+      ischemiaCoreMat.color.set(pres.color);
+      const lbl = `${pres.title} — LVEF ${pres.lvef}% · WMSI ${pres.wmsi} (${pres.ecgLeads})`;
+      ischemiaCore.userData.anatomyLabel = lbl;
+      ischemiaRing.userData.anatomyLabel = lbl;
+    } else {
+      ischemiaGroup.visible = false;
+    }
+  };
+
   const applyViewMode = () => {
     const isEcg = state.viewMode === 'ecg_valves';
-    ccfGroup.visible = !isEcg;
-    circLabelsGroup.visible = !isEcg;
-    loadRing.visible = !isEcg && !state.loaded;
-    ecgGroup.visible = isEcg;
+    const isPocus = state.viewMode === 'pocus_echo';
+    const isHeartDetail = isEcg || isPocus;
+    ccfGroup.visible = !isHeartDetail;
+    circLabelsGroup.visible = !isHeartDetail;
+    loadRing.visible = !isHeartDetail && !state.loaded;
+    ecgGroup.visible = isHeartDetail;
+    ecgConductionGroup.visible = isEcg;
+    ecgPinsGroup.visible = isEcg;
+    pocusGroup.visible = isPocus;
+    syncPocusTargets();
   };
 
   const setParams = (params) => {
     if (typeof params.bpm === 'number') state.bpm = params.bpm;
     if (typeof params.playing === 'boolean') state.playing = params.playing;
+    if (typeof params.pocusView === 'string' && POCUS_VIEWS[params.pocusView]) {
+      state.pocusView = params.pocusView;
+      syncPocusTargets();
+    }
+    if (typeof params.pocusTerritory === 'string' && CORONARY_PRESETS[params.pocusTerritory]) {
+      state.pocusTerritory = params.pocusTerritory;
+      syncPocusTargets();
+    }
     if (typeof params.viewMode === 'string') {
       state.viewMode = params.viewMode;
       applyViewMode();
@@ -615,43 +778,67 @@ export function buildBloodFlowLab(onLabelSelect = null) {
     }
 
     if (ecgGroup.visible) {
-      ecgHeartPivot.scale.set(sX, sY, sZ);
+      const pres = CORONARY_PRESETS[state.pocusTerritory] || CORONARY_PRESETS.normal;
+      const contractScale = state.viewMode === 'pocus_echo' ? pres.contractility : 1.0;
+      const pSX = 1.0 - vBeat * 0.09 * contractScale + aBeat * 0.03;
+      const pSY = 1.0 - vBeat * 0.06 * contractScale - aBeat * 0.03;
+      const pSZ = 1.0 - vBeat * 0.09 * contractScale + aBeat * 0.02;
+      ecgHeartPivot.scale.set(pSX, pSY, pSZ);
 
-      // SA Node & Atrial Sparks (P wave!)
-      saNode.scale.setScalar(1.0 + aBeat * 0.45);
-      const atT = THREE.MathUtils.clamp((state.phase - 0.04) / 0.18, 0, 1);
-      if (state.rhythm === 'afib') {
-        // Chaotic atrial quivering sparks!
-        atrialSparks[0].visible = true;
-        atrialSparks[1].visible = true;
-        internodalCurve.getPointAt((time * 4.7) % 1, atrialSparks[0].position);
-        bachmannCurve.getPointAt((time * 6.3 + 0.4) % 1, atrialSparks[1].position);
-      } else {
-        const showAt = state.phase >= 0.04 && state.phase <= 0.24;
-        atrialSparks[0].visible = showAt;
-        atrialSparks[1].visible = showAt;
-        if (showAt) {
-          internodalCurve.getPointAt(atT, atrialSparks[0].position);
-          bachmannCurve.getPointAt(atT, atrialSparks[1].position);
+      if (pocusGroup.visible) {
+        const lerpF = Math.min(1, dt * 7.5);
+        sectorPivot.position.lerp(targetSectorPos, lerpF);
+        sectorPivot.quaternion.slerp(targetSectorQuat, lerpF);
+        // Subtle live ultrasound beam sweep across the 66° phased-array fan
+        const sweepA = -Math.PI / 2 + Math.sin(time * 3.8) * (FAN_HALF * 0.92);
+        const posAttr = scanLine.geometry.attributes.position;
+        posAttr.setXYZ(1, Math.cos(sweepA) * FAN_R, 1.08 + Math.sin(sweepA) * FAN_R, 0.008);
+        posAttr.needsUpdate = true;
+        if (ischemiaGroup.visible) {
+          const pulse = 1.0 + 0.14 * Math.sin(time * 5.2);
+          ischemiaCore.scale.setScalar(pulse);
+          ischemiaRing.scale.setScalar(1.0 + 0.18 * Math.sin(time * 5.2 + 0.7));
+          ischemiaRing.rotation.y = time * 1.1;
+          ischemiaRing.rotation.x = Math.PI * 0.35 + Math.sin(time * 1.4) * 0.2;
         }
       }
 
-      // AV Node delay glow & Bundle of His -> Purkinje Ventricular Sparks (QRS complex!)
-      const avGlow = Math.exp(-Math.pow((vPh - 0.24) / 0.05, 2));
-      avNode.scale.setScalar(1.0 + avGlow * 0.48);
-      const showVent = vPh >= 0.26 && vPh <= 0.46;
-      const vT = THREE.MathUtils.clamp((vPh - 0.26) / 0.20, 0, 1);
-      ventSparks[0].visible = showVent;
-      ventSparks[1].visible = showVent;
-      if (showVent) {
-        rbbCurve.getPointAt(vT, ventSparks[0].position);
-        lbbCurve.getPointAt(vT, ventSparks[1].position);
+      if (ecgConductionGroup.visible) {
+        // SA Node & Atrial Sparks (P wave!)
+        saNode.scale.setScalar(1.0 + aBeat * 0.45);
+        const atT = THREE.MathUtils.clamp((state.phase - 0.04) / 0.18, 0, 1);
+        if (state.rhythm === 'afib') {
+          atrialSparks[0].visible = true;
+          atrialSparks[1].visible = true;
+          internodalCurve.getPointAt((time * 4.7) % 1, atrialSparks[0].position);
+          bachmannCurve.getPointAt((time * 6.3 + 0.4) % 1, atrialSparks[1].position);
+        } else {
+          const showAt = state.phase >= 0.04 && state.phase <= 0.24;
+          atrialSparks[0].visible = showAt;
+          atrialSparks[1].visible = showAt;
+          if (showAt) {
+            internodalCurve.getPointAt(atT, atrialSparks[0].position);
+            bachmannCurve.getPointAt(atT, atrialSparks[1].position);
+          }
+        }
+
+        // AV Node delay glow & Bundle of His -> Purkinje Ventricular Sparks (QRS complex!)
+        const avGlow = Math.exp(-Math.pow((vPh - 0.24) / 0.05, 2));
+        avNode.scale.setScalar(1.0 + avGlow * 0.48);
+        const showVent = vPh >= 0.26 && vPh <= 0.46;
+        const vT = THREE.MathUtils.clamp((vPh - 0.26) / 0.20, 0, 1);
+        ventSparks[0].visible = showVent;
+        ventSparks[1].visible = showVent;
+        if (showVent) {
+          rbbCurve.getPointAt(vT, ventSparks[0].position);
+          lbbCurve.getPointAt(vT, ventSparks[1].position);
+        }
       }
 
       // Animate ALL 4 Heart Valves (Systole: AV valves SHUT [S1 Lub], Semilunar valves OPEN; Diastole: AV valves OPEN, Semilunar SHUT [S2 Dub]!)
       const isSystole = vPh >= 0.30 && vPh <= 0.56;
-      const avOpenAng = isSystole ? 0.05 : 0.72; // flaps swing downward open in Diastole, snap flat shut in Systole!
-      const semiOpenAng = isSystole ? -0.78 : -0.04; // semilunar cusps swing upward open in Systole, snap shut in Diastole!
+      const avOpenAng = isSystole ? 0.05 : 0.72;
+      const semiOpenAng = isSystole ? -0.78 : -0.04;
       [tricuspidV, mitralV].forEach((v) => v.flaps.forEach((f) => (f.rotation.z = avOpenAng)));
       [pulmonaryV, aorticV].forEach((v) => v.flaps.forEach((f) => (f.rotation.z = semiOpenAng)));
     }
@@ -711,13 +898,20 @@ export function buildBloodFlowLab(onLabelSelect = null) {
     };
   };
 
+  const getPocusCamera = (viewId) => {
+    const pv = POCUS_VIEWS[viewId] || POCUS_VIEWS.plax;
+    return { pos: pv.camPos, target: pv.camTarget };
+  };
+
   return {
     root,
     update,
     setParams,
     getTelemetry,
+    getPocusCamera,
     defaultCamera: { pos: [0.18, 0.28, 4.65], target: [0.02, 0.22, 0] },
     heartCamera: { pos: [0.12, 0.88, 0.95], target: [0.05, 0.80, 0.05] },
     ecgCamera: { pos: [0.02, 0.12, 4.25], target: [0.0, 0.06, 0] },
+    pocusCamera: { pos: [1.35, 0.45, 3.85], target: [0.02, 0.02, 0.0] },
   };
 }

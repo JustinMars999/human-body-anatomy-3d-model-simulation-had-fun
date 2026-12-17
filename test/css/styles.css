@@ -2682,3 +2682,158 @@ body.male-urology-active .mobile-bar {
 .quick-note-body div:last-child {
   margin-bottom: 0;
 }
+
+/* === BEDSIDE CARDIAC POCUS ECHO & 17-SEGMENT AHA BULL'S-EYE === */
+.pocus-echo-frame {
+  background: #020617;
+  border: 1px solid rgba(56, 189, 248, 0.35);
+  border-radius: 12px;
+  overflow: hidden;
+  margin-bottom: 9px;
+  box-shadow: 0 6px 18px rgba(2, 6, 23, 0.32);
+}
+
+.pocus-echo-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 6px 8px;
+  background: rgba(15, 23, 42, 0.96);
+  border-bottom: 1px solid rgba(56, 189, 248, 0.22);
+}
+
+.pocus-echo-tag {
+  font-family: var(--font-mono);
+  font-size: 9.8px;
+  font-weight: 700;
+  color: #38bdf8;
+  letter-spacing: 0.04em;
+}
+
+.pocus-echo-tools {
+  display: flex;
+  gap: 4px;
+}
+
+.pocus-echo-img-wrap {
+  width: 100%;
+  height: 192px;
+  background: #000000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+
+.pocus-echo-img-wrap img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+}
+
+.pocus-echo-credit {
+  font-size: 9.6px;
+  color: #94a3b8;
+  padding: 4px 8px;
+  background: rgba(15, 23, 42, 0.92);
+  border-top: 1px solid rgba(148, 163, 184, 0.14);
+}
+
+.pocus-aha-card {
+  padding: 9px 10px;
+  border-radius: 11px;
+  background: var(--card-bg);
+  border: 1px solid var(--border);
+  margin-bottom: 9px;
+}
+
+.pocus-metrics-row {
+  display: flex;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+
+.pocus-metric {
+  flex: 1;
+  padding: 6px 7px;
+  border-radius: 8px;
+  background: rgba(15, 23, 42, 0.06);
+  border: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+body.dark-mode .pocus-metric {
+  background: rgba(15, 23, 42, 0.6);
+}
+
+.pocus-m-lbl {
+  font-size: 9.3px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--text-muted);
+}
+
+.pocus-m-val {
+  font-family: var(--font-mono);
+  font-size: 16px;
+  font-weight: 800;
+  line-height: 1.1;
+}
+
+.pocus-m-sub {
+  font-size: 10.2px;
+  font-weight: 600;
+  color: var(--text-main);
+  line-height: 1.25;
+}
+
+.pocus-bullseye-wrap {
+  display: flex;
+  justify-content: center;
+  margin: 4px 0 6px;
+}
+
+.pocus-bullseye-wrap canvas {
+  width: 244px;
+  height: 244px;
+  cursor: pointer;
+  border-radius: 12px;
+  display: block;
+}
+
+.pocus-legend {
+  display: flex;
+  justify-content: center;
+  gap: 10px;
+  font-size: 10px;
+  color: var(--text-muted);
+  margin-bottom: 6px;
+}
+
+.pocus-legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.pocus-legend i {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}
+
+.pocus-seg-readout {
+  font-size: 11px;
+  line-height: 1.44;
+  color: var(--text-main);
+  padding: 6px 8px;
+  border-radius: 8px;
+  background: rgba(14, 165, 233, 0.08);
+  border: 1px solid rgba(14, 165, 233, 0.22);
+}
