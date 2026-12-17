@@ -1,6 +1,6 @@
 import * as THREE from 'three';
-import { PHIMOSIS_GRADES } from '../../data/clinicalData.js?v=12';
-import { getClinicalTextures } from '../textures.js';
+import { PHIMOSIS_GRADES } from '../../data/clinicalData.js?v=22';
+import { getClinicalTextures } from '../textures.js?v=10';
 import { makeClinicalPin } from '../labels.js?v=12';
 import {
   createAnatomicalGlansGeometry,
@@ -8,12 +8,15 @@ import {
   createAnatomicalPrepuceGeometry,
   createAnatomicalFrenulumGeometry,
   createAnatomicalScrotumGeometry,
-} from '../anatomyGeometry.js?v=14';
+} from '../anatomyGeometry.js?v=23';
 
 /**
- * TAB 4: DOCTOR-GRADE INTERACTIVE 3D PHIMOSIS (KIKIROS 0–5), BXO (LICHEN SCLEROSUS) & PARAPHIMOSIS
- * Uses sculpted oblique-corona Glans + vertex-morphed Prepuce whose orifice tightness, retraction,
- * white fibrotic BXO scarring ring, and acute Paraphimosis tourniquet edema morph accurately!
+ * TAB 4: DOCTOR-GRADE INTERACTIVE 3D PHIMOSIS (KIKIROS 0–5), BXO (LICHEN SCLEROSUS) & PARAPHIMOSIS (v22 — 360° ZERO-CLIPPING)
+ *  - Watertight shaft-to-glans & shaft-to-body/scrotum anatomical continuity from every 360° angle
+ *  - Corrugated retracted skin folds on Kikiros 0–1 (with subtle proximal tight waist on Kikiros 1)
+ *  - Zero glans bleed-through across Kikiros 2–5 & BXO/LS
+ *  - Pearly-white porcelain BXO fibrotic collar with subtle radial fissuring lines
+ *  - Sculpted organically lobulated boggy Paraphimosis edema collar distal to the constricting tourniquet ring
  */
 export function buildPhimosisLab({ onSelect }) {
   const root = new THREE.Group();
@@ -24,14 +27,25 @@ export function buildPhimosisLab({ onSelect }) {
     gradeId: 'k3',
   };
 
-  // Clean contoured anatomical pubic-body & bilobed scrotal base (connects shaft seamlessly to the body!)
-  const bodyMount = new THREE.Mesh(
-    new THREE.SphereGeometry(0.84, 36, 28),
-    new THREE.MeshPhysicalMaterial({ color: 0xd9a68a, map: tex.skin, bumpMap: tex.skinBump, bumpScale: 0.01, roughness: 0.58 })
-  );
-  bodyMount.scale.set(0.68, 0.92, 1.18);
-  bodyMount.position.set(-1.12, -0.02, 0);
+  // Smooth contoured anatomical pubic-body & bilobed scrotal base (connects shaft seamlessly to the body!)
+  const bodySkinMat = new THREE.MeshPhysicalMaterial({
+    color: 0xdba78b,
+    map: tex.skin,
+    bumpMap: tex.skinBump,
+    bumpScale: 0.011,
+    roughness: 0.58,
+  });
+
+  const bodyMount = new THREE.Mesh(new THREE.SphereGeometry(0.84, 36, 28), bodySkinMat);
+  bodyMount.scale.set(0.68, 0.92, 1.16);
+  bodyMount.position.set(-1.14, -0.02, 0);
   root.add(bodyMount);
+
+  // Organic root transition cuff blending shaft root cleanly into suprapubic mount & scrotum (zero step seam!)
+  const rootCollar = new THREE.Mesh(new THREE.SphereGeometry(0.42, 28, 20), bodySkinMat);
+  rootCollar.scale.set(0.82, 0.98, 0.96);
+  rootCollar.position.set(-0.76, 0.02, 0);
+  root.add(rootCollar);
 
   const scrotumBase = new THREE.Mesh(
     createAnatomicalScrotumGeometry({ width: 0.54, height: 0.84, depth: 0.36 }),
@@ -71,18 +85,48 @@ export function buildPhimosisLab({ onSelect }) {
     sheen: 0.34,
     sheenColor: new THREE.Color(0xffb5c2),
   });
-  const bxoRingMat = new THREE.MeshPhysicalMaterial({ color: 0xf1f5f9, bumpMap: tex.skinBump, bumpScale: 0.02, roughness: 0.68, transparent: true, opacity: 0.0 });
-  const edemaMat = new THREE.MeshPhysicalMaterial({ color: 0xb91c3c, roughness: 0.22, clearcoat: 0.52, transparent: true, opacity: 0.84 });
-  const tourniquetMat = new THREE.MeshStandardMaterial({ color: 0x7f1131, roughness: 0.4 });
+  const innerMucosaMat = new THREE.MeshPhysicalMaterial({
+    color: 0xe29aa3,
+    map: tex.glans,
+    roughness: 0.34,
+    clearcoat: 0.18,
+  });
+  const bxoRingMat = new THREE.MeshPhysicalMaterial({
+    color: 0xf4f6f9,
+    bumpMap: tex.skinBump,
+    bumpScale: 0.024,
+    roughness: 0.66,
+    transparent: true,
+    opacity: 0.0,
+  });
+  const fissureMat = new THREE.MeshStandardMaterial({ color: 0xb91c3c, roughness: 0.55 });
+  const edemaMat = new THREE.MeshPhysicalMaterial({
+    color: 0xb91c3c,
+    bumpMap: tex.skinBump,
+    bumpScale: 0.014,
+    roughness: 0.22,
+    clearcoat: 0.56,
+    transparent: true,
+    opacity: 0.90,
+  });
+  const tourniquetMat = new THREE.MeshStandardMaterial({ color: 0x7f1131, roughness: 0.42 });
 
-  // Sculpted Proximal Shaft seamlessly anchored inside the suprapubic body base (capTop: false -> blends smoothly!)
+  // Sculpted Proximal Shaft rooted deeply into bodyMount (yTop: 1.04) & sealing watertightly into oblique coronal sulcus (yBot: -0.14)!
   const shaft = new THREE.Mesh(
-    createAnatomicalShaftGeometry({ topRadius: 0.36, botRadius: 0.295, yTop: 0.96, yBot: 0.0, capTop: false }),
+    createAnatomicalShaftGeometry({ topRadius: 0.365, botRadius: 0.312, yTop: 1.04, yBot: -0.14, capTop: false }),
     skinMat
   );
   shaft.userData.anatomyLabel = 'Penile Shaft Skin (Clinical Exam Model)';
   shaft.userData.structKey = 'dorsal_nvb';
   model.add(shaft);
+
+  // Subtle rosy coronal sulcus mucosal collar exposed cleanly at Kikiros 0 & 1
+  const sulcusCollar = new THREE.Mesh(
+    createAnatomicalShaftGeometry({ topRadius: 0.305, botRadius: 0.290, yTop: 0.06, yBot: -0.14, capTop: false, heightSegs: 12 }),
+    innerMucosaMat
+  );
+  sulcusCollar.visible = false;
+  model.add(sulcusCollar);
 
   // Sculpted Oblique-Corona Glans
   const glans = new THREE.Mesh(
@@ -104,8 +148,8 @@ export function buildPhimosisLab({ onSelect }) {
   model.add(meatus);
 
   const frenulum = new THREE.Mesh(
-    createAnatomicalFrenulumGeometry({ glansRadius: 0.295, glansLength: 0.82, retraction: 0.92, ventralTent: 0.0, shaftRadius: 0.295 }),
-    new THREE.MeshPhysicalMaterial({ color: 0xe0909a, map: tex.glans, roughness: 0.34, clearcoat: 0.2 })
+    createAnatomicalFrenulumGeometry({ glansRadius: 0.295, glansLength: 0.82, retraction: 0.92, ventralTent: 0.70, shaftRadius: 0.298 }),
+    innerMucosaMat
   );
   frenulum.userData.anatomyLabel = 'Ventral Frenulum of Prepuce';
   frenulum.userData.structKey = 'prepuce';
@@ -116,25 +160,65 @@ export function buildPhimosisLab({ onSelect }) {
   model.add(prepuceHolder);
   let prepuceMesh = null;
 
-  // Fibrotic White Porcelain Ring (BXO / Lichen Sclerosus)
-  const bxoRing = new THREE.Mesh(new THREE.TorusGeometry(0.14, 0.032, 18, 44), bxoRingMat);
-  bxoRing.rotation.x = Math.PI / 2;
-  bxoRing.position.y = -0.88;
-  bxoRing.userData.anatomyLabel = 'Pearly-White Fibrotic BXO (Lichen Sclerosus) Scarring Ring';
-  bxoRing.userData.structKey = 'prepuce';
-  model.add(bxoRing);
+  // Kikiros 1 subtle tight proximal waist band (behind corona when fully retracted!)
+  const k1TightBand = new THREE.Mesh(
+    new THREE.TorusGeometry(0.324, 0.016, 12, 44),
+    new THREE.MeshPhysicalMaterial({ color: 0xe6bfa9, roughness: 0.56 })
+  );
+  k1TightBand.rotation.x = Math.PI / 2;
+  k1TightBand.scale.set(1.02, 0.95, 1);
+  k1TightBand.position.y = 0.08;
+  k1TightBand.visible = false;
+  k1TightBand.userData.anatomyLabel = 'Kikiros Grade 1 Tight Preputial Ring Behind Glans';
+  k1TightBand.userData.structKey = 'prepuce';
+  model.add(k1TightBand);
 
-  // Acute Paraphimosis Constricting Band & Boggy Circumferential Edema Collar
+  // Fibrotic White Porcelain Ring + Radial Fissures (BXO / Lichen Sclerosus)
+  const bxoGroup = new THREE.Group();
+  bxoGroup.visible = false;
+  const bxoRing = new THREE.Mesh(new THREE.TorusGeometry(0.115, 0.032, 20, 48), bxoRingMat);
+  bxoRing.rotation.x = Math.PI / 2;
+  bxoGroup.add(bxoRing);
+  // Subtle radial micro-fissures characteristic of chalky fibrotic BXO orifice!
+  for (let i = 0; i < 6; i++) {
+    const ang = (i / 6) * Math.PI * 2 + 0.3;
+    const fiss = new THREE.Mesh(new THREE.BoxGeometry(0.008, 0.045, 0.014), fissureMat);
+    fiss.position.set(Math.cos(ang) * 0.125, 0.015, Math.sin(ang) * 0.125);
+    fiss.rotation.y = -ang;
+    fiss.rotation.z = 0.25;
+    bxoGroup.add(fiss);
+  }
+  bxoGroup.userData.anatomyLabel = 'Pearly-White Fibrotic BXO (Lichen Sclerosus) Scarring Ring with Radial Fissuring';
+  bxoGroup.userData.structKey = 'prepuce';
+  model.add(bxoGroup);
+
+  // Acute Paraphimosis Constricting Band & Organically Lobulated Boggy Circumferential Edema Collar
   const paraGroup = new THREE.Group();
   paraGroup.visible = false;
-  const constrictBand = new THREE.Mesh(new THREE.TorusGeometry(0.29, 0.034, 16, 44), tourniquetMat);
+  const constrictBand = new THREE.Mesh(new THREE.TorusGeometry(0.302, 0.030, 16, 48), tourniquetMat);
   constrictBand.rotation.x = Math.PI / 2;
-  constrictBand.position.y = 0.06;
-  const edemaRing = new THREE.Mesh(new THREE.TorusGeometry(0.385, 0.125, 22, 48), edemaMat);
+  constrictBand.scale.set(1.02, 0.95, 1);
+  constrictBand.position.y = 0.08;
+
+  // Sculpted organically rippled boggy edema collar (NOT a sterile uniform donut!)
+  const edemaGeo = new THREE.TorusGeometry(0.365, 0.112, 24, 52);
+  const ePos = edemaGeo.attributes.position;
+  for (let i = 0; i < ePos.count; i++) {
+    const x = ePos.getX(i);
+    const y = ePos.getY(i);
+    const z = ePos.getZ(i);
+    const ang = Math.atan2(y, x);
+    // Ventral edema is characteristically most pronounced (gravity-dependent boggy swelling near frenulum!)
+    const ventralBias = 1.0 + Math.max(0, -Math.sin(ang)) * 0.22;
+    const ripple = 1.0 + Math.sin(ang * 5) * 0.045;
+    ePos.setXYZ(i, x * ripple, y * ventralBias * ripple, z * (1.0 + Math.cos(ang * 3) * 0.08));
+  }
+  edemaGeo.computeVertexNormals();
+  const edemaRing = new THREE.Mesh(edemaGeo, edemaMat);
   edemaRing.rotation.x = Math.PI / 2;
-  edemaRing.position.y = -0.08;
+  edemaRing.position.y = -0.04;
   paraGroup.add(constrictBand, edemaRing);
-  paraGroup.userData.anatomyLabel = 'Paraphimosis Constricting Ring & Boggy Venous Edema (EMERGENCY)';
+  paraGroup.userData.anatomyLabel = 'Paraphimosis Constricting Ring & Boggy Venous Edema (ACUTE EMERGENCY)';
   paraGroup.userData.structKey = 'prepuce';
   model.add(paraGroup);
 
@@ -161,24 +245,32 @@ export function buildPhimosisLab({ onSelect }) {
     }
 
     const isPara = g.id === 'paraphimosis';
+    const isRetractedNormal = g.id === 'k0' || g.id === 'k1';
     paraGroup.visible = isPara;
+    k1TightBand.visible = g.id === 'k1';
+    sulcusCollar.visible = isRetractedNormal || isPara;
+    frenulum.visible = isRetractedNormal || isPara || g.id === 'k2';
 
     if (isPara) {
       glansMat.color.setHex(0x881337);
       glans.scale.set(1.12, 1.04, 1.12);
-      pinOrifice.userData.anchorLocal.set(-0.22, 0.34, 0.06);
+      pinOrifice.userData.anchorLocal.set(-0.22, 0.36, 0.06);
     } else {
       glansMat.color.setHex(0xd97585);
       glans.scale.set(1, 1, 1);
-      pinOrifice.userData.anchorLocal.set(0.54, 0.12, 0.04);
+      pinOrifice.userData.anchorLocal.set(isRetractedNormal ? -0.18 : 0.56, isRetractedNormal ? 0.32 : 0.12, 0.04);
     }
 
+    const useCorrugated = isRetractedNormal || isPara;
     const geo = createAnatomicalPrepuceGeometry({
-      shaftRadius: 0.324,
-      glansMaxRadius: 0.452,
-      glansLength: 0.94,
+      shaftRadius: 0.312,
+      glansMaxRadius: 0.448,
+      glansLength: 0.90,
       retraction: isPara ? 0.96 : g.retract,
-      apertureFactor: isPara ? 0.72 : Math.max(0.20, g.aperture),
+      apertureFactor: isPara ? 0.72 : Math.max(0.18, g.aperture),
+      corrugatedFolds: useCorrugated,
+      ventralTent: useCorrugated ? 0.65 : 0.0,
+      baseY: 0.14,
     });
     prepuceMesh = new THREE.Mesh(geo, skinMat);
     prepuceMesh.userData.anatomyLabel = `${g.grade}: ${g.title}`;
@@ -186,15 +278,15 @@ export function buildPhimosisLab({ onSelect }) {
     prepuceHolder.add(prepuceMesh);
 
     if (!isPara && g.scarring > 0.3) {
-      const overhang = THREE.MathUtils.lerp(0.94 * 1.12, 0.16, g.retract);
-      const yTip = 0.03 + g.retract * 0.15 - overhang;
-      const tipR = THREE.MathUtils.lerp(Math.max(0.052, 0.324 * 0.36 * Math.max(0.20, g.aperture)), 0.34, g.retract);
-      bxoRing.visible = true;
-      bxoRing.position.y = yTip + 0.02;
-      bxoRing.scale.setScalar(Math.max(0.45, tipR / 0.14));
-      bxoRingMat.opacity = Math.min(0.95, (g.scarring - 0.2) * 1.15);
+      const overhang = THREE.MathUtils.lerp(0.90 * 1.12, 0.16, g.retract);
+      const yTip = 0.14 + g.retract * 0.15 - overhang;
+      const tipR = THREE.MathUtils.lerp(Math.max(0.052, 0.312 * 0.36 * Math.max(0.18, g.aperture)), 0.34, g.retract);
+      bxoGroup.visible = true;
+      bxoGroup.position.y = yTip + 0.025;
+      bxoGroup.scale.setScalar(Math.max(0.55, tipR / 0.115));
+      bxoRingMat.opacity = Math.min(0.96, (g.scarring - 0.15) * 1.15);
     } else {
-      bxoRing.visible = false;
+      bxoGroup.visible = false;
     }
   }
 
@@ -203,10 +295,10 @@ export function buildPhimosisLab({ onSelect }) {
   return {
     root,
     state,
-    defaultCamera: { pos: [0.32, 0.96, 2.85], target: [0.16, 0.04, 0] },
+    defaultCamera: { pos: [0.32, 0.96, 2.95], target: [0.16, 0.04, 0] },
     presets: {
-      oblique: { pos: [0.32, 0.96, 2.85], target: [0.16, 0.04, 0] },
-      front_tip: { pos: [2.35, 0.28, 0.85], target: [0.42, 0.04, 0] },
+      oblique: { pos: [0.32, 0.96, 2.95], target: [0.16, 0.04, 0] },
+      front_tip: { pos: [2.58, 0.40, 1.18], target: [0.42, 0.04, 0] },
       top_dorsal: { pos: [0.15, 2.65, 0.55], target: [0.15, 0.04, 0] },
     },
     setGrade(id) {
@@ -214,7 +306,7 @@ export function buildPhimosisLab({ onSelect }) {
     },
     update(dt, elapsed) {
       if (state.gradeId === 'paraphimosis') {
-        const pulse = 1 + Math.sin(elapsed * 4.2) * 0.035;
+        const pulse = 1 + Math.sin(elapsed * 4.0) * 0.032;
         edemaRing.scale.set(pulse, pulse, 1);
       }
     },
