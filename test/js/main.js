@@ -1,4 +1,4 @@
-import { AnatomyEngine } from './engine/AnatomyEngine.js?v=49';
+import { AnatomyEngine } from './engine/AnatomyEngine.js?v=50';
 import { NIH_ORGANS, NIH_ORGAN_LIST, NIH_SYSTEMS } from './data/nihCatalog.js?v=14';
 import { MEDICAL_EXAM_60 } from './data/medicalExamBank.js?v=19';
 import { BM_SYSTEMS, BM_ORGANS, UI_LABELS, STUDY_UNITS, MEDICAL_RANKS, CLINICAL_QUICK_NOTES, MODULE_QUICK_NOTES } from './data/i18nGlossary.js?v=48';
@@ -18,6 +18,21 @@ const hoverTooltip = document.getElementById('hoverTooltip');
 const quickStudyCard = document.getElementById('quickStudyCard');
 const radiologyTray = document.getElementById('radiologyTray');
 const reopenPacsBtn = document.getElementById('reopenPacsBtn');
+const maleUrologyShell = document.getElementById('maleUrologyShell');
+const maleUrologyFrame = document.getElementById('maleUrologyFrame');
+let maleUrologyLoaded = false;
+let maleUrologyTargetTab = 'pelvis';
+
+function postToMaleUrology(payload) {
+  try {
+    maleUrologyFrame?.contentWindow?.postMessage(payload, '*');
+  } catch {}
+}
+
+function openMaleUrology(subTab = null) {
+  if (subTab) maleUrologyTargetTab = subTab;
+  switchMode('male_urology');
+}
 
 // Dynamically measure topbar height so panels, float-bar & reopen pills NEVER clip behind a wrapped navbar!
 const syncTopbarHeight = () => {
@@ -403,6 +418,7 @@ themeToggleBtn.addEventListener('click', () => {
   document.body.classList.toggle('dark-mode', isDark);
   themeToggleBtn.textContent = isDark ? '☀️ Light' : '🌙 Dark';
   engine.setTheme(isDark ? 'dark' : 'light');
+  if (maleUrologyLoaded) postToMaleUrology({ type: 'anatolab-theme', dark: isDark });
 });
 
 // === 360° TURNTABLE SLIDER ===
@@ -647,6 +663,14 @@ function getGlobalSearchItems() {
     { title: 'Jaw & TMJ Mastication (Masseter · Temporalis · Pterygoid)', sub: 'Real Z-Anatomy Skull & Mandible, TMJ Articular Disc, CN V3', tag: 'Muscle/Chem', go: () => { physioState.sub = 'muscle'; physioState.region = 'jaw'; switchMode('physio'); engine.setPhysioSub('muscle'); engine.muscleMod.setParams({ region: 'jaw', autoAnimate: true }); engine.flyTo(engine.muscleMod.getCameraForRegion('jaw').pos, engine.muscleMod.getCameraForRegion('jaw').target, 0.45); renderBottomDock(); } },
     { title: 'Hip Flexion & Trendelenburg (Iliopsoas · Gluteus Medius)', sub: 'Real Z-Anatomy Pelvis & Femur, Superior Gluteal Nerve & Psoas Sign', tag: 'Muscle/Chem', go: () => { physioState.sub = 'muscle'; physioState.region = 'hip'; switchMode('physio'); engine.setPhysioSub('muscle'); engine.muscleMod.setParams({ region: 'hip', autoAnimate: true }); engine.flyTo(engine.muscleMod.getCameraForRegion('hip').pos, engine.muscleMod.getCameraForRegion('hip').target, 0.45); renderBottomDock(); } },
     { title: 'Full-Body X-Ray, Whole-Body MRI & 3D CT VRT Angiography', sub: 'Head-to-Toe Lodox Radiograph, T1/T2/STIR Coronal MRI, Full-Page Zoom PACS', tag: 'Radiology', go: () => { switchMode('atlas'); setXrayStudioMode(true); } },
+    { title: 'Male Urology: Full 3D Pelvis & NIH CT Dissection', sub: 'Prostate, Bladder, Seminal Vesicles, Urethra, Pudendal Nerve & Dissection Class', tag: 'Male Urology', go: () => openMaleUrology('pelvis') },
+    { title: 'Male Urology: Intact vs. Circumcised 3D Comparison', sub: 'Foreskin/Prepuce, Frenulum, Coronal Sulcus, Histology & Circumcision Styles', tag: 'Male Urology', go: () => openMaleUrology('compare') },
+    { title: 'Male Urology: 7-Layer Scrotum & Spermatic Cord', sub: 'Dartos, External/Internal Spermatic, Cremaster, Tunica Vaginalis, Hydrocele & Varicocele', tag: 'Male Urology', go: () => openMaleUrology('layers') },
+    { title: 'Male Urology: Phimosis & Paraphimosis (NHS Grades 1–5)', sub: 'Kikiros Retractability Grades, BXO/Lichen Sclerosus & Paraphimosis Emergency', tag: 'Male Urology', go: () => openMaleUrology('phimosis') },
+    { title: 'Male Urology: WHO / NHS Circumcision Surgical Methods', sub: 'Dorsal Slit, Sleeve Resection, Forceps-Guided, Plastibell, ShangRing & ZSR Stapler', tag: 'Male Urology', go: () => openMaleUrology('methods') },
+    { title: 'Male Urology: Penile Hemodynamics & Erection Physiology', sub: 'Corpora Cavernosa, Helicines, NO/cGMP, Veno-Occlusive Mechanism & Priapism', tag: 'Male Urology', go: () => openMaleUrology('hemodynamics') },
+    { title: 'Male Urology: Tanner Scale (Pubertal Stages G1–G5)', sub: 'Pediatric & Adolescent Endocrine Staging, Orchidometer Volume & Puberty Milestones', tag: 'Male Urology', go: () => openMaleUrology('tanner') },
+    { title: 'Male Urology: 3D Practical & SBA OSCE Quiz', sub: 'Interactive Urology Clinical SBA & 3D Spotter Stations (NHS / BAUS / WHO)', tag: 'Male Urology', go: () => openMaleUrology('quiz') },
     { title: 'Chest & Breathing (Real CT Lungs & Diaphragm)', sub: 'Real Z-Anatomy Ribcage, NIH CT Lungs/Trachea, Boyle\'s Law & Phrenic C3–C5', tag: 'Muscle/Chem', go: () => { physioState.sub = 'muscle'; physioState.region = 'breathing'; switchMode('physio'); engine.setPhysioSub('muscle'); engine.muscleMod.setParams({ region: 'breathing', autoAnimate: true }); engine.flyTo(engine.muscleMod.getCameraForRegion('breathing').pos, engine.muscleMod.getCameraForRegion('breathing').target, 0.45); renderBottomDock(); } },
     { title: 'Alveolar Gas Exchange (O₂ / CO₂)', sub: 'Hemoglobin binding Hb(O₂)₄ & Bicarbonate buffer', tag: 'Chemistry', go: () => { physioState.sub = 'chemical'; physioState.chemSub = 'gas_exchange'; switchMode('physio'); engine.setPhysioSub('chemical'); engine.chemMod.setParams({ subMode: 'gas_exchange' }); renderPhysioGuide(); renderBottomDock(); } },
     { title: 'Muscle Contraction Chemistry (Ca²⁺ + ATP)', sub: 'Neuromuscular junction, Troponin, Actin-Myosin power stroke', tag: 'Chemistry', go: () => { physioState.sub = 'chemical'; physioState.chemSub = 'muscle_atp'; switchMode('physio'); engine.setPhysioSub('chemical'); engine.chemMod.setParams({ subMode: 'muscle_atp' }); renderPhysioGuide(); renderBottomDock(); } }
@@ -1686,6 +1710,7 @@ function renderSurgicalCircumcisionGuide() {
 
     <div class="action-row" style="margin-bottom:10px;">
       <button class="btn btn-primary" id="panelToggleVidBtn">${surgicalState.videoOpen ? '✕ Close Animated Video' : '🎬 Watch Animated Video'}</button>
+      <button class="btn" id="openMaleUrologyFromSurgBtn" title="Open Full 8-Lab Male Urology & WHO/NHS Methods Atlas">♂ 8-Lab Urology Atlas →</button>
     </div>
 
     <div class="info-box clinical-box">
@@ -1735,6 +1760,8 @@ function renderSurgicalCircumcisionGuide() {
   if (vBtn) {
     vBtn.addEventListener('click', () => toggleSurgicalVideo());
   }
+  const uBtn = document.getElementById('openMaleUrologyFromSurgBtn');
+  if (uBtn) uBtn.addEventListener('click', () => openMaleUrology('methods'));
   insertModuleQuickNote('surgical');
 }
 
@@ -1950,6 +1977,9 @@ function renderSkinHandGuide() {
       ${pinFocusHtml()}
       <span class="badge">${skinHandState.maleCircumcised ? 'AFTER CIRCUMCISION (GLANS UNCOVERED)' : 'BEFORE CIRCUMCISION (INTACT PREPUCE)'}</span>
       <p class="inspect-summary">Use the <strong>Before / After Circumcision</strong> toggle below to compare the exact 3D anatomy directly on the male model!</p>
+      <div class="action-row" style="margin-bottom:10px;">
+        <button class="btn btn-primary" id="openMaleUrologyFromReproBtn">♂ Open Full 8-Lab Male Urology 3D Atlas →</button>
+      </div>
 
       <div class="info-box clinical-box">
         <h4>🔬 State-of-the-Art Clinical Research Summary (Evidence-Based Medicine!)</h4>
@@ -1970,6 +2000,8 @@ function renderSkinHandGuide() {
         </ul>
       </div>
     `;
+    const muBtn = document.getElementById('openMaleUrologyFromReproBtn');
+    if (muBtn) muBtn.addEventListener('click', () => openMaleUrology('compare'));
   } else if (skinHandState.subMode === 'eye_3d') {
     rightPanelTitle.textContent = 'Human Eye · 6-Muscle Gaze & Optics';
     const palsyNote =
@@ -2636,6 +2668,10 @@ function renderPhysioGuide() {
 // BOTTOM INTERACTIVE DOCK
 // =========================================================================
 function renderBottomDock() {
+  if (currentMode === 'male_urology') {
+    bottomDock.classList.add('hidden');
+    return;
+  }
   if (currentMode === 'atlas') {
     if (!sliceViewActive) {
       bottomDock.classList.add('hidden');
@@ -3961,6 +3997,32 @@ function switchMode(newMode) {
 
   if (newMode !== 'quiz') stopQuizTimer();
   if (newMode !== 'blood') stethoscope.stop();
+
+  const isMaleUrology = newMode === 'male_urology';
+  document.body.classList.toggle('male-urology-active', isMaleUrology);
+  if (maleUrologyShell) maleUrologyShell.classList.toggle('hidden', !isMaleUrology);
+  engine.setPaused(isMaleUrology);
+
+  if (isMaleUrology) {
+    leftPanel.classList.add('hidden');
+    reopenLeftBtn.classList.add('hidden');
+    rightPanel.classList.add('hidden');
+    reopenRightBtn.classList.add('hidden');
+    quizBanner.classList.remove('active');
+    bottomDock.classList.add('hidden');
+    if (!maleUrologyLoaded && maleUrologyFrame) {
+      maleUrologyLoaded = true;
+      const th = isDark ? 'dark' : 'light';
+      maleUrologyFrame.src = `./male-anatomy/index.html?v=27&embed=1&theme=${th}&mode=${encodeURIComponent(maleUrologyTargetTab)}`;
+    } else {
+      postToMaleUrology({ type: 'anatolab-theme', dark: isDark });
+      postToMaleUrology({ type: 'anatolab-male-active', active: true });
+      if (maleUrologyTargetTab) postToMaleUrology({ type: 'anatolab-male-mode', mode: maleUrologyTargetTab });
+    }
+    return;
+  } else if (maleUrologyLoaded) {
+    postToMaleUrology({ type: 'anatolab-male-active', active: false });
+  }
 
   engine.setMode(newMode);
 

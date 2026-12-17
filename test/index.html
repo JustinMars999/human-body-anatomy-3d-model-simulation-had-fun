@@ -10,7 +10,7 @@
       href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Space+Grotesk:wght@600;700&display=swap"
       rel="stylesheet"
     />
-    <link rel="stylesheet" href="./css/styles.css?v=23" />
+    <link rel="stylesheet" href="./css/styles.css?v=24" />
     <script type="importmap">
       {
         "imports": {
@@ -88,6 +88,7 @@
         <button class="mode-btn" data-mode="skeleton">Skeleton</button>
         <button class="mode-btn" data-mode="nervous">Nervous</button>
         <button class="mode-btn" data-mode="surgical">Circumcision</button>
+        <button class="mode-btn" data-mode="male_urology">Male Urology</button>
         <button class="mode-btn" data-mode="skin_hand">Organs &amp; ENT</button>
         <button class="mode-btn" data-mode="blood">Blood &amp; ECG</button>
         <button class="mode-btn" data-mode="physio">Physio &amp; GI</button>
@@ -248,6 +249,11 @@
     <section id="radiologyTray" class="radiology-tray hidden"></section>
     <button id="reopenPacsBtn" class="reopen-pacs hidden" title="Re-open CT / MRI / X-Ray PACS Lightbox">Open PACS · CT / MRI / X-Ray</button>
 
+    <!-- Embedded 8-Lab Male Reproductive Anatomy & Urology 3D Studio -->
+    <section id="maleUrologyShell" class="embedded-lab-shell hidden">
+      <iframe id="maleUrologyFrame" title="Male Reproductive Anatomy &amp; Urology 3D Atlas" allow="autoplay"></iframe>
+    </section>
+
     <!-- Bottom Interactive Dock (Also hosts Pro Slice View HUD when active in Atlas!) -->
     <div id="bottomDock" class="bottom-dock hidden"></div>
 
@@ -257,6 +263,6 @@
       <button class="btn btn-primary" id="mobileInfoBtn">Clinical Guide</button>
     </div>
 
-    <script type="module" src="./js/main.js?v=49"></script>
+    <script type="module" src="./js/main.js?v=50"></script>
   </body>
 </html>

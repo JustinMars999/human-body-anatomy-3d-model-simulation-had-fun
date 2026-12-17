@@ -31,6 +31,7 @@ export class AnatomyEngine {
     this.hoveredOrganId = null;
     this.showLabels = true;
     this.camAnim = null;
+    this.paused = false;
 
     this._initScene();
     this._initModules();
@@ -549,12 +550,23 @@ export class AnatomyEngine {
     });
   }
 
+  setPaused(paused) {
+    this.paused = Boolean(paused);
+    if (this.labelRenderer?.domElement) {
+      this.labelRenderer.domElement.style.display = this.paused ? 'none' : '';
+    }
+    if (this.leaderSvg) {
+      this.leaderSvg.style.display = this.paused ? 'none' : '';
+    }
+  }
+
   _startLoop() {
     this.clock = new THREE.Clock();
     let teleAccum = 0;
 
     const tick = () => {
       requestAnimationFrame(tick);
+      if (this.paused) return;
       const dt = Math.min(this.clock.getDelta(), 0.05);
       const elapsed = this.clock.getElapsedTime();
 
