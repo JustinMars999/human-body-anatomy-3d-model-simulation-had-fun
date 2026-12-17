@@ -1,4 +1,4 @@
-import { MaleAnatomyEngine } from './engine/MaleAnatomyEngine.js?v=25';
+import { MaleAnatomyEngine } from './engine/MaleAnatomyEngine.js?v=26';
 import {
   STRUCTURE_DICT,
   CIRCUMCISION_STYLES,
