@@ -1,4 +1,4 @@
-import { MaleAnatomyEngine } from './engine/MaleAnatomyEngine.js?v=24';
+import { MaleAnatomyEngine } from './engine/MaleAnatomyEngine.js?v=25';
 import {
   STRUCTURE_DICT,
   CIRCUMCISION_STYLES,
@@ -1058,6 +1058,50 @@ function renderRightPanel() {
     const cur = TANNER_STAGES.find((t) => t.stage === st.tannerStage) || TANNER_STAGES[1];
     rightPanelTitle.textContent = '📋 Tanner Staging & Endocrinology (NHS)';
 
+    const tannerChartSvg = (() => {
+      const stages = [1, 2, 3, 4, 5];
+      const xs = [36, 98, 160, 222, 284];
+      const testVol = [2, 5, 9, 12, 20]; // mL (max 25)
+      const testo = [0.5, 2.5, 8.5, 16.5, 23]; // nmol/L (max 25)
+      const spl = [6.2, 6.8, 9.2, 11.4, 13.0]; // Stretched Penile Length cm (max 15)
+      const phv = [5.0, 5.5, 7.6, 9.5, 2.2]; // Peak Height Velocity cm/yr (max 11)
+      const toPts = (arr, maxV) =>
+        arr.map((v, i) => `${xs[i]},${(116 - (v / maxV) * 88).toFixed(1)}`).join(' ');
+      const actIdx = st.tannerStage - 1;
+      const ax = xs[actIdx];
+      return `
+        <div class="info-card" style="padding:10px 12px">
+          <h4 style="margin-bottom:4px">📈 Clinical Biometric &amp; Endocrine Curves (G1 → G5)</h4>
+          <svg viewBox="0 0 316 144" style="width:100%;height:auto;display:block;background:var(--bg-soft,#f8fafc);border-radius:8px;border:1px solid var(--border-subtle,#e2e8f0)">
+            <line x1="24" y1="116" x2="300" y2="116" stroke="#cbd5e1" stroke-width="1"/>
+            <line x1="24" y1="72" x2="300" y2="72" stroke="#e2e8f0" stroke-width="0.8" stroke-dasharray="3 3"/>
+            <line x1="24" y1="28" x2="300" y2="28" stroke="#e2e8f0" stroke-width="0.8" stroke-dasharray="3 3"/>
+            <rect x="${ax - 18}" y="18" width="36" height="106" rx="6" fill="rgba(2,132,199,0.12)" stroke="#0284c7" stroke-width="1" stroke-dasharray="3 2"/>
+            <polyline fill="none" stroke="#ea580c" stroke-width="2.4" points="${toPts(testVol, 25)}"/>
+            <polyline fill="none" stroke="#0f766e" stroke-width="2.2" points="${toPts(testo, 25)}"/>
+            <polyline fill="none" stroke="#2563eb" stroke-width="2.0" stroke-dasharray="4 2" points="${toPts(spl, 15)}"/>
+            <polyline fill="none" stroke="#7c3aed" stroke-width="1.8" points="${toPts(phv, 11)}"/>
+            ${stages
+              .map(
+                (s, i) => `
+              <circle cx="${xs[i]}" cy="${(116 - (testVol[i] / 25) * 88).toFixed(1)}" r="${i === actIdx ? 4.5 : 3}" fill="#ea580c"/>
+              <circle cx="${xs[i]}" cy="${(116 - (testo[i] / 25) * 88).toFixed(1)}" r="${i === actIdx ? 4.2 : 2.8}" fill="#0f766e"/>
+              <circle cx="${xs[i]}" cy="${(116 - (spl[i] / 15) * 88).toFixed(1)}" r="${i === actIdx ? 4.0 : 2.6}" fill="#2563eb"/>
+              <text x="${xs[i]}" y="133" text-anchor="middle" font-size="10" font-weight="${i === actIdx ? '700' : '500'}" fill="${i === actIdx ? '#0369a1' : '#475569'}">G${s}</text>
+            `
+              )
+              .join('')}
+          </svg>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:4px 8px;margin-top:6px;font-size:11px;line-height:1.35">
+            <span><strong style="color:#ea580c">● Testis Vol:</strong> ${testVol[actIdx]} mL</span>
+            <span><strong style="color:#0f766e">● Testosterone:</strong> ${testo[actIdx]} nmol/L</span>
+            <span><strong style="color:#2563eb">● Ref SPL:</strong> ~${spl[actIdx]} cm</span>
+            <span><strong style="color:#7c3aed">● Height Vel:</strong> ${phv[actIdx]} cm/yr</span>
+          </div>
+        </div>
+      `;
+    })();
+
     rightPanelBody.innerHTML = `
       <div class="badge-row">
         <span class="badge nhs">NHS / BSPED Endocrinology</span>
@@ -1074,6 +1118,7 @@ function renderRightPanel() {
         </div>
         <p><strong>Physiological Foreskin Timeline (NHS):</strong> ${cur.prepuceNote}</p>
       </div>
+      ${tannerChartSvg}
       ${renderHistologyCard('testis')}
       <div class="info-card rose">
         <h4>🚨 NHS / BSPED Pediatric Endocrinology Red Flags</h4>
