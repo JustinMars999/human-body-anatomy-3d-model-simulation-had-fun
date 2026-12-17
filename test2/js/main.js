@@ -1,4 +1,4 @@
-import { MaleAnatomyEngine } from './engine/MaleAnatomyEngine.js?v=22';
+import { MaleAnatomyEngine } from './engine/MaleAnatomyEngine.js?v=24';
 import {
   STRUCTURE_DICT,
   CIRCUMCISION_STYLES,
@@ -12,7 +12,8 @@ import {
   PRACTICAL_3D_OSCE,
   HEMODYNAMICS_LAYERS,
   HEMODYNAMICS_PHASES,
-} from './data/clinicalData.js?v=22';
+  TANNER_STAGES,
+} from './data/clinicalData.js?v=24';
 import { renderHistologyCard } from './data/histologySvg.js?v=20';
 
 const viewport = document.getElementById('viewport');
@@ -121,6 +122,15 @@ const engine = new MaleAnatomyEngine(viewport, {
       });
       renderLeftPanel();
       renderRightPanel();
+      return;
+    }
+    if (currentMode === 'tanner' && typeof key === 'string' && key.startsWith('tanner_g')) {
+      const stNum = Number(key.replace('tanner_g', ''));
+      if (stNum >= 1 && stNum <= 5) {
+        engine.modules.tanner.setStage(stNum);
+        renderLeftPanel();
+        renderRightPanel();
+      }
       return;
     }
     if (!STRUCTURE_DICT[key]) return;
@@ -702,6 +712,52 @@ function renderLeftPanel() {
         renderRightPanel();
       };
     });
+  } else if (currentMode === 'tanner') {
+    const mod = engine.modules.tanner;
+    const st = mod.state;
+    leftPanelTitle.textContent = 'Tanner Scale & Orchidometer';
+
+    leftPanelBody.innerHTML = `
+      <div class="section-label">Marshall &amp; Tanner SMR Stages (G1–G5)</div>
+      <div class="slider-card">
+        <div class="slider-top"><span>Selected Maturity Stage</span><span class="slider-val">Stage G${st.tannerStage} / P${st.tannerStage}</span></div>
+        <div class="slider-row"><span>G1</span><input type="range" id="tannerSlider" min="1" max="5" step="1" value="${st.tannerStage}"/><span>G5</span></div>
+      </div>
+
+      <div class="section-label">Tap Any Stage (or Click 3D Prader Beads)</div>
+      ${TANNER_STAGES.map(
+        (t) => `
+        <button class="step-item ${st.tannerStage === t.stage ? 'active' : ''}" data-tstage="${t.stage}">
+          <span class="step-num">${t.stage}</span>
+          <div>
+            <div class="step-title">${t.code} · ${t.volume.split('(')[0].trim()}</div>
+            <div class="step-sub">${t.age}</div>
+          </div>
+        </button>`
+      ).join('')}
+
+      <div class="info-card teal" style="margin-top:4px">
+        <h4>Prader Orchidometer Clinical Key</h4>
+        <ul>
+          <li><strong>1–3 mL (Yellow):</strong> Pre-pubertal (Tanner G1).</li>
+          <li><strong>≥ 4 mL (Orange):</strong> <strong>Gold-standard onset of true central male puberty (G2)!</strong></li>
+          <li><strong>15–25 mL (Blue/Teal):</strong> Mature adult testicular volume (G5).</li>
+        </ul>
+      </div>
+    `;
+
+    document.getElementById('tannerSlider').oninput = (e) => {
+      mod.setStage(Number(e.target.value));
+      renderLeftPanel();
+      renderRightPanel();
+    };
+    leftPanelBody.querySelectorAll('[data-tstage]').forEach((b) => {
+      b.onclick = () => {
+        mod.setStage(Number(b.dataset.tstage));
+        renderLeftPanel();
+        renderRightPanel();
+      };
+    });
   } else if (currentMode === 'quiz') {
     leftPanelTitle.textContent = 'Doctor / OSCE Exam Tracker';
     const isPract = quizSubMode === 'practical';
@@ -997,6 +1053,46 @@ function renderRightPanel() {
         </ul>
       </div>
     `;
+  } else if (currentMode === 'tanner') {
+    const st = engine.modules.tanner.state;
+    const cur = TANNER_STAGES.find((t) => t.stage === st.tannerStage) || TANNER_STAGES[1];
+    rightPanelTitle.textContent = '📋 Tanner Staging & Endocrinology (NHS)';
+
+    rightPanelBody.innerHTML = `
+      <div class="badge-row">
+        <span class="badge nhs">NHS / BSPED Endocrinology</span>
+        <span class="badge who">Prader Orchidometer</span>
+      </div>
+      <div class="info-card teal">
+        <h3>${cur.title}</h3>
+        <div class="latin-tag">${cur.code} · Typical Age: ${cur.age} · Volume: ${cur.volume}</div>
+        <div class="histo-grid">
+          <div class="histo-row"><strong>🧬 Endocrine HPG Axis:</strong> ${cur.hormones}</div>
+          <div class="histo-row"><strong>🔬 Tissue &amp; Cellular Maturation:</strong> ${cur.tissueCells}</div>
+          <div class="histo-row"><strong>🩺 Genital Milestones:</strong> ${cur.genital}</div>
+          <div class="histo-row"><strong>📋 Pubic Hair (P1–P5):</strong> ${cur.pubicHair}</div>
+        </div>
+        <p><strong>Physiological Foreskin Timeline (NHS):</strong> ${cur.prepuceNote}</p>
+      </div>
+      ${renderHistologyCard('testis')}
+      <div class="info-card rose">
+        <h4>🚨 NHS / BSPED Pediatric Endocrinology Red Flags</h4>
+        <ul>
+          <li><strong>Precocious Puberty (&lt; 9 years in boys):</strong> Testicular volume <strong>≥ 4 mL</strong> before age 9 → <strong>Urgent Pediatric Endocrinology referral &amp; Brain MRI</strong> (higher CNS pathology rate in boys than girls!).</li>
+          <li><strong>Delayed Puberty (&gt; 14 years in boys):</strong> Testicular volume still <strong>&lt; 4 mL</strong> at age 14 → Differentiate <em>Constitutional Delay (CDGP — most common)</em> vs. <em>Klinefelter Syndrome (47,XXY — small firm testes, ↑LH/FSH)</em> vs. <em>Kallmann Syndrome (anosmia + ↓GnRH)</em>!</li>
+        </ul>
+      </div>
+      <table class="clinical-table">
+        <thead>
+          <tr><th>Stage</th><th>Prader Vol</th><th>Key Milestone</th></tr>
+        </thead>
+        <tbody>
+          ${TANNER_STAGES.map(
+            (t) => `<tr ${t.stage === st.tannerStage ? 'style="background:var(--accent-soft);font-weight:600"' : ''}><td><strong>${t.code}</strong></td><td>${t.volume.split('(')[0].trim()}</td><td>${t.genital.split(';')[0]}</td></tr>`
+          ).join('')}
+        </tbody>
+      </table>
+    `;
   } else if (currentMode === 'quiz') {
     if (quizSubMode === 'practical') {
       const station = PRACTICAL_3D_OSCE[practicalIdx];
@@ -1132,6 +1228,9 @@ function renderBottomDock() {
     axial_peel: 'Stepped Peel 3/4',
     whole_side: 'Whole 3D Side',
     sagittal_split: 'Longitudinal Split',
+    orchidometer_front: 'Prader Full Arc',
+    threshold_zoom: '≥4 mL Threshold',
+    hpg_axis: 'HPG Axis Flow',
   };
 
   bottomDock.innerHTML = Object.entries(mod.presets)
