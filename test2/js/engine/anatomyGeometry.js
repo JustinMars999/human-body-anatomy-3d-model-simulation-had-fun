@@ -185,6 +185,11 @@ export function createAnatomicalPrepuceGeometry({
   apertureFactor = 1.0,
   ventralTent = 0.0, // 0..1 ventral frenular V-tether tension when retracted
   corrugatedFolds = false, // true for clinical retracted foreskin exam (soft gathered circumferential folds behind corona)
+  baseY = 0.03, // proximal attachment y (increase e.g. 0.16 to blend seamlessly with proximal shaft skin!)
+  tractionExt = 0.0, // surgical distal traction extension (for Forceps-Guided / Gomco / Plastibell)
+  dorsalSlit = 0.0, // 0..1 opens 12 o'clock dorsal V-slit (for WHO Dorsal Slit method!)
+  cinchT = null, // optional 0..1 longitudinal position of ligature / clamp groove cinch
+  cinchDepth = 0.0, // inward radial cinch depth at cinchT (hugs Plastibell tie / Forceps jaws cleanly!)
   radialSegs = 56,
   heightSegs = 44,
 } = {}) {
@@ -195,7 +200,7 @@ export function createAnatomicalPrepuceGeometry({
 
   const overhang = corrugatedFolds
     ? THREE.MathUtils.lerp(glansLength * 0.72, 0.02, retraction)
-    : THREE.MathUtils.lerp(glansLength * 1.12, 0.16, retraction);
+    : THREE.MathUtils.lerp(glansLength * 1.12, 0.16, retraction) + tractionExt;
 
   for (let iy = 0; iy <= heightSegs; iy++) {
     const v = iy / heightSegs;
@@ -205,6 +210,7 @@ export function createAnatomicalPrepuceGeometry({
       const cosT = Math.cos(theta);
       const sinT = Math.sin(theta);
       const dorsalFactor = (sinT + 1) * 0.5;
+      const dorsalMidline = Math.exp(-Math.pow(cosT / 0.36, 2)) * Math.max(0, sinT);
       const ventralMidline = Math.exp(-Math.pow(cosT / 0.34, 2)) * Math.max(0, -sinT);
       const ventralWide = Math.exp(-Math.pow(cosT / 0.65, 2)) * Math.max(0, -sinT);
 
@@ -235,7 +241,8 @@ export function createAnatomicalPrepuceGeometry({
       } else if (v <= 0.82) {
         const t = v / 0.82;
         const slant = (dorsalFactor - 0.5) * 0.05 * (1 - retraction * 0.5);
-        y = 0.03 + retraction * 0.15 - t * overhang + slant;
+        const slitRetract = dorsalSlit > 0.01 ? dorsalMidline * dorsalSlit * 0.56 * Math.pow(t, 1.2) : 0;
+        y = baseY + retraction * 0.15 - t * overhang + slant + slitRetract;
 
         const drape = Math.sin(t * Math.PI);
         const tipRadius = THREE.MathUtils.lerp(
@@ -244,10 +251,22 @@ export function createAnatomicalPrepuceGeometry({
           retraction
         );
         const softRoll = retraction * 0.025 * Math.sin(t * Math.PI) * (0.7 + 0.3 * Math.sin(t * Math.PI * 3));
-        r =
-          THREE.MathUtils.lerp(shaftRadius * 1.005, tipRadius, Math.pow(t, 1.3)) +
-          drape * (glansMaxRadius - shaftRadius) * (1 - retraction * 0.65) +
-          softRoll;
+        // Smooth organic envelope over glans when tractioned distally (zero narrowing over corona, tapering cleanly distal to glans!)
+        const glansEnvelope = tractionExt > 0.01
+          ? Math.exp(-Math.pow((t - 0.38) / 0.28, 2)) * (glansMaxRadius - shaftRadius)
+          : drape * (glansMaxRadius - shaftRadius) * (1 - retraction * 0.65);
+
+        r = THREE.MathUtils.lerp(shaftRadius * 1.002, tipRadius, Math.pow(t, 1.35)) + glansEnvelope + softRoll;
+
+        // Optional surgical cinch groove (e.g. Plastibell silk tie groove or Forceps-Guided pinched jaw plane)
+        if (cinchT !== null && cinchDepth > 0.001) {
+          const cinchMask = Math.exp(-Math.pow((t - cinchT) / 0.085, 2));
+          r = Math.max(0.06, r - cinchMask * cinchDepth);
+        }
+
+        if (dorsalSlit > 0.01) {
+          r += dorsalMidline * dorsalSlit * 0.045 * Math.pow(t, 1.1);
+        }
 
         if (ventralTent > 0.01) {
           const tentProfile = Math.pow(t, 1.4) * ventralWide * ventralTent;
@@ -255,18 +274,20 @@ export function createAnatomicalPrepuceGeometry({
           y -= tentProfile * 0.06;
         }
 
-        const pucker = Math.pow(t, 3.2) * (1 - retraction) * (1 - ventralTent) * 0.008 * Math.cos(theta * 6);
+        const pucker = Math.pow(t, 3.2) * (1 - retraction) * (1 - ventralTent) * (1 - dorsalSlit) * 0.010 * Math.cos(theta * 6);
         r += pucker;
       } else {
         // Inner mucosal rolled rim returning smoothly into the preputial cavity
         const t = (v - 0.82) / 0.18;
         const slant = (dorsalFactor - 0.5) * 0.05 * (1 - retraction * 0.5);
-        let tipY = 0.03 + retraction * 0.15 - overhang + slant;
+        const slitRetract = dorsalSlit > 0.01 ? dorsalMidline * dorsalSlit * 0.56 : 0;
+        let tipY = baseY + retraction * 0.15 - overhang + slant + slitRetract;
         let tipRadius = THREE.MathUtils.lerp(
           Math.max(0.052, shaftRadius * 0.36 * apertureFactor),
           shaftRadius * 1.06,
           retraction
         );
+        if (dorsalSlit > 0.01) tipRadius += dorsalMidline * dorsalSlit * 0.045;
         if (ventralTent > 0.01) {
           tipRadius += ventralWide * ventralTent * 0.06;
           tipY -= ventralWide * ventralTent * 0.06;

@@ -5,8 +5,9 @@ import { setGroupLabelsVisible } from './labels.js?v=12';
 import { buildFullPelvisLab } from './builders/buildFullPelvisLab.js?v=12';
 import { buildComparisonLab } from './builders/buildComparisonLab.js?v=21';
 import { buildScrotalLayersLab } from './builders/buildScrotalLayersLab.js?v=20';
-import { buildPhimosisLab } from './builders/buildPhimosisLab.js?v=15';
-import { buildWhoMethodsLab } from './builders/buildWhoMethodsLab.js?v=15';
+import { buildPhimosisLab } from './builders/buildPhimosisLab.js?v=22';
+import { buildWhoMethodsLab } from './builders/buildWhoMethodsLab.js?v=22';
+import { buildHemodynamicsLab } from './builders/buildHemodynamicsLab.js?v=22';
 
 export class MaleAnatomyEngine {
   constructor(container, callbacks = {}) {
@@ -117,6 +118,7 @@ export class MaleAnatomyEngine {
       layers: buildScrotalLayersLab({ onSelect }),
       phimosis: buildPhimosisLab({ onSelect }),
       methods: buildWhoMethodsLab({ onSelect }),
+      hemodynamics: buildHemodynamicsLab({ onSelect }),
     };
 
     Object.values(this.modules).forEach((m) => {
@@ -422,7 +424,10 @@ export class MaleAnatomyEngine {
     }
 
     const active = this.getActiveModule();
-    active?.update?.(dt, elapsed, (newStage) => this.callbacks.onWhoAutoStage?.(newStage));
+    active?.update?.(dt, elapsed, (val) => {
+      if (this.mode === 'methods') this.callbacks.onWhoAutoStage?.(val);
+      else if (this.mode === 'hemodynamics') this.callbacks.onHemodynamicsTick?.(val);
+    });
 
     this.controls.update();
     this.renderer.render(this.scene, this.camera);
