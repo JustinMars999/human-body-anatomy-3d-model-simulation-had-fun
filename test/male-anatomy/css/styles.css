@@ -1164,3 +1164,15 @@ body.embedded-studio #themeToggleBtn {
 body.embedded-studio .edu-banner {
   top: calc(var(--topbar-offset, 54px) + 2px);
 }
+
+.embed-only-btn {
+  display: none;
+}
+
+body.embedded-studio .embed-only-btn {
+  display: inline-flex;
+  align-items: center;
+  border: 1px solid var(--accent-border);
+  background: var(--accent-soft);
+  color: var(--accent);
+}

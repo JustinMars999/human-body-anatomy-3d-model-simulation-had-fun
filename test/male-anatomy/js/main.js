@@ -1311,7 +1311,7 @@ function switchMode(mode) {
 }
 
 document.querySelectorAll('#modeTabs .mode-btn').forEach((b) => {
-  b.onclick = () => switchMode(b.dataset.mode);
+  if (b.dataset.mode) b.onclick = () => switchMode(b.dataset.mode);
 });
 
 document.getElementById('dismissEduBtn').onclick = () => {
@@ -1538,6 +1538,15 @@ const _applyStudioTheme = (dark) => {
 if (_urlParams.get('embed') === '1') {
   document.body.classList.add('embedded-studio');
   document.getElementById('eduBanner')?.classList.add('hidden');
+  const openSurgBtn = document.getElementById('openSurgicalWalkBtn');
+  if (openSurgBtn) {
+    openSurgBtn.addEventListener('click', () => {
+      stopProfessorVoice();
+      try {
+        window.parent.postMessage({ type: 'anatolab-open-surgical' }, '*');
+      } catch {}
+    });
+  }
   syncTopbarOffset();
 }
 if (_urlParams.get('theme') === 'dark') {

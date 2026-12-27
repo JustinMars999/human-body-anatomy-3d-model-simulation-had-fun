@@ -35,6 +35,13 @@ function openMaleUrology(subTab = null) {
   switchMode('male_urology');
 }
 
+// Listen for embedded Male Urology iframe jumping to the 5-Method 3D Surgical Video & Steps walkthrough
+window.addEventListener('message', (ev) => {
+  if (ev.data && ev.data.type === 'anatolab-open-surgical') {
+    switchMode('surgical');
+  }
+});
+
 // Dynamically measure topbar height so panels, float-bar & reopen pills NEVER clip behind a wrapped navbar!
 const syncTopbarHeight = () => {
   const tb = document.querySelector('.topbar');
@@ -631,7 +638,7 @@ function getGlobalSearchItems() {
     items.push({
       title,
       sub: subText,
-      tag: 'Circumcision',
+      tag: 'Male Urology',
       go: () => {
         surgicalState.method = m;
         surgicalState.stage = 2;
@@ -3250,6 +3257,7 @@ function renderBottomDock() {
     ];
     bottomDock.innerHTML = `
       <div class="chip-grid">
+        <button class="chip-btn" id="backToMaleUrologyBtn" title="Return to 8-Lab Male Reproductive &amp; Urology Atlas">← 8-Lab Male Urology</button>
         ${methods.map(([id, lbl]) => `<button class="chip-btn ${surgicalState.method === id ? 'active' : ''}" data-sm="${id}">${lbl}</button>`).join('')}
         <button class="chip-btn ${surgicalState.videoOpen ? 'active' : ''}" id="dockVidBtn">${surgicalState.videoOpen ? '✕ Hide Video' : '🎬 Watch Video'}</button>
       </div>
@@ -3258,6 +3266,8 @@ function renderBottomDock() {
         ${stages.map(([st, lbl]) => `<button class="chip-btn ${surgicalState.stage === st ? 'active' : ''}" data-st="${st}">${lbl}</button>`).join('')}
       </div>
     `;
+    const backUroBtn = document.getElementById('backToMaleUrologyBtn');
+    if (backUroBtn) backUroBtn.addEventListener('click', () => openMaleUrology('methods'));
     bottomDock.querySelectorAll('[data-sm]').forEach((b) => {
       b.addEventListener('click', () => {
         surgicalState.method = b.dataset.sm;
@@ -4465,7 +4475,9 @@ function switchMode(newMode) {
   currentMode = newMode;
   activePinCard = null;
   if (quickStudyCard) quickStudyCard.classList.add('hidden');
-  document.querySelectorAll('.mode-btn').forEach((b) => b.classList.toggle('active', b.dataset.mode === newMode));
+  document.querySelectorAll('.mode-btn').forEach((b) =>
+    b.classList.toggle('active', b.dataset.mode === newMode || (newMode === 'surgical' && b.dataset.mode === 'male_urology'))
+  );
   hoverTooltip.style.display = 'none';
   stepBanner.classList.toggle('active', false);
   atlasFloatBar.classList.toggle('hidden', newMode !== 'atlas');
@@ -4525,7 +4537,7 @@ function switchMode(newMode) {
     if (!maleUrologyLoaded && maleUrologyFrame) {
       maleUrologyLoaded = true;
       const th = isDark ? 'dark' : 'light';
-      maleUrologyFrame.src = `./male-anatomy/index.html?v=27&embed=1&theme=${th}&mode=${encodeURIComponent(maleUrologyTargetTab)}`;
+      maleUrologyFrame.src = `./male-anatomy/index.html?v=28&embed=1&theme=${th}&mode=${encodeURIComponent(maleUrologyTargetTab)}`;
     } else {
       postToMaleUrology({ type: 'anatolab-theme', dark: isDark });
       postToMaleUrology({ type: 'anatolab-male-active', active: true });
