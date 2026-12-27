@@ -463,7 +463,10 @@ export function buildBloodFlowLab(onLabelSelect = null) {
     const vg = new THREE.Group();
     vg.position.set(...pos);
     vg.userData.anatomyLabel = label;
-    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.14, 0.022, 10, 24), new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.35 }));
+    const ring = new THREE.Mesh(
+      new THREE.TorusGeometry(0.14, 0.017, 12, 32),
+      new THREE.MeshPhysicalMaterial({ color: 0xe6dccb, roughness: 0.42, metalness: 0.04, clearcoat: 0.18 })
+    );
     ring.rotation.x = Math.PI / 2;
     vg.add(ring);
     const flaps = [];
@@ -500,8 +503,8 @@ export function buildBloodFlowLab(onLabelSelect = null) {
   };
   addEcgPin('SA Node (Pacemaker · P Wave)', [-1.18, 0.72, 0.18], '#eab308', 'Primary pacemaker in Right Atrium (60–100 BPM). Depolarizes both atria creating the P Wave on ECG! Lost in Atrial Fibrillation.');
   addEcgPin('AV Node (0.1s Delay · PR Interval)', [-1.18, 0.06, 0.18], '#d97706', 'Delays impulse ~0.12–0.20s so Atria finish filling Ventricles. Blocked in 3rd-Degree Complete Heart Block (needs pacemaker!).');
-  addEcgPin('Bundle of His & Purkinje Fibers (QRS Complex!)', [1.14, -0.68, 0.18], '#ca8a04', 'Rapidly depolarizes Left & Right Ventricles apex-upward (~4 m/s!) producing the sharp QRS spike on ECG & forceful Systolic ejection!');
-  addEcgPin('Mitral & Tricuspid Valves (S1 "Lub"!) · Aortic & Pulm (S2 "Dub"!)', [1.14, 0.62, 0.18], '#e11d48', 'Heart Sounds: S1 ("Lub") = AV valves (Mitral + Tricuspid) snapping shut at Systole start; S2 ("Dub") = Semilunar valves (Aortic + Pulmonary) shutting at Diastole start!');
+  addEcgPin('Bundle of His & Purkinje Fibers', [1.14, -0.68, 0.18], '#ca8a04', 'Rapidly depolarizes Left & Right Ventricles apex-upward (~4 m/s!) producing the sharp QRS spike on ECG & forceful Systolic ejection!');
+  addEcgPin('AV & Semilunar Valves (S1 / S2)', [1.14, 0.62, 0.18], '#e11d48', 'Heart Sounds: S1 ("Lub") = AV valves (Mitral + Tricuspid) snapping shut at Systole start; S2 ("Dub") = Semilunar valves (Aortic + Pulmonary) shutting at Diastole start!');
 
   // =========================================================================
   // SUB-VIEW 3: BEDSIDE CARDIAC POCUS / ECHOCARDIOGRAPHY 3D ULTRASOUND SECTOR & ISCHEMIA OVERLAY!
@@ -590,25 +593,29 @@ export function buildBloodFlowLab(onLabelSelect = null) {
   probeGroup.userData.anatomyLabel = 'Phased-Array Cardiac Ultrasound Transducer (2.5 MHz POCUS Probe)';
   sectorPivot.add(probeGroup);
 
-  // 3D Myocardial Ischemia / Wall-Motion Abnormality Zone (mounted on beating heart!)
+  // 3D Myocardial Ischemia / Wall-Motion Abnormality Zone (soft translucent strain glow mounted on beating heart!)
   const ischemiaGroup = new THREE.Group();
   ischemiaGroup.visible = false;
   ecgHeartPivot.add(ischemiaGroup);
   const ischemiaCoreMat = new THREE.MeshBasicMaterial({
     color: 0xef4444,
     transparent: true,
-    opacity: 0.48,
+    opacity: 0.24,
     depthWrite: false,
   });
-  const ischemiaCore = new THREE.Mesh(new THREE.SphereGeometry(0.42, 22, 18), ischemiaCoreMat);
+  const ischemiaCore = new THREE.Mesh(new THREE.SphereGeometry(0.46, 28, 22), ischemiaCoreMat);
+  const ischemiaInner = new THREE.Mesh(
+    new THREE.SphereGeometry(0.28, 24, 18),
+    new THREE.MeshBasicMaterial({ color: 0xdc2626, transparent: true, opacity: 0.34, depthWrite: false })
+  );
   const ischemiaRingMat = new THREE.MeshBasicMaterial({
     color: 0xfca5a5,
     transparent: true,
-    opacity: 0.85,
+    opacity: 0.58,
     side: THREE.DoubleSide,
   });
-  const ischemiaRing = new THREE.Mesh(new THREE.TorusGeometry(0.46, 0.024, 10, 32), ischemiaRingMat);
-  ischemiaGroup.add(ischemiaCore, ischemiaRing);
+  const ischemiaRing = new THREE.Mesh(new THREE.TorusGeometry(0.46, 0.009, 10, 48), ischemiaRingMat);
+  ischemiaGroup.add(ischemiaCore, ischemiaInner, ischemiaRing);
 
   // Clean POCUS 3D Pins
   const pocusPinsGroup = new THREE.Group();

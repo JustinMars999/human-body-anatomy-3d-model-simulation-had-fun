@@ -1,12 +1,12 @@
-import { AnatomyEngine } from './engine/AnatomyEngine.js?v=53';
+import { AnatomyEngine } from './engine/AnatomyEngine.js?v=54';
 import { NIH_ORGANS, NIH_ORGAN_LIST, NIH_SYSTEMS } from './data/nihCatalog.js?v=14';
 import { MEDICAL_EXAM_60 } from './data/medicalExamBank.js?v=19';
-import { BM_SYSTEMS, BM_ORGANS, UI_LABELS, STUDY_UNITS, MEDICAL_RANKS, CLINICAL_QUICK_NOTES, MODULE_QUICK_NOTES } from './data/i18nGlossary.js?v=48';
+import { BM_SYSTEMS, BM_ORGANS, UI_LABELS, STUDY_UNITS, MEDICAL_RANKS, CLINICAL_QUICK_NOTES, MODULE_QUICK_NOTES } from './data/i18nGlossary.js?v=54';
 import { lookupStructureInfo } from './data/structureFunctions.js?v=40';
 import { MUSCLE_OIIA_BANK } from './data/muscleOiiaData.js?v=51';
 import { CRANIAL_NERVES_12 } from './data/cranialNervesData.js?v=42';
-import { ORTHO_FRACTURES, HAND_NERVES, SKIN_BURNS, NAIL_SIGNS, ABG_CASES, GI_QUADRANTS, DERMATOME_REFLEXES } from './data/clinicalLabsData.js?v=47';
-import { POCUS_VIEWS, POCUS_VIEW_LIST, AHA_17_SEGMENTS, CORONARY_PRESETS, POCUS_QUIZ_BANK } from './data/cardiacPocusData.js?v=52';
+import { ORTHO_FRACTURES, HAND_NERVES, SKIN_BURNS, NAIL_SIGNS, ABG_CASES, GI_QUADRANTS, DERMATOME_REFLEXES } from './data/clinicalLabsData.js?v=54';
+import { POCUS_VIEWS, POCUS_VIEW_LIST, AHA_17_SEGMENTS, CORONARY_PRESETS, POCUS_QUIZ_BANK } from './data/cardiacPocusData.js?v=54';
 import { SurgicalVideoPlayer } from './ui/surgicalVideoPlayer.js?v=14';
 import { RadiologySliceViewer, RADIOLOGY_PROFILES } from './ui/radiologySliceViewer.js?v=53';
 import { HEART_MURMURS, HeartSoundPlayer, drawPhonocardiogram } from './ui/heartSoundPlayer.js?v=47';
@@ -391,11 +391,11 @@ function moduleQuickNoteHtml(key) {
   if (!qn) return '';
   return `
     <details class="quick-note" open>
-      <summary><span>🧪 Critical Bio, Enzymes &amp; NHS Note</span><span>▾</span></summary>
+      <summary><span>🧪 Critical Bio, Enzymes &amp; NHS / KKM Note</span><span>▾</span></summary>
       <div class="quick-note-body">
         <div><strong>⚙️ Role:</strong> ${qn.job}</div>
         <div><strong>🧬 Enzymes / Bio:</strong> ${qn.enzymes}</div>
-        <div><strong>🏥 NHS Critical:</strong> ${qn.nhs}</div>
+        <div><strong>🏥 NHS / KKM Guideline:</strong> ${qn.nhs}</div>
       </div>
     </details>
     <div class="action-row" style="margin-bottom:9px;">
@@ -1353,11 +1353,11 @@ function renderAtlasInspector(organId, submeshName = null) {
     ${
       qn
         ? `<details class="quick-note" open>
-            <summary><span>🧪 Critical Bio, Enzymes &amp; NHS Note</span><span>▾</span></summary>
+            <summary><span>🧪 Critical Bio, Enzymes &amp; NHS / KKM Note</span><span>▾</span></summary>
             <div class="quick-note-body">
               <div><strong>⚙️ Role:</strong> ${qn.job}</div>
               <div><strong>🧬 Enzymes / Markers:</strong> ${qn.enzymes}</div>
-              <div><strong>🏥 NHS Critical:</strong> ${qn.nhs}</div>
+              <div><strong>🏥 NHS / KKM Guideline:</strong> ${qn.nhs}</div>
             </div>
           </details>`
         : ''
@@ -2478,7 +2478,7 @@ function renderBloodGuide() {
         badge: 'ACUTE STEMI · CONVEX TOMBSTONE ST ELEVATION',
         bpm: 98,
         color: '#f87171',
-        pearl: '<strong>Acute STEMI Emergency:</strong> Transmural coronary occlusion — <strong>Aspirin 300mg + P2Y12 + Urgent Primary PCI (&lt;90 min door-to-balloon!)</strong>.',
+        pearl: '<strong>Acute STEMI (NICE NG185 / KKM CPG):</strong> Transmural coronary occlusion — <strong>Aspirin 300 mg + P2Y12</strong>; Primary PCI <strong>≤90 min</strong> direct (<strong>≤120 min</strong> transfer), or Fibrinolysis <strong>≤30 min</strong> Door-to-Needle (+ pharmaco-invasive transfer)!',
       },
       vtach: {
         badge: 'VENTRICULAR TACHYCARDIA · WIDE COMPLEX (165 BPM)',
@@ -3287,23 +3287,33 @@ function renderBottomDock() {
       renderBottomDock();
     });
   } else if (currentMode === 'skin_hand') {
+    const activeEntGroup =
+      ['female_repro', 'embryology', 'spermatogenesis', 'male_repro'].includes(skinHandState.subMode) ? 'repro'
+      : ['eye_3d', 'ear_3d', 'nose_mouth_3d'].includes(skinHandState.subMode) ? 'ent'
+      : 'skin_limbs';
     bottomDock.innerHTML = `
+      <div class="dock-row dock-group-tabs">
+        <button class="chip-btn dock-group-btn ${activeEntGroup === 'repro' ? 'active' : ''}" data-shgroup="repro">Repro</button>
+        <button class="chip-btn dock-group-btn ${activeEntGroup === 'ent' ? 'active' : ''}" data-shgroup="ent">ENT &amp; Eye</button>
+        <button class="chip-btn dock-group-btn ${activeEntGroup === 'skin_limbs' ? 'active' : ''}" data-shgroup="skin_limbs">Skin / Limbs</button>
+      </div>
       <div class="dock-row">
-        <span class="dock-cat-label">Repro</span>
-        <button class="chip-btn ${skinHandState.subMode === 'female_repro' ? 'active' : ''}" data-sh="female_repro">Female</button>
-        <button class="chip-btn ${skinHandState.subMode === 'embryology' ? 'active' : ''}" data-sh="embryology">Pregnancy 0–40w</button>
-        <button class="chip-btn ${skinHandState.subMode === 'spermatogenesis' ? 'active' : ''}" data-sh="spermatogenesis">Spermatogenesis</button>
-        <button class="chip-btn ${skinHandState.subMode === 'male_repro' ? 'active' : ''}" data-sh="male_repro">Male</button>
-        <span class="dock-cat-label" style="margin-left:6px">ENT</span>
-        <button class="chip-btn ${skinHandState.subMode === 'eye_3d' ? 'active' : ''}" data-sh="eye_3d">Eye &amp; Gaze</button>
-        <button class="chip-btn ${skinHandState.subMode === 'ear_3d' ? 'active' : ''}" data-sh="ear_3d">Ear</button>
-        <button class="chip-btn ${skinHandState.subMode === 'nose_mouth_3d' ? 'active' : ''}" data-sh="nose_mouth_3d">Nose &amp; Mouth</button>
-        <span class="dock-cat-label" style="margin-left:6px">Skin/Limbs</span>
-        <button class="chip-btn ${skinHandState.subMode === 'skin_histology' ? 'active' : ''}" data-sh="skin_histology">Skin</button>
-        <button class="chip-btn ${skinHandState.subMode === 'nail_3d' ? 'active' : ''}" data-sh="nail_3d">Nails</button>
-        <button class="chip-btn ${skinHandState.subMode === 'hair_3d' ? 'active' : ''}" data-sh="hair_3d">Hair</button>
-        <button class="chip-btn ${skinHandState.subMode === 'hand_wrist' ? 'active' : ''}" data-sh="hand_wrist">Hand</button>
-        <button class="chip-btn ${skinHandState.subMode === 'leg_knee' ? 'active' : ''}" data-sh="leg_knee">Leg &amp; Foot</button>
+        ${
+          activeEntGroup === 'repro'
+            ? `<button class="chip-btn ${skinHandState.subMode === 'female_repro' ? 'active' : ''}" data-sh="female_repro">Female</button>
+               <button class="chip-btn ${skinHandState.subMode === 'embryology' ? 'active' : ''}" data-sh="embryology">Pregnancy 0–40w</button>
+               <button class="chip-btn ${skinHandState.subMode === 'spermatogenesis' ? 'active' : ''}" data-sh="spermatogenesis">Spermatogenesis</button>
+               <button class="chip-btn ${skinHandState.subMode === 'male_repro' ? 'active' : ''}" data-sh="male_repro">Male</button>`
+            : activeEntGroup === 'ent'
+            ? `<button class="chip-btn ${skinHandState.subMode === 'eye_3d' ? 'active' : ''}" data-sh="eye_3d">Eye &amp; Gaze</button>
+               <button class="chip-btn ${skinHandState.subMode === 'ear_3d' ? 'active' : ''}" data-sh="ear_3d">Ear</button>
+               <button class="chip-btn ${skinHandState.subMode === 'nose_mouth_3d' ? 'active' : ''}" data-sh="nose_mouth_3d">Nose &amp; Mouth</button>`
+            : `<button class="chip-btn ${skinHandState.subMode === 'skin_histology' ? 'active' : ''}" data-sh="skin_histology">Skin</button>
+               <button class="chip-btn ${skinHandState.subMode === 'nail_3d' ? 'active' : ''}" data-sh="nail_3d">Nails</button>
+               <button class="chip-btn ${skinHandState.subMode === 'hair_3d' ? 'active' : ''}" data-sh="hair_3d">Hair</button>
+               <button class="chip-btn ${skinHandState.subMode === 'hand_wrist' ? 'active' : ''}" data-sh="hand_wrist">Hand</button>
+               <button class="chip-btn ${skinHandState.subMode === 'leg_knee' ? 'active' : ''}" data-sh="leg_knee">Leg &amp; Foot</button>`
+        }
       </div>
       ${
         skinHandState.subMode === 'eye_3d'
@@ -3372,6 +3382,22 @@ function renderBottomDock() {
           : ''
       }
     `;
+    bottomDock.querySelectorAll('[data-shgroup]').forEach((gb) => {
+      gb.addEventListener('click', () => {
+        const g = gb.dataset.shgroup;
+        const firstByGroup = { repro: 'female_repro', ent: 'eye_3d', skin_limbs: 'skin_histology' };
+        const nextSub = firstByGroup[g] || 'female_repro';
+        skinHandState.subMode = nextSub;
+        activePinCard = null;
+        if (quickStudyCard) quickStudyCard.classList.add('hidden');
+        engine.setSkinHandView('default');
+        engine.skinHandMod.setParams({ subMode: nextSub, maleCircumcised: skinHandState.maleCircumcised, showMuscles: skinHandState.showMuscles });
+        const cam = engine.skinHandMod.getCameraForSubMode(nextSub);
+        if (cam) engine.flyTo(cam.pos, cam.target, 0.45);
+        renderSkinHandGuide();
+        renderBottomDock();
+      });
+    });
     bottomDock.querySelectorAll('[data-temp]').forEach((b) => {
       b.addEventListener('click', () => {
         skinHandState.skinTemp = b.dataset.temp;
@@ -3645,25 +3671,35 @@ function renderBottomDock() {
     const bhBtn = document.getElementById('bloodHeartBtn');
     if (bhBtn) bhBtn.addEventListener('click', () => engine.setCameraPreset('heart'));
   } else if (currentMode === 'physio') {
+    const activePhysioGroup =
+      physioState.sub === 'digestive' ? 'gi_renal'
+      : physioState.sub === 'endo_immune' ? 'systems'
+      : 'msk_resp';
     bottomDock.innerHTML = `
+      <div class="dock-row dock-group-tabs">
+        <button class="chip-btn dock-group-btn ${activePhysioGroup === 'gi_renal' ? 'active' : ''}" data-pgroup="gi_renal">GI / Renal</button>
+        <button class="chip-btn dock-group-btn ${activePhysioGroup === 'systems' ? 'active' : ''}" data-pgroup="systems">Systems (Endocrine / Immune)</button>
+        <button class="chip-btn dock-group-btn ${activePhysioGroup === 'msk_resp' ? 'active' : ''}" data-pgroup="msk_resp">MSK / Resp</button>
+      </div>
       <div class="dock-row">
-        <span class="dock-cat-label">GI/Renal</span>
-        <button class="chip-btn ${physioState.sub === 'digestive' && physioState.digestSub === 'gi_tract' ? 'active' : ''}" data-ps="gi_tract">Eating &amp; GI</button>
-        <button class="chip-btn ${physioState.sub === 'digestive' && physioState.digestSub === 'liver_bile' ? 'active' : ''}" data-ps="liver_bile">Liver &amp; Bile</button>
-        <button class="chip-btn ${physioState.sub === 'digestive' && physioState.digestSub === 'renal_urinary' ? 'active' : ''}" data-ps="renal_urinary">Kidney</button>
-        <button class="chip-btn ${physioState.sub === 'digestive' && physioState.digestSub === 'villus_micro' ? 'active' : ''}" data-ps="villus_micro">Villus</button>
-        <span class="dock-cat-label" style="margin-left:5px">Systems</span>
-        <button class="chip-btn ${physioState.sub === 'endo_immune' && physioState.endoImmSub === 'endocrine' ? 'active' : ''}" data-ps="endocrine">Endocrine</button>
-        <button class="chip-btn ${physioState.sub === 'endo_immune' && physioState.endoImmSub === 'immune' ? 'active' : ''}" data-ps="immune">Immune</button>
-        <span class="dock-cat-label" style="margin-left:5px">MSK/Resp</span>
-        <button class="chip-btn ${physioState.sub === 'muscle' && physioState.region === 'arm' ? 'active' : ''}" data-ps="arm">Arm</button>
-        <button class="chip-btn ${physioState.sub === 'muscle' && physioState.region === 'knee' ? 'active' : ''}" data-ps="knee">Knee</button>
-        <button class="chip-btn ${physioState.sub === 'muscle' && physioState.region === 'ankle' ? 'active' : ''}" data-ps="ankle">Ankle Gait</button>
-        <button class="chip-btn ${physioState.sub === 'muscle' && physioState.region === 'jaw' ? 'active' : ''}" data-ps="jaw">Jaw / TMJ</button>
-        <button class="chip-btn ${physioState.sub === 'muscle' && physioState.region === 'hip' ? 'active' : ''}" data-ps="hip">Hip</button>
-        <button class="chip-btn ${physioState.sub === 'muscle' && physioState.region === 'breathing' ? 'active' : ''}" data-ps="breathing">Breathing</button>
-        <button class="chip-btn ${physioState.sub === 'chemical' && physioState.chemSub === 'gas_exchange' ? 'active' : ''}" data-ps="gas">Alveoli O₂</button>
-        <button class="chip-btn ${physioState.sub === 'chemical' && physioState.chemSub === 'muscle_atp' ? 'active' : ''}" data-ps="atp">Muscle ATP</button>
+        ${
+          activePhysioGroup === 'gi_renal'
+            ? `<button class="chip-btn ${physioState.sub === 'digestive' && physioState.digestSub === 'gi_tract' ? 'active' : ''}" data-ps="gi_tract">Eating &amp; GI</button>
+               <button class="chip-btn ${physioState.sub === 'digestive' && physioState.digestSub === 'liver_bile' ? 'active' : ''}" data-ps="liver_bile">Liver &amp; Bile</button>
+               <button class="chip-btn ${physioState.sub === 'digestive' && physioState.digestSub === 'renal_urinary' ? 'active' : ''}" data-ps="renal_urinary">Kidney</button>
+               <button class="chip-btn ${physioState.sub === 'digestive' && physioState.digestSub === 'villus_micro' ? 'active' : ''}" data-ps="villus_micro">Villus</button>`
+            : activePhysioGroup === 'systems'
+            ? `<button class="chip-btn ${physioState.sub === 'endo_immune' && physioState.endoImmSub === 'endocrine' ? 'active' : ''}" data-ps="endocrine">Endocrine</button>
+               <button class="chip-btn ${physioState.sub === 'endo_immune' && physioState.endoImmSub === 'immune' ? 'active' : ''}" data-ps="immune">Immune</button>`
+            : `<button class="chip-btn ${physioState.sub === 'muscle' && physioState.region === 'arm' ? 'active' : ''}" data-ps="arm">Arm</button>
+               <button class="chip-btn ${physioState.sub === 'muscle' && physioState.region === 'knee' ? 'active' : ''}" data-ps="knee">Knee</button>
+               <button class="chip-btn ${physioState.sub === 'muscle' && physioState.region === 'ankle' ? 'active' : ''}" data-ps="ankle">Ankle Gait</button>
+               <button class="chip-btn ${physioState.sub === 'muscle' && physioState.region === 'jaw' ? 'active' : ''}" data-ps="jaw">Jaw / TMJ</button>
+               <button class="chip-btn ${physioState.sub === 'muscle' && physioState.region === 'hip' ? 'active' : ''}" data-ps="hip">Hip</button>
+               <button class="chip-btn ${physioState.sub === 'muscle' && physioState.region === 'breathing' ? 'active' : ''}" data-ps="breathing">Breathing</button>
+               <button class="chip-btn ${physioState.sub === 'chemical' && physioState.chemSub === 'gas_exchange' ? 'active' : ''}" data-ps="gas">Alveoli O₂</button>
+               <button class="chip-btn ${physioState.sub === 'chemical' && physioState.chemSub === 'muscle_atp' ? 'active' : ''}" data-ps="atp">Muscle ATP</button>`
+        }
       </div>
       ${
         physioState.sub === 'endo_immune' && physioState.endoImmSub === 'endocrine'
@@ -3718,6 +3754,45 @@ function renderBottomDock() {
           : `<span class="telemetry-pill" id="telePhysio">Hb + 4 O₂ ⇌ Hb(O₂)₄</span>`
       }
     `;
+    bottomDock.querySelectorAll('[data-pgroup]').forEach((gb) => {
+      gb.addEventListener('click', () => {
+        const g = gb.dataset.pgroup;
+        activePinCard = null;
+        if (quickStudyCard) quickStudyCard.classList.add('hidden');
+        if (g === 'gi_renal') {
+          physioState.sub = 'digestive';
+          engine.setPhysioSub('digestive');
+          engine.digestMod.setParams({
+            subMode: physioState.digestSub,
+            playing: physioState.digestPlaying,
+            celiacAtrophy: physioState.celiacAtrophy,
+            cckMeal: physioState.cckMeal,
+            renalMode: physioState.renalMode,
+          });
+          const cam = engine.digestMod.getCameraForSubMode(physioState.digestSub);
+          if (cam) engine.flyTo(cam.pos, cam.target, 0.45);
+        } else if (g === 'systems') {
+          physioState.sub = 'endo_immune';
+          engine.setPhysioSub('endo_immune');
+          engine.endoImmMod.setParams({
+            subMode: physioState.endoImmSub,
+            endocrineMode: physioState.endocrineMode,
+            immuneMode: physioState.immuneMode,
+          });
+          const cam = engine.endoImmMod.getCameraForSubMode(physioState.endoImmSub);
+          if (cam) engine.flyTo(cam.pos, cam.target, 0.45);
+        } else {
+          physioState.sub = 'muscle';
+          physioState.autoAnimate = true;
+          engine.setPhysioSub('muscle');
+          engine.muscleMod.setParams({ region: physioState.region, autoAnimate: true });
+          const cam = engine.muscleMod.getCameraForRegion && engine.muscleMod.getCameraForRegion(physioState.region);
+          if (cam) engine.flyTo(cam.pos, cam.target, 0.45);
+        }
+        renderPhysioGuide();
+        renderBottomDock();
+      });
+    });
     bottomDock.querySelectorAll('[data-ps]').forEach((b) => {
       b.addEventListener('click', () => {
         const v = b.dataset.ps;

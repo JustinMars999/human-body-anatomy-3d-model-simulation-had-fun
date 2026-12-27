@@ -372,9 +372,9 @@ export function buildBoneSkeletonLab(onLabelSelect = null) {
   // 1. Full Skeleton Pins
   addPin(skelGroup, 'Skull (Cranium · Zygomatic · Mandible)', [-0.26, 1.32, 0.1], '#d97706', '22 real CT-derived bones: 8 Cranial + 14 Facial. Click any individual bone directly to inspect it!');
   addPin(skelGroup, 'Clavicle & Scapula (Shoulder Girdle)', [0.38, 0.96, 0.06], '#0284c7', 'Clavicle (#1 fractured bone in humans!) links Sternum to the posterior triangular Scapula.');
-  addPin(skelGroup, 'Sternum, 12 Ribs & Costal Cartilage', [-0.32, 0.74, 0.16], '#0ea5e9', 'Ribs 1–7 = True; Ribs 8–10 = False; Ribs 11–12 = Floating ribs protecting heart & lungs.');
-  addPin(skelGroup, 'Vertebral Column (C7 · T12 · L5 · Sacrum)', [-0.04, 0.42, -0.16], '#eab308', 'Mnemonic: "Breakfast at 7 (C), Lunch at 12 (T), Dinner at 5 (L)" + fused Sacrum & Coccyx.');
-  addPin(skelGroup, 'Humerus, Radius, Ulna & Hand', [0.52, 0.44, 0.04], '#d97706', 'Humerus forms shoulder & elbow; Radius sits laterally (thumb side — Colles\' fracture!) while Ulna sits medially.');
+  addPin(skelGroup, 'Sternum & 12 Rib Pairs', [-0.46, 0.74, 0.16], '#0ea5e9', 'Ribs 1–7 = True; Ribs 8–10 = False; Ribs 11–12 = Floating ribs protecting heart & lungs.');
+  addPin(skelGroup, 'Vertebral Column', [-0.04, 0.42, -0.16], '#eab308', 'Mnemonic: "Breakfast at 7 (C), Lunch at 12 (T), Dinner at 5 (L)" + fused Sacrum & Coccyx.');
+  addPin(skelGroup, 'Humerus, Radius, Ulna & Hand', [0.68, 0.44, 0.04], '#d97706', 'Humerus forms shoulder & elbow; Radius sits laterally (thumb side — Colles\' fracture!) while Ulna sits medially.');
   addPin(skelGroup, 'Pelvic Girdle (Ilium · Ischium · Pubis)', [-0.32, 0.04, 0.12], '#b45309', 'Paired os coxae forming the pelvic bowl & acetabulum hip socket — wider subpubic angle in females for childbirth.');
   addPin(skelGroup, 'Femur (Trochanter · Shaft) & Patella', [0.32, -0.42, 0.08], '#dc2626', 'Longest, heaviest, strongest bone in the body; Greater Trochanter anchors gluteal abductors; Patella boosts quadriceps leverage.');
   addPin(skelGroup, 'Tibia, Fibula & 26 Foot Bones', [-0.30, -1.04, 0.08], '#64748b', 'Tibia bears ~88% of body weight; switch to "🦶 Foot Bones (26)" to study every tarsal, metatarsal & phalanx!');

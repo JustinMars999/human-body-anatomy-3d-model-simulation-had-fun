@@ -447,6 +447,21 @@ body.dark-mode .gaze-btn.active {
   margin-right: 2px;
 }
 
+.dock-group-tabs {
+  padding-bottom: 4px;
+  border-bottom: 1px solid var(--border);
+  margin-bottom: 2px;
+  gap: 5px;
+}
+
+.dock-group-btn {
+  font-weight: 700 !important;
+  font-size: 10.6px !important;
+  letter-spacing: 0.02em;
+  padding: 3.5px 10px !important;
+  border-radius: 999px !important;
+}
+
 .brand-sub {
   font-size: 10.5px;
   color: var(--text-muted);

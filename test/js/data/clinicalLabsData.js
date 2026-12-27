@@ -195,7 +195,7 @@ export const ABG_CASES = [
     title: 'Decompensated COPD (Type 2 Resp. Failure)',
     ph: '7.26 ↓', paco2: '8.4 kPa ↑↑', hco3: '29 mmol/L ↑', pao2: '7.6 kPa ↓',
     dx: 'Acute-on-Chronic Respiratory Acidosis (Partial Renal Compensation)',
-    note: 'NHS Management: Controlled O₂ (Venturi target SpO₂ 88–92%), nebulized bronchodilators, steroids & BiPAP NIV if pH < 7.35!',
+    note: 'NHS / KKM Management: Controlled O₂ (Venturi target SpO₂ 88–92%), nebulized bronchodilators, steroids & BiPAP NIV if pH < 7.35 & PaCO₂ > 6.0 kPa!',
   },
   {
     id: 'dka',
@@ -203,7 +203,7 @@ export const ABG_CASES = [
     title: 'Diabetic Ketoacidosis (High Anion Gap)',
     ph: '7.18 ↓', paco2: '2.9 kPa ↓', hco3: '10 mmol/L ↓↓', pao2: '13.8 kPa',
     dx: 'High Anion Gap Metabolic Acidosis (Kussmaul Respiratory Compensation!)',
-    note: 'Mnemonic "MUDPILES" (Ketones/Lactate/Uremia). NHS DKA Protocol: IV 0.9% Saline + Fixed-Rate IV Insulin (0.1 U/kg/h) + K⁺ replacement!',
+    note: 'Mnemonic "MUDPILES". NHS JBDS-IP / KKM DKA (Glu >11, Ketones >3, pH <7.3): IV 0.9% NaCl + Fixed-Rate IV Insulin (0.1 U/kg/h) + K⁺ replacement!',
   },
   {
     id: 'hypervent',

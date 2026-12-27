@@ -330,7 +330,7 @@ export function buildEndocrineImmuneLab(onLabelSelect = null) {
   addPin(endoGroup, 'Thyroid & Parathyroids', [-1.86, 0.52, 0.16], '#e11d48', 'Butterfly Thyroid hugging real NIH CT Trachea produces T3 & T4 (basal metabolic rate) + Calcitonin; 4 posterior Parathyroids secrete PTH raising blood Ca²⁺!');
   addPin(endoGroup, 'Adrenals (Over Kidneys) & CT Pancreas', [-1.86, -0.14, 0.16], '#f59e0b', 'Golden Adrenal glands sit atop BOTH real CT Kidneys (Right sits lower beneath Liver) making Cortisol, Aldosterone & Adrenaline; yellow CT Pancreas regulates blood glucose!');
   addPin(endoGroup, 'Pancreatic Islet (β = Insulin · α = Glucagon)', [1.18, 1.16, 0.16], '#0284c7', 'High blood glucose triggers β-cells to release cyan Insulin keys into the capillary; fasting/low glucose triggers α-cells to release Glucagon!');
-  addPin(endoGroup, 'Insulin Receptor & Green GLUT4 Gate', [1.18, -0.96, 0.16], '#10b981', 'Insulin unlocks green GLUT4 channels pulling gold Glucose into muscle/fat cells! In Type 1 Diabetes (0 Insulin), GLUT4 locks shut → Hyperglycemia & DKA!');
+  addPin(endoGroup, 'Insulin Receptor & GLUT4 Gate', [1.18, -0.96, 0.16], '#10b981', 'Insulin unlocks green GLUT4 channels pulling gold Glucose into muscle/fat cells! In Type 1 Diabetes (0 Insulin), GLUT4 locks shut → Hyperglycemia & DKA!');
 
   // =========================================================================
   // VIEW 2: 🛡️ IMMUNE & LYMPHATIC SYSTEM (REAL NIH CT BODY + ORGANS + ORGANIC BATTLE!)

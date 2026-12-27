@@ -156,19 +156,19 @@ export const MEDICAL_RANKS = [
 
 
 /**
- * Compact Critical Physiology, Enzymes & NHS Clinical Quick-Notes per Organ
- * Concise pocket-card pearls (key enzymes/hormones, core job, NHS critical alert)
+ * Compact Critical Physiology, Enzymes & NHS (UK) / KKM (MOH Malaysia) Clinical Quick-Notes per Organ
+ * Concise pocket-card pearls (key enzymes/hormones, core job, NHS/NICE & KKM CPG alerts)
  */
 export const CLINICAL_QUICK_NOTES = {
   heart: {
     job: 'Pumps ~5 L/min (~7,200 L/day) through pulmonary & systemic circuits.',
     enzymes: 'hs-Troponin I/T (NHS #1 heart-attack biomarker!), CK-MB, BNP / ANP (natriuretic peptides).',
-    nhs: 'NHS Acute Coronary Syndrome: urgent 12-lead ECG + serial high-sensitivity Troponin + Aspirin 300 mg.',
+    nhs: 'NHS NG185 / KKM CPG STEMI: Urgent 12-lead ECG + hs-Troponin + Aspirin 300 mg + P2Y12. Primary PCI ≤90 min direct (≤120 min transfer), or Fibrinolysis ≤30 min Door-to-Needle (+ pharmaco-invasive transfer)!',
   },
   liver: {
     job: 'Metabolism, toxin clearance, glycogen storage, bile synthesis & plasma protein production.',
     enzymes: 'ALT & AST (hepatocellular injury), ALP & GGT (biliary obstruction), CYP450 detox enzymes, Clotting factors II·VII·IX·X.',
-    nhs: 'NHS LFT Pattern: ↑ALT/AST = hepatitis/paracetamol toxicity; ↑ALP/GGT = gallstone obstruction (treat paracetamol overdose with NAC!).',
+    nhs: 'NHS / KKM LFT Pattern: ↑ALT/AST = hepatitis/paracetamol toxicity (treat with NAC!); ↑ALP/GGT = biliary obstruction. KKM Dengue Alert: Tender hepatomegaly >2 cm + raised Hct/falling platelets = Critical Phase Warning Sign!',
   },
   pancreas: {
     job: 'Dual gland: digests fats/carbs/protein (exocrine) + controls blood sugar (endocrine).',
@@ -178,7 +178,7 @@ export const CLINICAL_QUICK_NOTES = {
   lung: {
     job: 'Alveolar O₂/CO₂ exchange (~70 m² surface area) + acid-base pH balance.',
     enzymes: 'ACE (Angiotensin-Converting Enzyme in pulmonary capillaries converts Ang I → Ang II!), Carbonic Anhydrase, DPPC Surfactant.',
-    nhs: 'NHS Respiratory Alert: Target SpO₂ 94–98% (88–92% in COPD patients to avoid CO₂ retention!).',
+    nhs: 'NHS / KKM Respiratory: Target SpO₂ 94–98% (88–92% in COPD). KKM/MTS Asthma CPG (2025): NO SABA-only monotherapy — use ICS-containing therapy (ICS-formoterol)! CAP severity: CURB-65.',
   },
   brain: {
     job: 'Central command (~86B neurons) consuming 20% of body O₂ & glucose.',
@@ -203,7 +203,7 @@ export const CLINICAL_QUICK_NOTES = {
   large_intestine: {
     job: 'Absorbs water & electrolytes, ferments fiber via gut microbiome, and synthesizes Vitamin K & B vitamins.',
     enzymes: 'Microbial β-glucosidase & short-chain fatty acid (butyrate) pathways nourishing colonocytes.',
-    nhs: 'NHS Bowel Screening: FIT (fecal immunochemical test) detects occult blood early for colorectal cancer.',
+    nhs: 'NHS / KKM Bowel Screening: FIT / iFOBT (fecal immunochemical test) detects occult blood early for colorectal cancer.',
   },
   bladder: {
     job: 'Stores 400–600 mL urine at low pressure via stretchable urothelium + Detrusor smooth muscle.',
@@ -228,7 +228,7 @@ export const CLINICAL_QUICK_NOTES = {
   uterus: {
     job: 'Houses & nourishes a developing fetus; cyclic endometrium responds to Estrogen & Progesterone.',
     enzymes: 'Prostaglandins (PGF2α drives menstrual & labor contractions), Oxytocin receptors, Matrix Metalloproteinases.',
-    nhs: 'NHS Cervical Screening: Primary HPV testing prevents >70% of cervical cancers (plus HPV vaccination!).',
+    nhs: 'NHS / KKM Cervical Screening: Primary HPV testing prevents >70% of cervical cancers (alongside HPV vaccination!).',
   },
   ovary_left: {
     job: 'Releases mature oocyte each cycle & secretes Estrogen, Progesterone & Inhibin.',
@@ -287,7 +287,7 @@ export const MODULE_QUICK_NOTES = {
     unit: 'u4_bone',
     job: 'Structural frame (206 bones), organ shield, Ca²⁺/PO₄³⁻ mineral bank & blood-cell factory.',
     enzymes: 'Bone Alkaline Phosphatase (ALP — osteoblast activity), PTH, Calcitonin & Active Vitamin D (Calcitriol).',
-    nhs: 'NHS Osteoporosis / Fracture: DEXA scan T-score ≤ -2.5; hip fracture requires surgery within 36 hours (NICE)!',
+    nhs: 'NHS / KKM CPG Osteoporosis: DEXA scan T-score ≤ -2.5; hip fracture requires surgery within 36 hours (NICE)!',
   },
   skull_bones: {
     unit: 'u4_bone',
@@ -329,7 +329,7 @@ export const MODULE_QUICK_NOTES = {
     unit: 'u4_bone',
     job: 'Microscopic cortical cylinders resisting compressive & torsional fracture stress.',
     enzymes: 'Osteoclasts secrete H⁺ (carbonic anhydrase II) & Cathepsin K to dissolve hydroxyapatite [Ca₁₀(PO₄)₆(OH)₂].',
-    nhs: 'NHS Bisphosphonates (Alendronate): Inhibit osteoclast apoptosis/resorption — first-line treatment for Osteoporosis!',
+    nhs: 'NHS / KKM Osteoporosis (Alendronate): Bisphosphonates inhibit bone resorption by INDUCING osteoclast apoptosis — first-line therapy!',
   },
   surgical: {
     unit: 'u6_clinical',
@@ -341,7 +341,7 @@ export const MODULE_QUICK_NOTES = {
     unit: 'u6_clinical',
     job: 'Waterproof immune barrier, UV shield, touch sensor & primary thermoregulator.',
     enzymes: 'Tyrosinase (Melanin synthesis), Dermcidin (antimicrobial sweat peptide), 7-dehydrocholesterol → Vitamin D3 via UVB!',
-    nhs: 'NHS Burns: Parkland Formula (4 mL × kg × %TBSA) for burns >15% TBSA in adults (>10% in children); cool with running water 20 min!',
+    nhs: 'NHS / KKM Burns: Parkland Formula (4 mL × kg × %TBSA Hartmann’s) if ≥15% adult (≥10% child); first aid: cool running water 20 min!',
   },
   hand_wrist: {
     unit: 'u4_bone',
@@ -389,7 +389,7 @@ export const MODULE_QUICK_NOTES = {
     unit: 'u2_cardio',
     job: 'Delivers O₂, glucose & hormones to all tissues while clearing CO₂, lactate & urea.',
     enzymes: 'Hemoglobin [Hb(O₂)₄], eNOS (Nitric Oxide vasodilation), Thrombin & Factor Xa (coagulation), Plasmin (clot lysis).',
-    nhs: 'NHS Sepsis Six (within 1 hour): Give O₂, IV Fluids, IV Antibiotics; Take Blood Cultures, Lactate & Urine Output!',
+    nhs: 'NICE (NG51/NG240) & KKM Sepsis: NEWS2 ≥5 escalate! IV antibiotics ≤1 h for highest-risk/red-flag/meningococcal (1–3 h to clarify/target in moderate risk); give smaller tailored IV fluid boluses & reassess!',
   },
   muscle: {
     unit: 'u4_bone',
@@ -401,7 +401,7 @@ export const MODULE_QUICK_NOTES = {
     unit: 'u4_bone',
     job: 'Class 2 Lever plantarflexion via Triceps Surae & Achilles Tendon + Hicks’ Windlass arch stabilization via Plantar Fascia.',
     enzymes: 'Myosin ATPase & Type I Collagen cross-linking (Achilles withstands 3–6× bodyweight during running push-off!).',
-    nhs: 'NHS Ortho Alert: Sudden "pop" behind the heel + Positive Simmonds–Thompson Test (no plantarflexion on calf squeeze) = Acute Achilles Tendon Rupture!',
+    nhs: 'NHS / BOFAS Ortho Alert: Sudden "pop" + Positive Simmonds–Thompson Test = Acute Achilles Rupture. Modern functional equinus boot rehab (graduated wedges) matches surgery re-rupture rates with lower infection risk!',
   },
   jaw_tmj: {
     unit: 'u5_neuro',
@@ -491,7 +491,7 @@ export const MODULE_QUICK_NOTES = {
     unit: 'u6_clinical',
     job: 'Two-tiered defense: Innate (Macrophages, Neutrophils, Complement) + Adaptive (CD4⁺ Helper T, CD8⁺ Killer T & B-Cell IgG Antibodies + Long-Term Memory Cells)!',
     enzymes: 'Lysozyme, Perforin & Granzyme B (Killer T-Cells), Interleukins (IL-2, IFN-γ), MHC Class I/II antigen presentation & Complement MAC (C5b–C9)!',
-    nhs: 'NHS Sepsis Six (<1 hour!): Give O₂, Blood Cultures, IV Antibiotics, IV Fluids, Check Lactate & Urine Output! Vaccines build Memory B-Cells preventing severe infection!',
+    nhs: 'NICE (NG51/NG240) & KKM Sepsis: NEWS2-stratified escalation — antibiotics ≤1 h if high-risk/red-flag (1–3 h to target if moderate risk) + tailored IV fluids! Vaccines build Memory B-Cells preventing severe disease.',
   },
   nail_3d: {
     unit: 'u4_bone',

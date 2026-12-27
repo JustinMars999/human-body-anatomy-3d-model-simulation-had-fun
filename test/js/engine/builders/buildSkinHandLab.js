@@ -1360,32 +1360,42 @@ export function buildSkinHandLab(onLabelSelect = null) {
   eom.SO_tendon.userData.anatomyLabel = 'Superior Oblique Tendon (Passes Through Trochlea Pulley — CN IV!)';
   eyeGazeGroup.add(eom.SO_tendon);
 
-  // Anatomical Insertion Points on the Rotating Right Eyeball (+X = Medial/Nose, -X = Lateral/Ear, +Y = Up, +Z = Front!)
+  // Anatomical Insertion Points on the Outer Sclera Surface (R=0.72 -> placed at 0.76 so ZERO muscles poke through the globe!)
   const eomLocalIns = {
-    SR: new THREE.Vector3(0.0, 0.65, 0.22),
-    IR: new THREE.Vector3(0.0, -0.65, 0.22),
-    MR: new THREE.Vector3(0.65, 0.0, 0.22),
-    LR: new THREE.Vector3(-0.65, 0.0, 0.22),
-    SO: new THREE.Vector3(-0.22, 0.62, -0.18),
-    IO: new THREE.Vector3(-0.34, -0.58, -0.18),
+    SR: new THREE.Vector3(0.0, 0.76, 0.04),
+    IR: new THREE.Vector3(0.0, -0.76, 0.04),
+    MR: new THREE.Vector3(0.76, 0.0, 0.04),
+    LR: new THREE.Vector3(-0.76, 0.0, 0.04),
+    SO: new THREE.Vector3(-0.24, 0.70, -0.22),
+    IO: new THREE.Vector3(-0.42, -0.64, -0.22),
   };
   const eomOrig = {
-    SR: new THREE.Vector3(0.16, 0.24, -1.46),
-    IR: new THREE.Vector3(0.16, -0.24, -1.46),
-    MR: new THREE.Vector3(0.40, 0.0, -1.46),
-    LR: new THREE.Vector3(-0.08, 0.0, -1.46),
-    SO: new THREE.Vector3(0.32, 0.22, -1.46),
-    IO: new THREE.Vector3(0.56, -0.64, 0.42), // Anteromedial maxillary orbital floor!
+    SR: new THREE.Vector3(0.16, 0.34, -1.46),
+    IR: new THREE.Vector3(0.16, -0.34, -1.46),
+    MR: new THREE.Vector3(0.56, 0.0, -1.46),
+    LR: new THREE.Vector3(-0.26, 0.0, -1.46),
+    SO: new THREE.Vector3(0.38, 0.30, -1.46),
+    IO: new THREE.Vector3(0.58, -0.74, 0.42), // Anteromedial maxillary orbital floor!
   };
 
   const _upVec = new THREE.Vector3(0, 1, 0);
   const _dirVec = new THREE.Vector3();
+  const _midVec = new THREE.Vector3();
+  const _eyeCenter = new THREE.Vector3(0.0, 0.0, 0.26);
+  const _radialVec = new THREE.Vector3();
   const alignEomBand = (mesh, pA, pB, thick = 1.0) => {
+    _midVec.addVectors(pA, pB).multiplyScalar(0.5);
+    // Push muscle belly gently OUTSIDE the eyeball sclera sphere (R=0.72 -> min clear radius 0.80) so zero clipping occurs!
+    _radialVec.subVectors(_midVec, _eyeCenter);
+    const dist = _radialVec.length();
+    if (dist > 0.01 && dist < 0.82 && _midVec.z > -0.75) {
+      _midVec.copy(_eyeCenter).addScaledVector(_radialVec.normalize(), 0.82);
+    }
     _dirVec.subVectors(pB, pA);
     const len = Math.max(0.05, _dirVec.length());
-    mesh.position.copy(pA).addScaledVector(_dirVec, 0.5);
+    mesh.position.copy(_midVec);
     mesh.quaternion.setFromUnitVectors(_upVec, _dirVec.normalize());
-    mesh.scale.set(thick, len, thick * 0.55);
+    mesh.scale.set(thick * 0.92, len, thick * 0.44);
   };
 
   addPin(eyeGazeGroup, 'Superior Rectus (CN III)', [0.0, 0.88, -0.32], '#dc2626', 'Elevates eye (strongest in abduction) + Intorts. Innervated by superior division of CN III.');
@@ -2181,7 +2191,7 @@ export function buildSkinHandLab(onLabelSelect = null) {
       male_repro: { pos: [0.45, 0.10, 5.05], target: [0.10, -0.04, 0] },
       nose_mouth_3d: { pos: [0.35, 0.08, 5.15], target: [0.12, 0.02, 0] },
       female_repro: { pos: [0.32, 0.28, 3.45], target: [0.05, 0.08, 0.0] },
-      eye_3d: { pos: [-2.05, 0.56, 2.75], target: [0.04, 0.0, -0.32] },
+      eye_3d: { pos: [-2.45, 0.62, 4.15], target: [0.06, 0.0, -0.25] },
       hand_wrist: { pos: [0.22, 0.08, 4.95], target: [0.02, 0.04, 0] },
       leg_knee: { pos: [0.48, 0.02, 5.45], target: [0.06, -0.06, 0] },
     };
