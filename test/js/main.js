@@ -4537,7 +4537,7 @@ function switchMode(newMode) {
     if (!maleUrologyLoaded && maleUrologyFrame) {
       maleUrologyLoaded = true;
       const th = isDark ? 'dark' : 'light';
-      maleUrologyFrame.src = `./male-anatomy/index.html?v=28&embed=1&theme=${th}&mode=${encodeURIComponent(maleUrologyTargetTab)}`;
+      maleUrologyFrame.src = `./male-anatomy/index.html?v=29&embed=1&theme=${th}&mode=${encodeURIComponent(maleUrologyTargetTab)}`;
     } else {
       postToMaleUrology({ type: 'anatolab-theme', dark: isDark });
       postToMaleUrology({ type: 'anatolab-male-active', active: true });

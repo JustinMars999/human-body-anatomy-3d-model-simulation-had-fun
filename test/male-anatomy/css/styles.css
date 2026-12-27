@@ -1125,6 +1125,43 @@ body.dark-mode .pin-label {
 }
 
 @media (max-width: 960px) {
+  .topbar {
+    flex-wrap: wrap;
+    gap: 5px;
+    padding: 5px 8px;
+  }
+  .mode-tabs {
+    order: 1;
+    flex: 1 0 100%;
+    min-width: 0;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+    justify-content: flex-start;
+    -webkit-overflow-scrolling: touch;
+  }
+  .mode-tabs::-webkit-scrollbar,
+  .bottom-dock::-webkit-scrollbar {
+    display: none;
+  }
+  .mode-tabs .mode-btn {
+    flex: 0 0 auto;
+    white-space: nowrap;
+  }
+  .top-actions {
+    order: 2;
+    flex: 1 0 100%;
+    flex-wrap: wrap;
+    justify-content: flex-start;
+    gap: 4px;
+  }
+  .top-actions .chip-btn {
+    padding: 3px 7px;
+    font-size: 10.5px;
+  }
+  .panel-reopen {
+    display: none !important;
+  }
   .side-panel {
     width: calc(100vw - 24px);
     max-width: 380px;
@@ -1141,7 +1178,17 @@ body.dark-mode .pin-label {
     pointer-events: none;
   }
   .bottom-dock {
-    bottom: 60px;
+    bottom: 54px;
+    flex-wrap: nowrap;
+    justify-content: flex-start;
+    overflow-x: auto;
+    max-width: calc(100vw - 16px);
+    scrollbar-width: none;
+    padding: 5px 8px;
+  }
+  .bottom-dock .chip-btn {
+    flex: 0 0 auto;
+    white-space: nowrap;
   }
   .mobile-bar {
     display: grid;
