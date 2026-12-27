@@ -1,4 +1,4 @@
-import { AnatomyEngine } from './engine/AnatomyEngine.js?v=52';
+import { AnatomyEngine } from './engine/AnatomyEngine.js?v=53';
 import { NIH_ORGANS, NIH_ORGAN_LIST, NIH_SYSTEMS } from './data/nihCatalog.js?v=14';
 import { MEDICAL_EXAM_60 } from './data/medicalExamBank.js?v=19';
 import { BM_SYSTEMS, BM_ORGANS, UI_LABELS, STUDY_UNITS, MEDICAL_RANKS, CLINICAL_QUICK_NOTES, MODULE_QUICK_NOTES } from './data/i18nGlossary.js?v=48';
@@ -8,7 +8,7 @@ import { CRANIAL_NERVES_12 } from './data/cranialNervesData.js?v=42';
 import { ORTHO_FRACTURES, HAND_NERVES, SKIN_BURNS, NAIL_SIGNS, ABG_CASES, GI_QUADRANTS, DERMATOME_REFLEXES } from './data/clinicalLabsData.js?v=47';
 import { POCUS_VIEWS, POCUS_VIEW_LIST, AHA_17_SEGMENTS, CORONARY_PRESETS, POCUS_QUIZ_BANK } from './data/cardiacPocusData.js?v=52';
 import { SurgicalVideoPlayer } from './ui/surgicalVideoPlayer.js?v=14';
-import { RadiologySliceViewer, RADIOLOGY_PROFILES } from './ui/radiologySliceViewer.js?v=51';
+import { RadiologySliceViewer, RADIOLOGY_PROFILES } from './ui/radiologySliceViewer.js?v=53';
 import { HEART_MURMURS, HeartSoundPlayer, drawPhonocardiogram } from './ui/heartSoundPlayer.js?v=47';
 
 const stethoscope = new HeartSoundPlayer();

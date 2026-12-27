@@ -395,10 +395,14 @@ export class RadiologySliceViewer {
     this.annotBtn = this.container.querySelector('#radAnnotBtn');
     this.invertBtn = this.container.querySelector('#radInvertBtn');
 
-    this.xrayImg.addEventListener('load', () => this.filmLoading.classList.add('hidden'));
+    this.xrayImg.addEventListener('load', () => {
+      this.filmLoading.classList.add('hidden');
+      this.xrayImg.style.opacity = '1';
+    });
     this.xrayImg.addEventListener('error', () => {
       this.filmLoading.textContent = 'Real radiograph preview unavailable offline — inspect the 360° 3D Real X-Ray Skeleton behind this panel!';
       this.filmLoading.classList.remove('hidden');
+      this.xrayImg.style.opacity = '0';
     });
 
     this._syncZoomBadge = () => {
@@ -795,7 +799,15 @@ export class RadiologySliceViewer {
     if (this.xrayImg.getAttribute('src') !== targetUrl) {
       this.filmLoading.textContent = isRealCt ? 'Loading real hospital CT / MRI scan...' : 'Loading real clinical hospital radiograph...';
       this.filmLoading.classList.remove('hidden');
+      this.xrayImg.style.opacity = '0';
       this.xrayImg.src = targetUrl;
+      if (this.xrayImg.complete && this.xrayImg.naturalWidth > 0) {
+        this.filmLoading.classList.add('hidden');
+        this.xrayImg.style.opacity = '1';
+      }
+    } else if (this.xrayImg.complete && this.xrayImg.naturalWidth > 0) {
+      this.filmLoading.classList.add('hidden');
+      this.xrayImg.style.opacity = '1';
     }
     this._applyFilmTransform();
   }

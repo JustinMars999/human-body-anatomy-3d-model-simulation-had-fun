@@ -620,7 +620,7 @@ export function buildBloodFlowLab(onLabelSelect = null) {
   };
   addPocusPin('Ultrasound Sector Beam (2.5 MHz)', [1.18, 0.92, 0.16], '#0ea5e9', 'Phased-array footprint fits neatly between ribs to sweep a 2D cross-section through the heart in real time.');
   addPocusPin('Left Ventricle (17-Segment AHA)', [1.12, -0.58, 0.16], '#ef4444', 'LV myocardium is divided into 17 standardized AHA segments mapped to LAD, RCA, and LCx coronary territories.');
-  addPocusPin('Right Ventricle & Interventricular Septum', [-1.18, -0.22, 0.16], '#38bdf8', 'Anterior-most cardiac chamber directly behind sternum; diastolic collapse signals Cardiac Tamponade, and septal flattening ("D-sign") signals Massive PE.');
+  addPocusPin('RV & Interventricular Septum', [-1.18, -0.22, 0.16], '#38bdf8', 'Anterior-most cardiac chamber directly behind sternum; diastolic collapse signals Cardiac Tamponade, and septal flattening ("D-sign") signals Massive PE.');
 
   const targetSectorPos = new THREE.Vector3(0.04, -0.02, 0.22);
   const targetSectorQuat = new THREE.Quaternion().setFromEuler(new THREE.Euler(0.18, -0.35, -0.58));

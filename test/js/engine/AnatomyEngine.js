@@ -3,7 +3,7 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { CSS2DRenderer } from 'three/addons/renderers/CSS2DRenderer.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { buildRealBodyAtlas } from './builders/buildRealBodyAtlas.js?v=49';
-import { buildBloodFlowLab } from './builders/buildBloodFlowLab.js?v=52';
+import { buildBloodFlowLab } from './builders/buildBloodFlowLab.js?v=53';
 import { buildMuscleBoneLab } from './builders/buildMuscleBoneLab.js?v=51';
 import { buildChemicalLab } from './builders/buildChemicalLab.js?v=37';
 import { buildDigestiveLab } from './builders/buildDigestiveLab.js?v=37';
